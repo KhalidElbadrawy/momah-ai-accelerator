@@ -26,7 +26,7 @@ const ok = (cond, label) => { if (!cond) throw new Error(`FAILED: ${label}`); co
 
     await page.getByRole('link', { name: /Go to step 13/ }).click();
     await page.getByRole('heading', { name: 'Readiness evidence design' }).waitFor();
-    ok(await page.getByText(/critical objectives have no evidence design/).isVisible(), 'the step says what is still needed');
+    ok(await page.getByText(/critical objectives have no evidence design/).first().isVisible(), 'the step says what is still needed');
 
     // Keyboard only: the skip link is the first stop, and focus is visible.
     await page.goto(`${BASE}/dashboard`, { waitUntil: 'networkidle' });
@@ -117,13 +117,48 @@ const ok = (cond, label) => { if (!cond) throw new Error(`FAILED: ${label}`); co
     await page.goto(`${BASE}/i/demo-permit-licensing/dap`, { waitUntil: 'networkidle' });
     ok(await page.getByText('Not delivery-ready').isVisible(), 'the DAP register says why the record is not delivery-ready');
 
+    // Needs review, end to end: change a task, see what was built on it flagged with its values
+    // kept, confirm it, then record a review decision and generate the package.
+    const I = `${BASE}/i/demo-permit-licensing`;
+    await page.goto(`${I}/steps/2`, { waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: /Edit task: Review a permit application/ }).click();
+    const outcome = page.getByRole('dialog').getByLabel('Expected outcome');
+    const original = await outcome.inputValue();
+    await outcome.fill(original + ' (changed)');
+    await page.keyboard.press('Escape');
+    await page.getByText('Saved', { exact: true }).waitFor();
+    await page.goto(`${I}/review`, { waitUntil: 'networkidle' });
+    await page.getByRole('heading', { name: 'Design review' }).waitFor();
+    ok(await page.locator('.review-list li').count() > 0, 'changing a task marks what was built on it as Needs review');
+    ok(await page.getByRole('button', { name: 'Approve this design' }).isDisabled(), 'approval is unavailable while items need review');
+    await page.goto(`${I}/steps/8`, { waitUntil: 'networkidle' });
+    ok(await page.locator('.rec.flagged').count() > 0 && await page.getByText('Complete a permit review using the approved AI workflow.').isVisible(), 'a flagged objective keeps its values');
+    await page.goto(`${I}/steps/2`, { waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: /Edit task: Review a permit application/ }).click();
+    await page.getByRole('dialog').getByLabel('Expected outcome').fill(original);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(1500);
+    await page.goto(`${I}/review`, { waitUntil: 'networkidle' });
+    await page.getByRole('heading', { name: 'Design review' }).waitFor();
+    ok(await page.locator('.review-list li').count() === 0, 'restoring the task clears the flags');
+
+    await page.goto(`${I}/steps/6`, { waitUntil: 'networkidle' });
+    ok(await page.getByText(/diagnostic recommended/).first().isVisible(), 'an unknown current level stays unknown and recommends a diagnostic');
+    await page.goto(`${I}/steps/7`, { waitUntil: 'networkidle' });
+    ok(await page.getByText('Adoption needs are kept apart from capability').isVisible(), 'the adoption step says it never changes capability targets');
+
+    await page.goto(`${I}/handoff`, { waitUntil: 'networkidle' });
+    ok(await page.getByText(/Draft: the design has not been approved/).isVisible(), 'an unapproved package is labelled as a draft');
+    await page.goto(`${I}/document`, { waitUntil: 'networkidle' });
+    ok(await page.getByText('How readiness will be assessed. Not results.').isVisible(), 'the design document says it holds no results');
+
     await page.goto(`${BASE}/i/does-not-exist`, { waitUntil: 'networkidle' });
     ok(await page.getByText('This initiative could not be found').isVisible(), 'a missing initiative explains itself');
-    await page.goto(`${BASE}/packages`, { waitUntil: 'networkidle' });
-    ok(await page.getByText('Packages is not built yet').isVisible(), 'a planned room explains that it is not built');
+    await page.goto(`${BASE}/settings`, { waitUntil: 'networkidle' });
+    ok(await page.getByText('Settings is not built yet').isVisible(), 'a planned room explains that it is not built');
 
     const phone = await browser.newPage({ viewport: { width: 390, height: 800 } });
-    for (const p of ['/home', '/dashboard', '/initiatives', '/i/demo-permit-licensing', '/i/demo-permit-licensing/steps/11', '/i/demo-permit-licensing/journeys', '/i/demo-permit-licensing/journeys/j-officer', '/i/demo-permit-licensing/journeys/j-officer/preview', '/i/demo-permit-licensing/journeys/j-officer/manifest', '/i/demo-permit-licensing/dap']) {
+    for (const p of ['/home', '/dashboard', '/initiatives', '/i/demo-permit-licensing', '/i/demo-permit-licensing/steps/11', '/i/demo-permit-licensing/journeys', '/i/demo-permit-licensing/journeys/j-officer', '/i/demo-permit-licensing/journeys/j-officer/preview', '/i/demo-permit-licensing/journeys/j-officer/manifest', '/i/demo-permit-licensing/dap', '/i/demo-permit-licensing/steps/5', '/i/demo-permit-licensing/steps/8', '/i/demo-permit-licensing/review', '/i/demo-permit-licensing/handoff', '/i/demo-permit-licensing/document', '/packages', '/solutions']) {
       await phone.goto(BASE + p, { waitUntil: 'networkidle' });
       ok(await phone.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `no sideways scrolling on a phone: ${p}`);
     }

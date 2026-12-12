@@ -1,0 +1,211 @@
+// Handoff (step 15): the versioned package, the journey manifests and a printable design document.
+// The JSON package is the product; the document is a reading copy of the same snapshot.
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Icon } from '../components/Icon.tsx';
+import { Ready } from '../components/Layout.tsx';
+import { Text } from '../components/Form.tsx';
+import { Crumbs, InitTabs, Missing, useInit } from '../components/InitFrame.tsx';
+import { useApp } from '../state.tsx';
+import { newId, formatDate } from '../view.ts';
+import { download } from './Manifest.tsx';
+import type { PackageRecord } from '../../shared/model.ts';
+import { handoffPackage, packageCaveats } from '../../shared/package.ts';
+import { journeyManifest } from '../../shared/manifest.ts';
+import { MODALITY_NAMES, PRIORITY_NAMES, SEVERITY_NAMES, minutes } from '../../shared/names.ts';
+import { SEGMENT_NAMES, domainName, levelName } from '../../shared/taxonomy.ts';
+import { capabilityGap } from '../../shared/rules/gap.ts';
+import { DAP_STATE_NAMES, dapReadiness } from '../../shared/rules/dap.ts';
+import { journeyDuration, dapBlocked } from '../../shared/rules/graph.ts';
+
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'initiative';
+
+export function HandoffPage() { return <Ready><Handoff /></Ready>; }
+function Handoff() {
+  const { view, init, update } = useInit();
+  const { taxonomy } = useApp();
+  const [recipient, setRecipient] = useState('');
+  if (!view || !init) return <Missing />;
+  const caveats = packageCaveats(init, view.solution);
+  const approved = init.decisions.filter(d => d.kind !== 'exception').at(-1)?.kind === 'approved';
+  const file = (rec: PackageRecord) => download(`${slug(init.name)}-package-v${rec.snapshotVersion}.json`, JSON.stringify(handoffPackage(init, taxonomy, rec, { solution: view.solution }), null, 2), 'application/json');
+  const generate = () => {
+    const rec: PackageRecord = { id: newId('pkg'), at: new Date().toISOString(), snapshotVersion: view.row.version + 1, recipient: recipient.trim(), caveats };
+    update(d => { d.packages.push(rec); });
+    file(rec);
+    setRecipient('');
+  };
+  return (
+    <div className="wrap page">
+      <Crumbs init={init} trail={[{ label: 'Handoff' }]} />
+      <div className="page-head"><div>
+        <h1 className="heading-xl">Handoff package</h1>
+        <p className="muted">Everything a delivery team needs, taken from one snapshot of the design so that every part agrees with every other part.</p>
+      </div></div>
+      <InitTabs view={view} />
+
+      <div className="two-col">
+        <div className="stack">
+          <section className="card stack-sm" aria-labelledby="ho-g">
+            <h2 className="heading-sm" id="ho-g">Generate a package</h2>
+            <div className={`alert ${approved ? 'ok' : 'warn'}`} role="status"><Icon name={approved ? 'check' : 'warn'} /><div><b>{approved ? 'The design is approved' : 'The design is not approved yet'}</b>{approved ? 'The package records the approval in its decision log.' : <>A package can still be generated for discussion. It is labelled as a draft. <Link to={`/i/${init.id}/review`}>Open the design review</Link>.</>}</div></div>
+            <div>
+              <h3 className="label">Caveats written into the package</h3>
+              {caveats.length === 0 ? <p className="body-sm faint">None.</p> : <ul className="checklist">{caveats.map(c => <li key={c}><Icon name="info" /><span>{c}</span></li>)}</ul>}
+              <p className="body-sm faint">Caveats are worked out from the design. They cannot be removed by hand.</p>
+            </div>
+            <Text label="Recipient" hint="Who the package is for, for example the delivery team." value={recipient} onChange={setRecipient} />
+            <div className="row">
+              <button className="btn btn-primary" type="button" onClick={generate}><Icon name="download" /> Generate and download the package</button>
+              <Link className="btn btn-outline" to={`/i/${init.id}/document`}><Icon name="file" /> Open the design document</Link>
+            </div>
+          </section>
+
+          <section className="card stack-sm" aria-labelledby="ho-c">
+            <h2 className="heading-sm" id="ho-c">What the package contains</h2>
+            <ul className="contents">
+              {([['route', 'Process impact map', init.tasks.length], ['warn', 'Change impact register', init.impacts.length], ['people', 'Role and task matrix', init.roles.length],
+                ['grid', 'Capability matrix with gaps', init.targets.length], ['people', 'Adoption support map', init.cohorts.length], ['target', 'Objectives', init.objectives.length],
+                ['layers', 'Learning and assessment modes', init.interventions.length], ['book', 'Activity catalogue', init.activities.length], ['shield', 'DAP register with readiness', init.dap.length],
+                ['route', 'Journey manifests', init.journeys.length], ['life', 'Reinforcement plan', init.reinforcement.length], ['shield', 'Readiness evidence design', init.evidenceDesign.length],
+                ['check', 'Decision log', init.decisions.length]] as const).map(([icon, label, n]) => <li key={label}><Icon name={icon} /><span>{label}</span><b>{n}</b></li>)}
+            </ul>
+          </section>
+        </div>
+
+        <aside className="stack">
+          <section className="card stack-sm" aria-labelledby="ho-j">
+            <h2 className="heading-sm" id="ho-j">Journey manifests</h2>
+            {init.journeys.length === 0 ? <p className="body-sm faint">No journey has been built.</p> : <ul className="link-list">{init.journeys.map(j => (
+              <li key={j.id}><Icon name="route" /><Link to={`/i/${init.id}/journeys/${j.id}/manifest`}>{j.title}</Link>
+                <button className="btn btn-ghost btn-sm icon-btn" type="button" aria-label={`Download the manifest for ${j.title}`} onClick={() => download(`${slug(j.title)}-manifest-v${j.version}.json`, JSON.stringify(journeyManifest(init, j, taxonomy, { solution: view.solution, recordVersion: view.row.version }), null, 2), 'application/json')}><Icon name="download" /></button></li>))}</ul>}
+          </section>
+          <section className="card stack-sm" aria-labelledby="ho-p">
+            <h2 className="heading-sm" id="ho-p">Packages generated</h2>
+            {init.packages.length === 0 ? <p className="body-sm faint">None yet.</p> : <ol className="log">{[...init.packages].reverse().map(p => (
+              <li key={p.id}><b>Version {p.snapshotVersion}</b><span className="body-sm muted">{formatDate(p.at)}{p.recipient ? ` · for ${p.recipient}` : ''}</span>
+                <span className="body-sm muted">{p.caveats.length} caveat{p.caveats.length === 1 ? '' : 's'}</span>
+                <div><button className="btn btn-outline btn-sm" type="button" onClick={() => file(p)}><Icon name="download" /> Download again</button></div>
+                {p.snapshotVersion < view.row.version && <span className="body-sm faint">Downloaded again, it reflects the design as it is now, with the caveats recorded then.</span>}</li>))}</ol>}
+          </section>
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+// ---- Packages room: every package across initiatives ----
+export function PackagesPage() {
+  const { initiatives } = useApp();
+  const rows = initiatives.flatMap(r => r.data.packages.map(p => ({ r, p }))).sort((a, b) => b.p.at.localeCompare(a.p.at));
+  return (
+    <Ready>
+      <div className="wrap page">
+        <div className="page-head"><div><h1 className="heading-xl">Packages</h1><p className="muted">Every handoff package that has been generated, newest first.</p></div></div>
+        {rows.length === 0 ? (
+          <div className="state"><Icon name="file" /><h2 className="heading-sm">No package has been generated</h2><p>A package is generated from an initiative's Handoff tab, once its design has been reviewed.</p>
+            {initiatives[0] && <Link className="btn btn-primary" to={`/i/${initiatives[0].id}/handoff`}>Open the handoff for {initiatives[0].data.name}</Link>}</div>
+        ) : (
+          <div className="table-scroll"><table className="list">
+            <thead><tr><th scope="col">Initiative</th><th scope="col">Version</th><th scope="col">Generated</th><th scope="col">Recipient</th><th scope="col">Caveats</th></tr></thead>
+            <tbody>{rows.map(({ r, p }) => <tr key={p.id}><td><Link className="title" to={`/i/${r.id}/handoff`}>{r.data.name}</Link></td><td>{p.snapshotVersion}</td><td>{formatDate(p.at)}</td><td>{p.recipient || <span className="faint">Not recorded</span>}</td><td>{p.caveats.length}</td></tr>)}</tbody>
+          </table></div>
+        )}
+      </div>
+    </Ready>
+  );
+}
+
+// ---- The design document: a reading copy for print or PDF ----
+export function DocumentPage() { return <Ready><Doc /></Ready>; }
+function Doc() {
+  const { view, init } = useInit();
+  const { taxonomy } = useApp();
+  if (!view || !init) return <Missing />;
+  const role = (id: string | null) => init.roles.find(r => r.id === id)?.name ?? 'Not chosen';
+  const task = (id: string) => init.tasks.find(t => t.id === id)?.name ?? 'Not chosen';
+  const obj = (id: string) => init.objectives.find(o => o.id === id)?.action ?? 'Not chosen';
+  const caveats = packageCaveats(init, view.solution);
+  const none = <p className="faint">Nothing recorded.</p>;
+  return (
+    <div className="wrap page doc">
+      <div className="doc-bar no-print">
+        <Crumbs init={init} trail={[{ label: 'Handoff', to: `/i/${init.id}/handoff` }, { label: 'Design document' }]} />
+        <button className="btn btn-primary" type="button" onClick={() => window.print()}><Icon name="download" /> Print or save as PDF</button>
+      </div>
+      <article className="doc-page">
+        <header className="doc-cover">
+          <span className="kicker">Capability and adoption design</span>
+          <h1>{init.name}</h1>
+          <p>{view.solution?.name ?? 'No solution chosen'} · record version {view.row.version} · taxonomy version {init.taxonomyVersion} · {formatDate(new Date().toISOString())}</p>
+          {init.synthetic && <p className="doc-flag"><Icon name="info" /> Synthetic demonstration data. Not approved MoMAH content.</p>}
+        </header>
+        <section><h2>Read this first</h2>
+          <p>This document defines the design and how readiness will be assessed. It contains no learner data and no results, and it does not report that readiness has been achieved. The JSON package generated from the same record is the authoritative version.</p>
+          {caveats.length > 0 && <ul>{caveats.map(c => <li key={c}>{c}</li>)}</ul>}
+        </section>
+        <section><h2>1. AI solution</h2>
+          {view.solution ? <dl className="doc-dl"><dt>Name</dt><dd>{view.solution.name}</dd><dt>Sector</dt><dd>{view.solution.sector}</dd><dt>Purpose</dt><dd>{view.solution.purpose}{!view.solution.purposeConfirmed && ' (wording to be confirmed)'}</dd><dt>Status</dt><dd>{view.solution.status}</dd></dl> : none}
+        </section>
+        <section><h2>2. Process impact map</h2>
+          {init.tasks.length === 0 ? none : <table><thead><tr><th>Task</th><th>Today</th><th>With the AI solution</th><th>Human checkpoint</th><th>Source</th></tr></thead>
+            <tbody>{init.tasks.map(t => <tr key={t.id}><td><b>{t.name}</b><br />{t.process}</td><td>{t.currentState}</td><td>{t.futureState}<br /><i>AI: {t.aiTouchpoint}</i></td><td>{t.humanCheckpoint}<br /><i>Exceptions: {t.exception}</i></td><td>{t.provenance.source} ({t.provenance.validation})</td></tr>)}</tbody></table>}
+        </section>
+        <section><h2>3. Change impact register</h2>
+          {init.impacts.length === 0 ? none : <table><thead><tr><th>Change</th><th>Task</th><th>Role</th><th>Severity</th><th>Barrier</th></tr></thead>
+            <tbody>{init.impacts.map(x => <tr key={x.id}><td>{x.description}</td><td>{task(x.taskId)}</td><td>{x.roleId ? role(x.roleId) : 'All'}</td><td>{SEVERITY_NAMES[x.severity]}</td><td>{x.barrier}</td></tr>)}</tbody></table>}
+        </section>
+        <section><h2>4. Roles and tasks</h2>
+          {init.roles.length === 0 ? none : <table><thead><tr><th>Role</th><th>Function</th><th>Cohort</th><th>Tasks</th></tr></thead>
+            <tbody>{init.roles.map(r => <tr key={r.id}><td><b>{r.name}</b></td><td>{r.function}</td><td>{r.cohort}</td><td>{r.taskLinks.map(l => `${task(l.taskId)}${l.frequency ? ` (${l.frequency})` : ''}`).join('; ')}</td></tr>)}</tbody></table>}
+        </section>
+        <section><h2>5–6. Capability matrix and gaps</h2>
+          {init.targets.length === 0 ? none : <table><thead><tr><th>Role</th><th>Domain</th><th>Target</th><th>Current</th><th>Gap</th><th>Rationale</th></tr></thead>
+            <tbody>{init.targets.map(t => { const e = init.evidence.find(x => x.roleId === t.roleId && x.domainId === t.domainId); const g = capabilityGap(t, e);
+              return <tr key={t.id}><td>{role(t.roleId)}</td><td>{domainName(taxonomy, t.domainId)}</td><td>{levelName(taxonomy, t.level)}{!t.confirmed && ' (to confirm)'}</td><td>{g.kind === 'notRequired' ? '–' : levelName(taxonomy, e?.current ?? 'unknown')}</td>
+                <td>{g.kind === 'gap' ? `${g.levels} level${g.levels === 1 ? '' : 's'}` : g.kind === 'unknown' ? 'Unknown: diagnostic recommended' : g.kind === 'met' ? 'Meets target' : 'Not required'}</td><td>{t.rationale}</td></tr>; })}</tbody></table>}
+        </section>
+        <section><h2>7. Adoption support map</h2>
+          <p className="faint">Adoption segments describe support needs for a cohort. They do not change capability targets.</p>
+          {init.cohorts.length === 0 ? none : <table><thead><tr><th>Cohort</th><th>Role</th><th>Segment</th><th>Evidence</th><th>Support needed</th></tr></thead>
+            <tbody>{init.cohorts.map(c => <tr key={c.id}><td>{c.name}</td><td>{role(c.roleId)}</td><td>{SEGMENT_NAMES[c.segment]}</td><td>{c.evidence || '–'}</td><td>{c.supportNeed}</td></tr>)}</tbody></table>}
+        </section>
+        <section><h2>8–9. Objectives, learning modes and assessment</h2>
+          {init.objectives.length === 0 ? none : <table><thead><tr><th>Objective</th><th>Measured by</th><th>Role · Domain</th><th>Priority</th><th>Mode and assessment</th></tr></thead>
+            <tbody>{init.objectives.map(o => { const iv = init.interventions.filter(x => x.objectiveId === o.id);
+              return <tr key={o.id}><td>{o.action}</td><td>{o.criterion}</td><td>{role(o.roleId)} · {domainName(taxonomy, o.domainId)}</td><td>{PRIORITY_NAMES[o.priority]}</td>
+                <td>{iv.length === 0 ? '–' : iv.map(x => <div key={x.id}><b>{MODALITY_NAMES[x.modality]}</b>{x.fallbackModality && ` (alternative: ${MODALITY_NAMES[x.fallbackModality]})`}. {x.assessment}</div>)}</td></tr>; })}</tbody></table>}
+        </section>
+        <section><h2>10. Activity catalogue</h2>
+          {init.activities.length === 0 ? none : <table><thead><tr><th>Activity</th><th>Type</th><th>Level</th><th>Duration</th><th>Objectives</th><th>Status</th></tr></thead>
+            <tbody>{init.activities.map(a => <tr key={a.id}><td><b>{a.title}</b></td><td>{MODALITY_NAMES[a.type]}</td><td>{levelName(taxonomy, a.level)}</td><td>{minutes(a.durationMin)}</td><td>{a.objectiveIds.length}</td><td>{a.status}</td></tr>)}</tbody></table>}
+        </section>
+        <section><h2>DAP register</h2>
+          {init.dap.length === 0 ? none : <table><thead><tr><th>Task</th><th>State</th><th>Delivery-ready</th><th>Reason</th><th>Alternative</th></tr></thead>
+            <tbody>{init.dap.map(d => { const r = dapReadiness(d); return <tr key={d.id}><td>{task(d.taskId)}</td><td>{DAP_STATE_NAMES[d.state]}</td><td>{r.deliveryReady ? 'Yes' : 'No'}</td><td>{r.reason}</td><td>{d.fallback}</td></tr>; })}</tbody></table>}
+        </section>
+        <section><h2>11. Learning journeys</h2>
+          {init.journeys.length === 0 ? none : init.journeys.map(j => { const d = journeyDuration(j); return (
+            <div key={j.id} className="doc-journey"><h3>{j.title}</h3><p>{role(j.roleId)} · {j.milestones.length} milestones · {j.nodes.length} items · {minutes(d.mandatoryMin)} mandatory, {minutes(d.optionalMin)} optional</p>
+              {j.milestones.map((m, mi) => <div key={m.id}><h4>{mi + 1}. {m.title}</h4><p>{m.outcome}</p>
+                <ul>{m.modules.flatMap(mod => mod.nodeIds.map(id => j.nodes.find(n => n.id === id)).filter(Boolean).map(n => { const b = dapBlocked(n!, init.dap); const fb = j.nodes.find(x => x.id === n!.fallbackNodeId);
+                  return <li key={n!.id}>{n!.title} ({minutes(n!.durationMin)}, {n!.mandatory ? 'mandatory' : 'optional'}){b && <b> Blocked by DAP: {b.reason} {fb ? `Alternative: ${fb.title}.` : 'No alternative set.'}</b>}</li>; }))}</ul></div>)}
+            </div>); })}
+        </section>
+        <section><h2>12. Reinforcement plan</h2>
+          {init.reinforcement.length === 0 ? none : <table><thead><tr><th>Barrier</th><th>Action</th><th>Owner</th><th>Timing</th><th>Indicator</th></tr></thead>
+            <tbody>{init.reinforcement.map(r => { const x = init.impacts.find(i => i.id === r.impactId); return <tr key={r.id}><td>{x?.barrier || x?.description}</td><td>{r.intervention || `Exception: ${r.exception}`}</td><td>{r.owner}</td><td>{r.timing}</td><td>{r.indicator}</td></tr>; })}</tbody></table>}
+        </section>
+        <section><h2>13. Readiness evidence design</h2>
+          <p className="faint">How readiness will be assessed. Not results.</p>
+          {init.evidenceDesign.length === 0 ? none : <table><thead><tr><th>Objective</th><th>Assessment</th><th>Rubric</th><th>Threshold</th><th>Collected by</th></tr></thead>
+            <tbody>{init.evidenceDesign.map(e => <tr key={e.id}><td>{obj(e.objectiveId)}</td><td>{e.assessment}</td><td>{e.rubric}</td><td>{e.threshold}</td><td>{e.collector}{e.timing && `, ${e.timing}`}</td></tr>)}</tbody></table>}
+        </section>
+        <section><h2>14. Decision log</h2>
+          {init.decisions.length === 0 ? <p className="faint">No decision has been recorded.</p> : <table><thead><tr><th>Date</th><th>Decision</th><th>By</th><th>Version</th><th>Note</th></tr></thead>
+            <tbody>{init.decisions.map(d => <tr key={d.id}><td>{formatDate(d.at)}</td><td>{d.kind}</td><td>{d.by}</td><td>{d.snapshotVersion}</td><td>{d.note}</td></tr>)}</tbody></table>}
+        </section>
+      </article>
+    </div>
+  );
+}

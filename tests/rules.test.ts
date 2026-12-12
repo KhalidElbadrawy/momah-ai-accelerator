@@ -196,3 +196,28 @@ describe('journey manifest', () => {
     expect(m.validation.ok).toBe(true);
   });
 });
+
+import { handoffPackage, packageCaveats } from '../shared/package.ts';
+describe('handoff package', () => {
+  it('lists caveats by rule: synthetic, not approved, DAP-blocked', () => {
+    const init = permitLicensingInitiative();
+    const c = packageCaveats(init, PERMIT_SOLUTION);
+    expect(c.some(x => x.startsWith('Synthetic'))).toBe(true);
+    expect(c.some(x => x.startsWith('Draft'))).toBe(true);
+    expect(c.some(x => x.includes('DAP overlay'))).toBe(true);
+  });
+  it('drops the draft caveat once the design is approved', () => {
+    const init = permitLicensingInitiative();
+    init.decisions.push({ id: 'd1', at: '2026-01-01T00:00:00Z', by: 'Reviewer', kind: 'approved', note: '', snapshotVersion: 3 });
+    expect(packageCaveats(init, PERMIT_SOLUTION).some(x => x.startsWith('Draft'))).toBe(false);
+  });
+  it('holds every part of the design and one manifest per journey, with unknown kept unknown', () => {
+    const init = permitLicensingInitiative();
+    const p = handoffPackage(init, TAX, { id: 'p1', at: '2026-01-01T00:00:00Z', snapshotVersion: 4, recipient: 'Delivery team', caveats: ['x'] }, { solution: PERMIT_SOLUTION });
+    expect(p.kind).toBe('momah.handoff-package');
+    expect(p.journeys.length).toBe(init.journeys.length);
+    expect(p.journeys[0].initiative.recordVersion).toBe(4);
+    expect(p.capabilityMatrix.length).toBe(init.targets.length);
+    for (const row of p.capabilityMatrix) if (!init.evidence.some(e => e.roleId === row.roleId && e.domainId === row.domainId)) expect(row.current).toBe('unknown');
+  });
+});

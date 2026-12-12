@@ -45,7 +45,8 @@ export function InitTabs({ view }: { view: InitiativeView }) {
     { to: `/i/${id}/steps/${cur}`, label: 'Guided steps', icon: 'layers' as const, match: `/i/${id}/steps` },
     { to: `/i/${id}/journeys`, label: 'Journeys', icon: 'route' as const },
     { to: `/i/${id}/dap`, label: 'DAP register', icon: 'shield' as const },
-    { to: `/i/${id}/review`, label: 'Review', icon: 'check' as const, badge: review }
+    { to: `/i/${id}/review`, label: 'Review', icon: 'check' as const, badge: review },
+    { to: `/i/${id}/handoff`, label: 'Handoff', icon: 'file' as const }
   ];
   return (
     <nav className="tabs" aria-label="Initiative sections">

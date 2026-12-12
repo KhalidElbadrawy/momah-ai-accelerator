@@ -18,6 +18,7 @@ interface AppState {
   taxonomy: typeof DEFAULT_TAXONOMY;
   reload: () => Promise<void>;
   saveInitiative: (data: Initiative, baseVersion: number | null) => Promise<boolean>;
+  saveSolution: (data: Solution, baseVersion: number | null) => Promise<boolean>;
   // Change an initiative in place. The screen updates at once; the save follows shortly after and
   // changes made while a save is in flight are sent in the next one.
   updateInitiative: (id: string, change: (draft: Initiative) => void) => void;
@@ -84,7 +85,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setInitiatives(list => [row, ...list.filter(x => x.id !== data.id)]);
   }), [run, setInitiatives]);
 
+  const saveSolution = useCallback((data: Solution, baseVersion: number | null) => run(async () => {
+    const { version } = await api.save('solutions', data.id, data, baseVersion);
+    setSolutions(list => [{ id: data.id, version, data, updatedAt: new Date().toISOString() }, ...list.filter(x => x.id !== data.id)]);
+  }), [run]);
+
   const flush = useCallback(async (id: string) => {
+    timers.current.delete(id);
     if (flushing.current.has(id)) return;
     flushing.current.add(id);
     window.clearTimeout(savedTimer.current);
@@ -116,6 +123,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
     timers.current.set(id, window.setTimeout(() => flush(id), 500));
   }, [flush, setInitiatives]);
 
+  // Leaving while an edit is still on its way to the server: send it now, and ask the browser to
+  // confirm leaving, so half a second of typing is never lost silently.
+  useEffect(() => {
+    const leaving = (e: BeforeUnloadEvent) => {
+      if (timers.current.size === 0 && flushing.current.size === 0) return;
+      for (const [id, t] of [...timers.current]) { window.clearTimeout(t); flush(id); }
+      e.preventDefault();
+    };
+    window.addEventListener('beforeunload', leaving);
+    return () => window.removeEventListener('beforeunload', leaving);
+  }, [flush]);
+
   const deleteInitiative = useCallback((id: string) => run(async () => {
     await api.remove('initiatives', id);
     setInitiatives(list => list.filter(x => x.id !== id));
@@ -130,8 +149,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<AppState>(() => ({
     loading, loadError, status, solutions, initiatives, deleted, save, taxonomy: DEFAULT_TAXONOMY,
-    reload, saveInitiative, updateInitiative, deleteInitiative, restoreInitiative
-  }), [updateInitiative, loading, loadError, status, solutions, initiatives, deleted, save, reload, saveInitiative, deleteInitiative, restoreInitiative]);
+    reload, saveInitiative, saveSolution, updateInitiative, deleteInitiative, restoreInitiative
+  }), [saveSolution, updateInitiative, loading, loadError, status, solutions, initiatives, deleted, save, reload, saveInitiative, deleteInitiative, restoreInitiative]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

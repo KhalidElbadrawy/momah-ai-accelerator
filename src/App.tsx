@@ -11,6 +11,8 @@ import { JourneyBuilderPage, JourneysPage } from './pages/Journeys.tsx';
 import { PreviewPage } from './pages/Preview.tsx';
 import { ManifestPage } from './pages/Manifest.tsx';
 import { DapPage } from './pages/Dap.tsx';
+import { ReviewPage } from './pages/Review.tsx';
+import { DocumentPage, HandoffPage, PackagesPage } from './pages/Handoff.tsx';
 
 // Rooms in the architecture that this build does not contain yet. Their addresses answer with an
 // explanation, not a broken page.
@@ -59,8 +61,10 @@ export function App() {
             <Route path="/i/:id/journeys/:jid/preview" element={<PreviewPage />} />
             <Route path="/i/:id/journeys/:jid/manifest" element={<ManifestPage />} />
             <Route path="/i/:id/dap" element={<DapPage />} />
-            <Route path="/i/:id/review" element={<Planned title="Design review" />} />
-            <Route path="/packages" element={<Planned title="Packages" />} />
+            <Route path="/i/:id/review" element={<ReviewPage />} />
+            <Route path="/i/:id/handoff" element={<HandoffPage />} />
+            <Route path="/i/:id/document" element={<DocumentPage />} />
+            <Route path="/packages" element={<PackagesPage />} />
             <Route path="/settings" element={<Planned title="Settings" />} />
             <Route path="/help" element={<Planned title="Help" />} />
             <Route path="*" element={<NotFound />} />

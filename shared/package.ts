@@ -1,0 +1,62 @@
+// The handoff package: one versioned JSON document holding the whole design from a single snapshot,
+// so every part of it agrees with every other part. It is a design artefact. It carries no learner
+// data and no results.
+import type { Initiative, PackageRecord, Solution, Taxonomy } from './model.ts';
+import { journeyManifest } from './manifest.ts';
+import { capabilityGap } from './rules/gap.ts';
+import { dapReadiness } from './rules/dap.ts';
+import { dapBlocked } from './rules/graph.ts';
+import { needsReview } from './rules/review.ts';
+import { stepStatuses } from './rules/gates.ts';
+
+export const PACKAGE_VERSION = 1;
+
+// What a reader of the package must know before relying on it. Worked out by rule, never typed in.
+export function packageCaveats(init: Initiative, solution: Solution | undefined): string[] {
+  const out: string[] = [];
+  if (init.synthetic) out.push('Synthetic demonstration data. Not approved MoMAH content.');
+  const last = init.decisions.filter(d => d.kind !== 'exception').at(-1);
+  if (last?.kind !== 'approved') out.push('Draft: the design has not been approved in a design review.');
+  const open = stepStatuses(init, solution).filter(s => s.step.n < 14 && s.state !== 'complete');
+  if (open.length) out.push(`${open.length} step${open.length === 1 ? ' is' : 's are'} incomplete: ${open.map(s => s.step.n).join(', ')}.`);
+  const review = needsReview(init).length;
+  if (review) out.push(`${review} item${review === 1 ? ' needs' : 's need'} review after an earlier decision changed.`);
+  const blocked = init.journeys.flatMap(j => j.nodes.filter(n => dapBlocked(n, init.dap)));
+  if (blocked.length) out.push(`${blocked.length} journey item${blocked.length === 1 ? ' depends' : 's depend'} on a DAP overlay that is not delivery-ready; the alternative is delivered instead.`);
+  for (const d of init.decisions.filter(x => x.kind === 'exception')) out.push(`Recorded exception: ${d.note}`);
+  return out;
+}
+
+export function handoffPackage(init: Initiative, taxonomy: Taxonomy, record: PackageRecord, opts: { solution?: Solution; now?: Date } = {}) {
+  const now = opts.now ?? new Date(record.at);
+  return {
+    kind: 'momah.handoff-package',
+    packageVersion: PACKAGE_VERSION,
+    id: record.id,
+    generatedAt: record.at,
+    snapshotVersion: record.snapshotVersion,
+    recipient: record.recipient,
+    synthetic: init.synthetic,
+    notice: 'Design only. This package defines the capability and adoption design and how readiness would be assessed. It holds no learner data and no results, and it does not report that readiness has been achieved.',
+    caveats: record.caveats,
+    initiative: { id: init.id, name: init.name, owner: init.owner, createdAt: init.createdAt, taxonomyVersion: init.taxonomyVersion },
+    solution: opts.solution ?? null,
+    taxonomy,
+    processImpactMap: init.tasks,
+    changeImpactRegister: init.impacts,
+    roleTaskMatrix: init.roles,
+    capabilityMatrix: init.targets.map(t => {
+      const e = init.evidence.find(x => x.roleId === t.roleId && x.domainId === t.domainId);
+      return { ...t, current: e?.current ?? 'unknown', method: e?.method ?? '', evidenceDate: e?.evidenceDate ?? '', gap: capabilityGap(t, e) };
+    }),
+    adoptionSupportMap: init.cohorts,
+    objectives: init.objectives,
+    learningAndAssessmentModes: init.interventions,
+    activityCatalogue: init.activities,
+    dapRegister: init.dap.map(d => ({ ...d, readiness: dapReadiness(d) })),
+    journeys: init.journeys.map(j => journeyManifest(init, j, taxonomy, { solution: opts.solution, recordVersion: record.snapshotVersion, now })),
+    reinforcementPlan: init.reinforcement,
+    readinessEvidenceDesign: init.evidenceDesign,
+    decisionLog: init.decisions
+  };
+}

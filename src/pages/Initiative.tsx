@@ -1,9 +1,10 @@
 // Initiative Overview and the Guided Step frame.
-// The step editors are not built yet; each step shows its status and what is still needed.
+// Each step shows its status, what is still needed, and its editor.
 import { Link, useParams } from 'react-router-dom';
 import { Icon } from '../components/Icon.tsx';
 import { Blockers, StageBar, StepTag } from '../components/Progress.tsx';
 import { Ready } from '../components/Layout.tsx';
+import { StepEditor } from './StepEditors.tsx';
 import { Crumbs, InitTabs, Missing, useInit } from '../components/InitFrame.tsx';
 import { KIND_NAMES, needsReview } from '../../shared/rules/review.ts';
 import { STEPS } from '../../shared/model.ts';
@@ -82,7 +83,7 @@ export function StepPage() {
   return <Ready><Step /></Ready>;
 }
 function Step() {
-  const v = useView();
+  const { view: v, update } = useInit();
   const raw = useParams().n;
   const n = Number(raw);
   if (!v) return <Missing />;
@@ -133,7 +134,19 @@ function Step() {
               <p className="body-sm muted">Arrange milestones, modules and activities, set branches and assessments, then walk the path as a learner would.</p>
               <div className="row"><Link className="btn btn-primary" to={`/i/${i.id}/journeys`}><Icon name="route" /> Open the journeys</Link><Link className="btn btn-outline" to={`/i/${i.id}/dap`}><Icon name="shield" /> DAP register</Link></div>
             </section>
-          ) : <div className="alert info" role="note"><Icon name="info" /><div><b>The editor for this step is not built yet</b>This build checks each step against its rules and shows what is missing. Entering and changing the data arrives in a later stage of the build.</div></div>}
+          ) : n === 14 ? (
+            <section className="card stack-sm">
+              <h2 className="heading-sm">This step is done in Review</h2>
+              <p className="body-sm muted">Check the findings, confirm items that need review, and record the decision with the version it applies to.</p>
+              <div className="row"><Link className="btn btn-primary" to={`/i/${i.id}/review`}><Icon name="check" /> Open the design review</Link></div>
+            </section>
+          ) : n === 15 ? (
+            <section className="card stack-sm">
+              <h2 className="heading-sm">This step is done in Handoff</h2>
+              <p className="body-sm muted">Generate the versioned package: the journey manifests, the catalogue and matrices, and a printable design document.</p>
+              <div className="row"><Link className="btn btn-primary" to={`/i/${i.id}/handoff`}><Icon name="file" /> Open the handoff package</Link></div>
+            </section>
+          ) : <StepEditor n={n} init={i} view={v} update={update} />}
 
           <div className="step-foot">
             {n > 1 ? <Link className="btn btn-outline" to={`/i/${i.id}/steps/${n - 1}`}><Icon name="back" flip /> Step {n - 1}: {STEPS[n - 2].title}</Link> : <span />}

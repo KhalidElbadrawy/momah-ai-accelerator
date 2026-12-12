@@ -2,26 +2,34 @@
 import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon.tsx';
 import { Ready } from '../components/Layout.tsx';
+import { useState } from 'react';
 import { useApp } from '../state.tsx';
+import { Drawer } from '../components/Form.tsx';
+import { SolutionForm } from './StepEditors.tsx';
+import { newId } from '../view.ts';
+import type { Solution } from '../../shared/model.ts';
 
 const STATUS = { unknown: 'Status unknown', planned: 'Planned', pilot: 'In pilot', live: 'Live' } as const;
 
 export function Solutions() {
   const { solutions, initiatives } = useApp();
+  const [edit, setEdit] = useState<{ data: Solution; version: number | null } | null>(null);
+  const blank = (): Solution => ({ id: newId('sol'), name: '', sector: '', owner: '', purpose: '', purposeConfirmed: false, status: 'unknown', rolloutDate: '', expectedUsers: [], planningNote: '', synthetic: true });
   return (
     <Ready>
       <div className="wrap page">
         <div className="page-head">
           <div>
             <h1 className="heading-xl">Solutions library</h1>
-            <p className="muted">Every initiative starts from one AI solution. Adding and editing solutions is not part of this build yet; it arrives with step 1 of the guided workflow.</p>
+            <p className="muted">Every initiative starts from one AI solution. A solution profile is shared by all the initiatives that use it.</p>
           </div>
+          <button className="btn btn-primary" type="button" onClick={() => setEdit({ data: blank(), version: null })}><Icon name="plus" /> Add a solution</button>
         </div>
         {solutions.length === 0 ? (
           <div className="state"><Icon name="grid" /><h2 className="heading-sm">The library is empty</h2><p>No AI solutions have been added, so an initiative cannot be started yet.</p></div>
         ) : (
           <div className="grid-3">
-            {solutions.map(({ data: s }) => {
+            {solutions.map(({ data: s, version }) => {
               const used = initiatives.filter(i => i.data.solutionId === s.id).length;
               return (
                 <article className="card stack-sm" key={s.id}>
@@ -37,12 +45,18 @@ export function Solutions() {
                     <div><dt className="label">Planning note</dt><dd className="muted">{s.planningNote || 'None'}</dd></div>
                     <div><dt className="label">Used by</dt><dd className="muted">{used} initiative{used === 1 ? '' : 's'}</dd></div>
                   </dl>
-                  <div><Link className="btn btn-primary" to={`/initiatives/new?solution=${s.id}`}>Start an initiative with this solution</Link></div>
+                  <div><div className="row"><Link className="btn btn-primary" to={`/initiatives/new?solution=${s.id}`}>Start an initiative</Link><button className="btn btn-outline" type="button" onClick={() => setEdit({ data: s, version })} aria-label={`Edit ${s.name}`}><Icon name="edit" /> Edit</button></div></div>
                 </article>
               );
             })}
           </div>
         )}
+        <Drawer open={!!edit} kicker="AI solution" title={edit?.version === null ? 'New solution' : edit?.data.name ?? ''} onClose={() => setEdit(null)}>
+          {edit && <>
+            <p className="body-sm muted">New solutions are labelled as synthetic data until real MoMAH data is approved for this tool.</p>
+            <SolutionForm start={edit.data} version={edit.version} onSaved={() => setEdit(null)} />
+          </>}
+        </Drawer>
       </div>
     </Ready>
   );

@@ -11,7 +11,8 @@ const NAV = [
   { to: '/home', label: 'Home' },
   { to: '/dashboard', label: 'Dashboard' },
   { to: '/solutions', label: 'Solutions' },
-  { to: '/initiatives', label: 'Initiatives' }
+  { to: '/initiatives', label: 'Initiatives' },
+  { to: '/packages', label: 'Packages' }
 ];
 
 function SaveStatus() {
