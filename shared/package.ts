@@ -52,6 +52,8 @@ export function handoffPackage(init: Initiative, taxonomy: Taxonomy, record: Pac
     capabilityArchitecture: architectureData(init, taxonomy, opts.solution),
     processImpactMap: init.tasks,
     changeImpactRegister: init.impacts,
+    // The Change Management Studio assessment the register was last imported from, if any. A snapshot, not a live link.
+    changeAssessmentSource: init.changeSource ?? null,
     roleTaskMatrix: init.roles,
     capabilityMatrix: init.targets.map(t => {
       const e = init.evidence.find(x => x.roleId === t.roleId && x.domainId === t.domainId);

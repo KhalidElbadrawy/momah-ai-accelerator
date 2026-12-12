@@ -33,7 +33,7 @@ function Framework() {
         ))}
       </div>
 
-      <div className="table-scroll">
+      <div className="table-scroll" tabIndex={0} role="region" aria-label="Capability framework table">
         <table className={focus === null ? 'fw-grid' : 'fw-grid has-focus'}>
           <caption className="sr-only">Observable behaviours by capability domain and proficiency level</caption>
           <thead><tr><th scope="col">Domain</th>{taxonomy.levels.map((l, i) => <th scope="col" key={l.id} className={focus === i ? 'on' : ''}><span className="fw-n">{i + 1}</span>{l.name}</th>)}</tr></thead>

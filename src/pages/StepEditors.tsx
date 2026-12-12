@@ -104,10 +104,10 @@ export function Records<T extends { id: string }>({ ctx, kind, list, noun, icon,
             const c = card(item), f = ctx.flags.get(`${kind}:${item.id}`);
             return (
               <li key={item.id}>
-                <button type="button" className={`rec${f ? ' flagged' : ''}`} onClick={() => setSel(item.id)} aria-label={`Edit ${noun}: ${c.title}`}>
+                <button type="button" className={`rec${f ? ' flagged' : ''}`} onClick={() => setSel(item.id)}>
                   <span className="rec-icon"><Icon name={icon} /></span>
                   <span className="rec-text">
-                    <b>{c.title}</b>
+                    <b><span className="sr-only">Edit {noun}: </span>{c.title}</b>
                     {c.sub && <small>{c.sub}</small>}
                     <span className="node-tags">{f && <span className="tag warn"><Icon name="warn" /> Needs review</span>}{c.tags}{tools && <OriginTag origin={(item as { origin?: Origin }).origin} />}</span>
                   </span>

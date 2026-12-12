@@ -127,7 +127,7 @@ const ok = (cond, label) => { if (!cond) throw new Error(`FAILED: ${label}`); co
     ok(await page.getByRole('navigation', { name: 'Design flow' }).getByRole('link', { name: 'Guidance readiness' }).isVisible(), 'guidance readiness appears once a design uses a guided walkthrough');
     ok(await page.getByText('1 DAP-blocked').isVisible(), 'the journey list flags the DAP-blocked journey');
     await page.getByRole('link', { name: /Open builder/ }).first().click();
-    await page.getByRole('list', { name: 'Milestones' }).waitFor();
+    await page.getByRole('region', { name: /Journey canvas/ }).waitFor();
     ok(await page.getByText('Journey checks pass').isVisible(), 'the builder shows the journey checks');
     ok(await page.locator('.node.is-blocked').getByText(/Blocked by DAP/).isVisible(), 'the builder marks the blocked item');
     ok(await page.locator('.node.is-blocked').getByText('Sandbox review lab').first().isVisible(), 'the builder names the alternative');

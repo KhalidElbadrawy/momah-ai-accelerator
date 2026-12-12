@@ -39,12 +39,12 @@ export function Layout() {
   return (
     <>
       <a className="skip" href="#main">Skip to content</a>
-      <div className="notice-bar" role="note">
+      <aside className="notice-bar" aria-label="About this build">
         <div className="wrap">
           <Icon name="info" />
           <span><b>Demonstration build.</b> All content is synthetic sample data, not approved MoMAH material. This is not an official ministry website.</span>
         </div>
-      </div>
+      </aside>
       <div className="scroll-progress" aria-hidden="true" />
       <header className="site-header">
         <div className="wrap">

@@ -71,7 +71,7 @@ export function Dashboard() {
             <NextCard v={views[0]} />
             <section aria-labelledby="all-h">
               <h2 className="heading-md" id="all-h" style={{ marginBlockEnd: 16 }}>Active initiatives ({views.length})</h2>
-              <div className="table-scroll">
+              <div className="table-scroll" tabIndex={0} role="region" aria-label="Initiatives table">
                 <table className="list">
                   <thead><tr><th>Initiative</th><th>Progress</th><th>Next action</th><th>Blockers</th></tr></thead>
                   <tbody>

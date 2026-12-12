@@ -27,6 +27,7 @@ any other tool. All content in it is synthetic demonstration data, not approved 
 | Import from files on steps 1, 2, 3, 4, 6, 7 and 10: CSV and Excel are read in the browser (works with AI off); PDF, Word, PowerPoint and pictures are read by Rafeeq (up to 10 MB, 50 PDF pages; needs `ANTHROPIC_API_KEY`). One rule set places every row; the person accepts, edits or dismisses each item; rows that do not fit are listed with the reason; each item shows its source | Built, unit tested. Reading documents with a live AI key is not yet tested |
 | Change Management Studio assessment as a file with a fixed shape, version and date: a snapshot, not a live connection. A newer file updates matching items and marks what was built on them Needs review | Built, unit tested |
 | Settings: versioned capability taxonomy. Help | Built |
+| Accessibility: an automated WCAG 2.1 A/AA scan (axe) of every screen at desktop and phone width reports no violations; keyboard use, visible focus and reduced motion are covered by the browser suite. A manual screen-reader pass has not been done |  Checked |
 | Sign-in and roles | Deferred by decision |
 | Publishing to a learning platform, enrolment, real tracking, DAP launch | Out of scope: this is a design studio |
 

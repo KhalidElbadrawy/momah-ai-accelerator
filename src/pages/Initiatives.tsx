@@ -38,7 +38,7 @@ export function Initiatives() {
           ) : shown.length === 0 ? (
             <div className="state" role="status"><Icon name="search" /><h2 className="heading-sm">Nothing matches “{q}”</h2><button className="btn btn-outline" type="button" onClick={() => setQ('')}>Clear the search</button></div>
           ) : (
-            <div className="table-scroll">
+            <div className="table-scroll" tabIndex={0} role="region" aria-label="Initiatives table">
               <table className="list">
                 <thead><tr><th>Initiative</th><th>Stage</th><th>Last changed</th><th><span className="sr-only">Actions</span></th></tr></thead>
                 <tbody>

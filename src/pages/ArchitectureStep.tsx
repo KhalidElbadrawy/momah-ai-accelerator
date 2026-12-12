@@ -112,7 +112,7 @@ export function ArchitectureStep({ ctx, mode }: { ctx: Ctx; mode: 'target' | 'cu
         </div>
       )}
 
-      <div className="table-scroll">
+      <div className="table-scroll" tabIndex={0} role="region" aria-label="Capability matrix">
         <table className={`list matrix view-${view}`}>
           <caption className="sr-only">{view === 'gaps' ? 'Gap between current and target proficiency, by role and capability domain' : mode === 'target' ? 'Target proficiency by role and capability domain' : 'Current proficiency against the target, by role and capability domain'}</caption>
           <thead><tr><th scope="col">Role</th>{a.domains.map(d => <th scope="col" key={d.id} title={d.description}>{d.name}{d.retired && <small>Retired</small>}</th>)}</tr></thead>
@@ -127,7 +127,7 @@ export function ArchitectureStep({ ctx, mode }: { ctx: Ctx; mode: 'target' | 'cu
                   return (
                     <td key={c.domain.id} data-label={c.domain.name}>
                       {locked ? <span className={`cell static ${b.cls}`}>{b.node}</span> : (
-                        <button type="button" className={`cell ${b.cls}`} onClick={() => setCell({ roleId: r.role.id, domainId: c.domain.id })} aria-label={`${r.role.name}, ${c.domain.name}: ${gapWords(c.gap)}. Edit`}>
+                        <button type="button" className={`cell ${b.cls}`} onClick={() => setCell({ roleId: r.role.id, domainId: c.domain.id })}><span className="sr-only">{r.role.name}, {c.domain.name}: {gapWords(c.gap)}. Edit. </span>
                           {b.node}{fl && <span className="tag warn"><Icon name="warn" /> Needs review</span>}
                         </button>
                       )}

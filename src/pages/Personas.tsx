@@ -169,7 +169,7 @@ function Compare({ model }: { model: AdoptionModel }) {
   ];
   return (
     <section className="wrap pz-compare" aria-label="The four personas side by side">
-      <div className="table-scroll">
+      <div className="table-scroll" tabIndex={0} role="region" aria-label="Scoring table">
         <table>
           <caption className="sr-only">The four adoption personas compared</caption>
           <thead><tr><td />{SEGMENT_IDS.map((s, i) => <th scope="col" key={s} className={`p-${s}`}><img src={personaImage(s)} alt="" loading="lazy" /><span><small>Persona {i + 1}</small>{model.personas[s].name}</span><em>{model.personas[s].tagline}</em></th>)}</tr></thead>

@@ -122,7 +122,7 @@
 .curve.compact .curve-marker::after { display: none; }
 @media (max-width: 720px) {
   .pz-rail .wrap { grid-template-columns: 1fr; gap: 0; } .pz-rail .seg { justify-self: start; margin-block-end: var(--s-1); }
-  .curve.compact li:not(.on) > * > span { display: none; }
+  .curve.compact li:not(.on) > * > span { width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .curve li > * > span { font-size: 12px; }
   .curve li:nth-child(2) > * > span, .curve li:nth-child(3) > * > span { top: auto; bottom: calc(100% + 6px); }
   .pz-hero { padding-block: var(--s-10) var(--s-8); } .pz-hero p { font-size: 16px; line-height: 26px; }

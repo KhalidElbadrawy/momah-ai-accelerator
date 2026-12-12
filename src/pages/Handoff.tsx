@@ -1,6 +1,7 @@
 // Handoff (step 15): the versioned package, the journey manifests and a printable design document.
 // The JSON package is the product; the document is a reading copy of the same snapshot.
 import { useState } from 'react';
+import { originLabel } from '../../shared/import.ts';
 import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon.tsx';
 import { Ready } from '../components/Layout.tsx';
@@ -134,7 +135,7 @@ export function PackagesPage() {
           <div className="state"><Icon name="file" /><h2 className="heading-sm">No package has been generated</h2><p>A package is generated from an initiative's Handoff tab, once its design has been reviewed.</p>
             {initiatives[0] && <Link className="btn btn-primary" to={`/i/${initiatives[0].id}/handoff`}>Open the handoff for {initiatives[0].data.name}</Link>}</div>
         ) : (
-          <div className="table-scroll"><table className="list">
+          <div className="table-scroll" tabIndex={0} role="region" aria-label="Table"><table className="list">
             <thead><tr><th scope="col">Initiative</th><th scope="col">Version</th><th scope="col">Generated</th><th scope="col">Recipient</th><th scope="col">Caveats</th></tr></thead>
             <tbody>{rows.map(({ r, p }) => <tr key={p.id}><td><Link className="title" to={`/i/${r.id}/handoff`}>{r.data.name}</Link></td><td>{p.snapshotVersion}</td><td>{formatDate(p.at)}</td><td>{p.recipient || <span className="faint">Not recorded</span>}</td><td>{p.caveats.length}</td></tr>)}</tbody>
           </table></div>
@@ -149,8 +150,8 @@ export function DocumentPage() { return <Ready><Doc /></Ready>; }
 function Doc() {
   const { view, init } = useInit();
   const taxonomy = useTaxonomy(init);
-  if (!view || !init) return <Missing />;
   const { adoption } = useApp();
+  if (!view || !init) return <Missing />;
   const role = (id: string | null) => init.roles.find(r => r.id === id)?.name ?? 'Not chosen';
   const task = (id: string) => init.tasks.find(t => t.id === id)?.name ?? 'Not chosen';
   const obj = (id: string) => init.objectives.find(o => o.id === id)?.action ?? 'Not chosen';
@@ -162,7 +163,8 @@ function Doc() {
         <Crumbs init={init} trail={[{ label: 'Handoff', to: `/i/${init.id}/handoff` }, { label: 'Design document' }]} />
         <button className="btn btn-primary" type="button" onClick={() => window.print()}><Icon name="download" /> Print or save as PDF</button>
       </div>
-      <article className="doc-page">
+      {/* On a narrow screen a wide table scrolls sideways, so it must be reachable by keyboard. */}
+      <article className="doc-page" ref={el => { el?.querySelectorAll('table').forEach(t => { t.tabIndex = 0; }); }}>
         <header className="doc-cover">
           <span className="kicker">Capability and adoption design</span>
           <h1>{init.name}</h1>
@@ -181,8 +183,9 @@ function Doc() {
             <tbody>{init.tasks.map(t => <tr key={t.id}><td><b>{t.name}</b><br />{t.process}</td><td>{t.currentState}</td><td>{t.futureState}<br /><i>AI: {t.aiTouchpoint}</i></td><td>{t.humanCheckpoint}<br /><i>Exceptions: {t.exception}</i></td><td>{t.provenance.source} ({t.provenance.validation})</td></tr>)}</tbody></table>}
         </section>
         <section><h2>3. Change impact register</h2>
-          {init.impacts.length === 0 ? none : <table><thead><tr><th>Change</th><th>Task</th><th>Role</th><th>Severity</th><th>Barrier</th></tr></thead>
-            <tbody>{init.impacts.map(x => <tr key={x.id}><td>{x.description}</td><td>{task(x.taskId)}</td><td>{x.roleId ? role(x.roleId) : 'All'}</td><td>{SEVERITY_NAMES[x.severity]}</td><td>{x.barrier}</td></tr>)}</tbody></table>}
+          {init.changeSource && <p className="faint">Includes the Change Management Studio assessment, version {init.changeSource.version}, assessed {init.changeSource.assessedOn} and imported {init.changeSource.importedAt.slice(0, 10)}. It is a snapshot of that assessment.</p>}
+          {init.impacts.length === 0 ? none : <table><thead><tr><th>Change</th><th>Task</th><th>Role</th><th>Severity</th><th>Barrier</th><th>Source</th></tr></thead>
+            <tbody>{init.impacts.map(x => <tr key={x.id}><td>{x.description}</td><td>{task(x.taskId)}</td><td>{x.roleId ? role(x.roleId) : 'All'}</td><td>{SEVERITY_NAMES[x.severity]}</td><td>{x.barrier}</td><td>{x.origin ? originLabel(x.origin) : 'Entered in this studio'}</td></tr>)}</tbody></table>}
         </section>
         <section><h2>4. Roles and tasks</h2>
           {init.roles.length === 0 ? none : <table><thead><tr><th>Role</th><th>Function</th><th>Cohort</th><th>Tasks</th></tr></thead>

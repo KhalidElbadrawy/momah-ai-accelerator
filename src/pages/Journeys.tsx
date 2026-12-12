@@ -230,9 +230,9 @@ function Builder() {
       </div>
 
       <p className="sr-only" role="status" aria-live="polite">{said}</p>
-      <div className="jb-canvas" role="list" aria-label="Milestones">
+      <div className="jb-canvas" tabIndex={0} role="region" aria-label="Journey canvas: milestones side by side">
         {journey.milestones.map((ms, mi) => (
-          <section className="lane" role="listitem" key={ms.id} aria-label={`Milestone ${mi + 1}: ${ms.title}`}>
+          <section className="lane" key={ms.id} aria-label={`Milestone ${mi + 1}: ${ms.title}`}>
             <header className="lane-head">
               {imageUrl(ms.cover) ? <Cover k={ms.cover} lazy /> : <div className="lane-nocover" />}
               <div className="lane-shade" />
@@ -337,7 +337,7 @@ function NodeCard({ node, init, journey, flagged, selected, onOpen, onMove }: { 
     <Reorder.Item as="li" value={node.id} dragListener={false} dragControls={controls} className={`node k-${node.kind}${selected ? ' selected' : ''}${blocked ? ' is-blocked' : ''}`}
       whileDrag={{ scale: 1.03, boxShadow: '0 18px 36px -12px rgba(1,43,42,.35)', zIndex: 5 }} transition={{ type: 'spring', duration: 0.35, bounce: 0.15 }}>
       <span className="node-grip" onPointerDown={e => controls.start(e)} aria-hidden="true" title="Drag to reorder"><Icon name="grip" /></span>
-      <button className="node-main" type="button" onClick={onOpen} aria-label={`Edit ${node.title}`}>
+      <button className="node-main" type="button" onClick={onOpen}><span className="sr-only">Edit </span>
         <span className="node-icon" aria-hidden="true"><Icon name={KIND_ICON[node.kind]} /></span>
         <span className="node-text">
           <b>{node.title}</b>
