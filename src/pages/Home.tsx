@@ -27,7 +27,7 @@ const FEATURES: { icon: IconName; title: string; text: string; built: boolean }[
   { icon: 'grid', title: 'Capability targets by role', text: 'The role and its tasks set the target. Evidence of current level sets the gap. Unknown stays unknown.', built: true },
   { icon: 'people', title: 'Adoption support, kept separate', text: 'Cohort evidence shapes coaching and reinforcement. It never changes the capability standard.', built: true },
   { icon: 'shield', title: 'DAP dependencies in the open', text: 'A guided walkthrough is shown as blocked, with its alternative, until the overlay is validated for that exact task.', built: true },
-  { icon: 'file', title: 'A versioned handoff package', text: 'A journey manifest, the catalogue, matrices and a design document, all from one snapshot.', built: false }
+  { icon: 'file', title: 'A versioned handoff package', text: 'A journey manifest, the catalogue, matrices and a design document, all from one snapshot.', built: true }
 ];
 
 const FACTS: [number, string, string][] = [

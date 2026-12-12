@@ -3,7 +3,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ApiError, api, errorMessage, type DeletedRow, type Row, type Status } from './api.ts';
 import type { Initiative, Solution } from '../shared/model.ts';
-import { DEFAULT_TAXONOMY } from '../shared/taxonomy.ts';
+import { TAXONOMY_ID, currentTaxonomy, startingRecord, taxonomyAt, type TaxonomyRecord } from '../shared/taxonomy.ts';
+import type { Taxonomy } from '../shared/model.ts';
 
 export type SaveState = { kind: 'idle' } | { kind: 'saving' } | { kind: 'saved' } | { kind: 'error'; message: string };
 
@@ -15,7 +16,11 @@ interface AppState {
   initiatives: Row<Initiative>[];
   deleted: DeletedRow[];
   save: SaveState;
-  taxonomy: typeof DEFAULT_TAXONOMY;
+  // The current taxonomy, and the record holding every version.
+  taxonomy: Taxonomy;
+  taxonomyRecord: TaxonomyRecord;
+  // Adds a version. Earlier versions are never changed.
+  saveTaxonomy: (next: Omit<Taxonomy, 'version' | 'changedAt' | 'note'>, note: string) => Promise<boolean>;
   reload: () => Promise<void>;
   saveInitiative: (data: Initiative, baseVersion: number | null) => Promise<boolean>;
   saveSolution: (data: Solution, baseVersion: number | null) => Promise<boolean>;
@@ -48,13 +53,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const flushing = useRef(new Set<string>());
   const timers = useRef(new Map<string, number>());
   const [deleted, setDeleted] = useState<DeletedRow[]>([]);
+  const [tax, setTax] = useState<{ version: number | null; data: TaxonomyRecord }>({ version: null, data: startingRecord() });
   const [save, setSave] = useState<SaveState>({ kind: 'idle' });
   const savedTimer = useRef<number | undefined>(undefined);
 
   const reload = useCallback(async () => {
     setLoadError(null);
     try {
-      const [st, sols, inits, del] = await Promise.all([api.status(), api.list<Solution>('solutions'), api.list<Initiative>('initiatives'), api.deleted('initiatives')]);
+      const [st, sols, inits, del, settings] = await Promise.all([api.status(), api.list<Solution>('solutions'), api.list<Initiative>('initiatives'), api.deleted('initiatives'), api.list<TaxonomyRecord>('settings')]);
+      const t = settings.find(r => r.id === TAXONOMY_ID);
+      setTax(t ? { version: t.version, data: t.data } : { version: null, data: startingRecord() });
       setStatus(st); setSolutions(sols); setInitiatives(inits); setDeleted(del);
     } catch (e) {
       setLoadError(errorMessage(e));
@@ -89,6 +97,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const { version } = await api.save('solutions', data.id, data, baseVersion);
     setSolutions(list => [{ id: data.id, version, data, updatedAt: new Date().toISOString() }, ...list.filter(x => x.id !== data.id)]);
   }), [run]);
+
+  const saveTaxonomy = useCallback((next: Omit<Taxonomy, 'version' | 'changedAt' | 'note'>, note: string) => run(async () => {
+    const data: TaxonomyRecord = { ...tax.data, versions: [...tax.data.versions, { ...next, version: tax.data.versions.length + 1, changedAt: new Date().toISOString(), note: note.trim() }] };
+    const { version } = await api.save('settings', TAXONOMY_ID, data, tax.version);
+    setTax({ version, data });
+  }), [run, tax]);
 
   const flush = useCallback(async (id: string) => {
     timers.current.delete(id);
@@ -148,9 +162,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }), [run, setInitiatives]);
 
   const value = useMemo<AppState>(() => ({
-    loading, loadError, status, solutions, initiatives, deleted, save, taxonomy: DEFAULT_TAXONOMY,
+    loading, loadError, status, solutions, initiatives, deleted, save, taxonomy: currentTaxonomy(tax.data), taxonomyRecord: tax.data, saveTaxonomy,
     reload, saveInitiative, saveSolution, updateInitiative, deleteInitiative, restoreInitiative
-  }), [saveSolution, updateInitiative, loading, loadError, status, solutions, initiatives, deleted, save, reload, saveInitiative, deleteInitiative, restoreInitiative]);
+  }), [tax, saveTaxonomy, saveSolution, updateInitiative, loading, loadError, status, solutions, initiatives, deleted, save, reload, saveInitiative, deleteInitiative, restoreInitiative]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+// The taxonomy an initiative was built with. An initiative keeps its version until someone moves it.
+export function useTaxonomy(init: Initiative | null | undefined): Taxonomy {
+  const { taxonomyRecord } = useApp();
+  return useMemo(() => init ? taxonomyAt(taxonomyRecord, init.taxonomyVersion) : currentTaxonomy(taxonomyRecord), [taxonomyRecord, init?.taxonomyVersion]);
 }

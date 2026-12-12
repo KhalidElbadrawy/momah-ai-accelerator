@@ -14,7 +14,8 @@ export const LEVEL_IDS = ['awareness', 'application', 'mastery', 'advocacy'] as 
 export type LevelId = (typeof LEVEL_IDS)[number];
 export interface LevelDef { id: LevelId; name: string; definition: string }
 export interface DomainDef { id: Id; name: string; description: string; retired?: boolean }
-export interface Taxonomy { version: number; levels: LevelDef[]; domains: DomainDef[] }
+// changedAt and note record when and why a version was made (absent on the starting version).
+export interface Taxonomy { version: number; levels: LevelDef[]; domains: DomainDef[]; changedAt?: string; note?: string }
 
 export const SEGMENT_IDS = ['skeptics', 'learners', 'practitioners', 'roleModels'] as const;
 export type SegmentId = (typeof SEGMENT_IDS)[number];
@@ -260,6 +261,9 @@ export interface Initiative {
   // Labelled on every screen and export. Real MoMAH data waits for approved controls.
   synthetic: boolean;
   taxonomyVersion: number;
+  // The newest taxonomy version someone has looked at and decided to keep this initiative's own
+  // version against. A newer taxonomy than both marks the initiative as needing review.
+  taxonomyReviewed?: number;
   tasks: Task[];
   impacts: ChangeImpact[];
   roles: Role[];

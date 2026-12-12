@@ -5,7 +5,7 @@ import { Link, useParams } from 'react-router-dom';
 import { Icon } from '../components/Icon.tsx';
 import { Ready } from '../components/Layout.tsx';
 import { Crumbs, Missing, useInit } from '../components/InitFrame.tsx';
-import { useApp } from '../state.tsx';
+import { useTaxonomy } from '../state.tsx';
 import { journeyManifest } from '../../shared/manifest.ts';
 import { minutes } from '../../shared/names.ts';
 
@@ -29,7 +29,7 @@ export function ManifestPage() { return <Ready><Manifest /></Ready>; }
 function Manifest() {
   const { view, init } = useInit();
   const { jid } = useParams();
-  const { taxonomy } = useApp();
+  const taxonomy = useTaxonomy(init);
   const [copied, setCopied] = useState<'no' | 'yes' | 'failed'>('no');
   const journey = init?.journeys.find(j => j.id === jid);
   const manifest = useMemo(() => journey && init && view ? journeyManifest(init, journey, taxonomy, { solution: view.solution, recordVersion: view.row.version }) : null, [journey, init, view, taxonomy]);

@@ -260,3 +260,34 @@ describe('Rafeeq rules', () => {
     expect(o.every(x => x.why.length > 0)).toBe(true);
   });
 });
+
+import { DEFAULT_TAXONOMY as BASE_TAX, startingRecord, taxonomyAt, taxonomyChanges, taxonomyNeedsReview, taxonomyProblem } from '../shared/taxonomy.ts';
+describe('Taxonomy versions', () => {
+  const v2 = { ...BASE_TAX, version: 2, domains: [...BASE_TAX.domains.map((d, i) => i === 0 ? { ...d, name: 'AI Basics' } : i === 4 ? { ...d, retired: true } : d), { id: 'data-stewardship', name: 'Data Stewardship', description: '' }] };
+  it('describes what changed in words', () => {
+    const c = taxonomyChanges(BASE_TAX, v2);
+    expect(c).toContain('Domain "AI Fundamentals" is now called "AI Basics".');
+    expect(c).toContain('Domain "AI Leadership" was retired.');
+    expect(c).toContain('Domain "Data Stewardship" was added.');
+    expect(taxonomyChanges(BASE_TAX, BASE_TAX)).toEqual([]);
+  });
+  it('accepts a well-formed record and keeps every version', () => {
+    const rec = { ...startingRecord(), versions: [BASE_TAX, v2] };
+    expect(taxonomyProblem(rec)).toBeNull();
+    expect(taxonomyAt(rec, 1).domains[0].name).toBe('AI Fundamentals');
+    expect(taxonomyAt(rec, 2).domains[0].name).toBe('AI Basics');
+    expect(taxonomyAt(rec, 9).version).toBe(2);
+  });
+  it('refuses removed domains, a changed number of levels and misnumbered versions', () => {
+    expect(taxonomyProblem({ ...startingRecord(), versions: [BASE_TAX, { ...v2, domains: v2.domains.slice(1) }] })).toMatch(/retired/);
+    expect(taxonomyProblem({ ...startingRecord(), versions: [{ ...BASE_TAX, levels: BASE_TAX.levels.slice(0, 3) }] })).toMatch(/four levels/);
+    expect(taxonomyProblem({ ...startingRecord(), versions: [BASE_TAX, { ...v2, version: 3 }] })).toMatch(/numbered/);
+    expect(taxonomyProblem({ ...startingRecord(), versions: [{ ...BASE_TAX, domains: BASE_TAX.domains.map(d => ({ ...d, retired: true })) }] })).toMatch(/in use/);
+  });
+  it('an initiative needs review until someone moves it or decides to keep its version', () => {
+    expect(taxonomyNeedsReview({ taxonomyVersion: 1 }, BASE_TAX)).toBe(false);
+    expect(taxonomyNeedsReview({ taxonomyVersion: 1 }, v2)).toBe(true);
+    expect(taxonomyNeedsReview({ taxonomyVersion: 1, taxonomyReviewed: 2 }, v2)).toBe(false);
+    expect(taxonomyNeedsReview({ taxonomyVersion: 2 }, v2)).toBe(false);
+  });
+});

@@ -9,7 +9,7 @@ import { Icon, type IconName } from '../components/Icon.tsx';
 import { Ready } from '../components/Layout.tsx';
 import { Crumbs, InitTabs, Missing, useInit } from '../components/InitFrame.tsx';
 import { Check, ConfirmDelete, Drawer, Multi, Num, Select, Text } from '../components/Form.tsx';
-import { useApp } from '../state.tsx';
+import { useApp, useTaxonomy } from '../state.tsx';
 import { newId } from '../view.ts';
 import { COVERS, audioUrl, imageUrl, modalityCover } from '../media.ts';
 import { AudioPlayer } from '../components/AudioPlayer.tsx';
@@ -127,7 +127,7 @@ export function JourneyBuilderPage() { return <Ready><Builder /></Ready>; }
 function Builder() {
   const { view, init, update } = useInit();
   const { jid } = useParams();
-  const { taxonomy } = useApp();
+  const taxonomy = useTaxonomy(init);
   const [sel, setSel] = useState<Sel>(null);
   const [said, setSaid] = useState('');
   const [showChecks, setShowChecks] = useState(true);

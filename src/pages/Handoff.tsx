@@ -6,7 +6,7 @@ import { Icon } from '../components/Icon.tsx';
 import { Ready } from '../components/Layout.tsx';
 import { Text } from '../components/Form.tsx';
 import { Crumbs, InitTabs, Missing, useInit } from '../components/InitFrame.tsx';
-import { useApp } from '../state.tsx';
+import { useApp, useTaxonomy } from '../state.tsx';
 import { newId, formatDate } from '../view.ts';
 import { download } from './Manifest.tsx';
 import type { PackageRecord } from '../../shared/model.ts';
@@ -23,7 +23,7 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(
 export function HandoffPage() { return <Ready><Handoff /></Ready>; }
 function Handoff() {
   const { view, init, update } = useInit();
-  const { taxonomy } = useApp();
+  const taxonomy = useTaxonomy(init);
   const [recipient, setRecipient] = useState('');
   if (!view || !init) return <Missing />;
   const caveats = packageCaveats(init, view.solution);
@@ -120,7 +120,7 @@ export function PackagesPage() {
 export function DocumentPage() { return <Ready><Doc /></Ready>; }
 function Doc() {
   const { view, init } = useInit();
-  const { taxonomy } = useApp();
+  const taxonomy = useTaxonomy(init);
   if (!view || !init) return <Missing />;
   const role = (id: string | null) => init.roles.find(r => r.id === id)?.name ?? 'Not chosen';
   const task = (id: string) => init.tasks.find(t => t.id === id)?.name ?? 'Not chosen';

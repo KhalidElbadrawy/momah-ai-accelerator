@@ -5,7 +5,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon, type IconName } from '../components/Icon.tsx';
 import { Check, ConfirmDelete, Drawer, Multi, Num, Select, Text } from '../components/Form.tsx';
-import { useApp } from '../state.tsx';
+import { useApp, useTaxonomy } from '../state.tsx';
 import { newId, type InitiativeView } from '../view.ts';
 import {
   DAP_MODALITIES, MODALITIES, type Activity, type AdoptionCohort, type ChangeImpact, type Confidence, type EvidenceDesign,
@@ -305,7 +305,7 @@ function Matrix({ ctx, mode }: { ctx: Ctx; mode: 'target' | 'current' }) {
 
 // ---- The step switch ----
 export function StepEditor({ n, init, view, update }: { n: number; init: Initiative; view: InitiativeView; update: (change: (draft: Initiative) => void) => void }) {
-  const { taxonomy } = useApp();
+  const taxonomy = useTaxonomy(init);
   const ctx = useMemo<Ctx>(() => ({
     init, view, update, taxonomy,
     flags: new Map(needsReview(init).map(f => [f.key, f])),

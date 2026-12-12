@@ -13,21 +13,8 @@ import { ManifestPage } from './pages/Manifest.tsx';
 import { DapPage } from './pages/Dap.tsx';
 import { ReviewPage } from './pages/Review.tsx';
 import { DocumentPage, HandoffPage, PackagesPage } from './pages/Handoff.tsx';
-
-// Rooms in the architecture that this build does not contain yet. Their addresses answer with an
-// explanation, not a broken page.
-function Planned({ title }: { title: string }) {
-  return (
-    <div className="wrap page">
-      <div className="state" role="status">
-        <Icon name="progress" />
-        <h1 className="heading-sm">{title} is not built yet</h1>
-        <p>It is part of the design and arrives in a later stage of the build.</p>
-        <Link className="btn btn-primary" to="/dashboard">Go to the dashboard</Link>
-      </div>
-    </div>
-  );
-}
+import { SettingsPage } from './pages/Settings.tsx';
+import { HelpPage } from './pages/Help.tsx';
 
 function NotFound() {
   return (
@@ -65,8 +52,8 @@ export function App() {
             <Route path="/i/:id/handoff" element={<HandoffPage />} />
             <Route path="/i/:id/document" element={<DocumentPage />} />
             <Route path="/packages" element={<PackagesPage />} />
-            <Route path="/settings" element={<Planned title="Settings" />} />
-            <Route path="/help" element={<Planned title="Help" />} />
+            <Route path="/settings" element={<SettingsPage />} />
+            <Route path="/help" element={<HelpPage />} />
             <Route path="*" element={<NotFound />} />
           </Route>
         </Routes>

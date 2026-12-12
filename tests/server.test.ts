@@ -89,6 +89,21 @@ function suite(name: string, open: () => Promise<Store>) {
       expect(Buffer.from(await r.arrayBuffer())).toEqual(Buffer.from([1, 2, 3]));
       expect((await fetch(`${base}/api/media/nothere`)).status).toBe(404);
     });
+    it('the taxonomy is saved as versions that cannot be rewritten or deleted', async () => {
+      const { DEFAULT_TAXONOMY: T } = await import('../shared/taxonomy.ts');
+      const putTax = (versions: unknown[], baseVersion: number | null) => fetch(`${base}/api/settings/taxonomy`, { method: 'PUT', headers: WRITE, body: JSON.stringify({ data: { id: 'taxonomy', name: 'Capability taxonomy', versions }, baseVersion }) });
+      const cur = (await (await fetch(`${base}/api/settings`)).json()).items.find((x: any) => x.id === 'taxonomy');
+      const have: any[] = cur?.data.versions ?? [T];
+      const next = { ...have[have.length - 1], version: have.length + 1, note: 'test', domains: have[have.length - 1].domains.map((d: any, i: number) => i === 0 ? { ...d, description: `changed ${have.length}` } : d) };
+      const saved = await putTax([...have, next], cur?.version ?? null);
+      expect(saved.status).toBe(200);
+      const v = (await saved.json()).version;
+      expect((await putTax([{ ...have[0], domains: have[0].domains.slice(1) }], v)).status).toBe(400);
+      expect((await putTax([...have, { ...next, note: 'rewritten' }], v)).status).toBe(400);
+      expect((await putTax([...have, next, { ...next, version: have.length + 2, levels: [] }], v)).status).toBe(400);
+      expect((await fetch(`${base}/api/settings/taxonomy`, { method: 'DELETE', headers: WRITE })).status).toBe(405);
+      expect((await fetch(`${base}/api/settings/other`, { method: 'PUT', headers: WRITE, body: '{}' })).status).toBe(405);
+    });
     it('unknown API routes are not found', async () => {
       expect((await fetch(`${base}/api/nope`)).status).toBe(404);
     });

@@ -7,6 +7,8 @@ import { Ready } from '../components/Layout.tsx';
 import { Text } from '../components/Form.tsx';
 import { Crumbs, InitTabs, Missing, useInit } from '../components/InitFrame.tsx';
 import { newId, formatDate } from '../view.ts';
+import { useApp } from '../state.tsx';
+import { taxonomyNeedsReview } from '../../shared/taxonomy.ts';
 import type { Decision } from '../../shared/model.ts';
 import { validateJourney, dapBlocked } from '../../shared/rules/graph.ts';
 import { KIND_NAMES, confirmBasis, entries, needsReview } from '../../shared/rules/review.ts';
@@ -20,6 +22,7 @@ function Review() {
   const { view, init, update } = useInit();
   const [by, setBy] = useState('');
   const [note, setNote] = useState('');
+  const { taxonomy: currentTax } = useApp();
   if (!view || !init) return <Missing />;
   const flags = needsReview(init);
   const labels = new Map([...entries(init)].map(([k, e]) => [k, e.label]));
@@ -30,7 +33,8 @@ function Review() {
   const stops = [
     openSteps.length && `${openSteps.length} step${openSteps.length === 1 ? ' is' : 's are'} incomplete`,
     flags.length && `${flags.length} item${flags.length === 1 ? ' needs' : 's need'} review`,
-    critical.length && `${critical.length} critical journey problem${critical.length === 1 ? '' : 's'}`
+    critical.length && `${critical.length} critical journey problem${critical.length === 1 ? '' : 's'}`,
+    taxonomyNeedsReview(init, currentTax) && 'the capability taxonomy changed and nobody has decided whether to move this initiative'
   ].filter(Boolean) as string[];
   const last = init.decisions.filter(d => d.kind !== 'exception').at(-1);
   const decide = (kind: Decision['kind']) => {

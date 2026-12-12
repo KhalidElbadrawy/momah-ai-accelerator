@@ -16,7 +16,7 @@ import { pathToFileURL } from 'node:url';
 import { ConflictError, ID_RE, memoryStore, postgresStore, type Collection, type Store } from './store.ts';
 import { PERMIT_SOLUTION, permitLicensingInitiative } from '../shared/seed/permitLicensing.ts';
 import { randomUUID } from 'node:crypto';
-import { DEFAULT_TAXONOMY } from '../shared/taxonomy.ts';
+import { TAXONOMY_ID, startingRecord, taxonomyAt, taxonomyProblem, type TaxonomyRecord } from '../shared/taxonomy.ts';
 import type { Initiative, Solution } from '../shared/model.ts';
 import { MAX_SPEECH_CHARS, draftJourney, rafeeqStatus, speak, writeNarration } from './rafeeq.ts';
 
@@ -71,7 +71,7 @@ export function createApp({ store, staticDir = path.resolve('dist'), writeLimit 
   }
 
   // The same routes serve both collections: /api/initiatives and /api/solutions.
-  async function handleCollection(req: http.IncomingMessage, res: http.ServerResponse, base: string, rest: string, col: Collection) {
+  async function handleCollection(req: http.IncomingMessage, res: http.ServerResponse, base: string, rest: string, col: Collection, accept?: (data: Record<string, unknown>) => Promise<boolean>) {
     if (req.method !== 'GET') {
       if (!sameSite(req)) return sendJson(res, 403, { error: 'forbidden' });
       if (rateLimited(clientIp(req))) return sendJson(res, 429, { error: 'rate_limited' });
@@ -92,6 +92,7 @@ export function createApp({ store, staticDir = path.resolve('dist'), writeLimit 
       const data = body.data, baseVersion = body.baseVersion;
       if (!data || typeof data !== 'object' || Array.isArray(data) || data.id !== id || typeof data.name !== 'string') return sendJson(res, 400, { error: 'bad_request' });
       if (!(baseVersion === null || (Number.isInteger(baseVersion) && baseVersion > 0))) return sendJson(res, 400, { error: 'bad_request' });
+      if (accept && !(await accept(data))) return sendJson(res, 400, { error: 'bad_request' });
       try { return sendJson(res, 200, await col.save(id, data, baseVersion)); }
       catch (e) {
         if (e instanceof ConflictError) return sendJson(res, 409, { error: 'conflict', current: e.current });
@@ -131,7 +132,8 @@ export function createApp({ store, staticDir = path.resolve('dist'), writeLimit 
       if (action === 'journey') {
         if (!init.roles.some(r => r.id === body.roleId)) return sendJson(res, 400, { error: 'bad_request' });
         const solution = (await store.solutions.list()).find(s => s.id === init.solutionId)?.data as unknown as Solution | undefined;
-        return sendJson(res, 200, await draftJourney(init, body.roleId, DEFAULT_TAXONOMY, solution));
+        const tax = (await store.settings.list()).find(r => r.id === TAXONOMY_ID)?.data as unknown as TaxonomyRecord | undefined;
+        return sendJson(res, 200, await draftJourney(init, body.roleId, taxonomyAt(tax ?? startingRecord(), init.taxonomyVersion), solution));
       }
       if (action === 'narration') {
         const s = await writeNarration(init, String(body.journeyId), typeof body.milestoneId === 'string' ? body.milestoneId : null);
@@ -161,6 +163,19 @@ export function createApp({ store, staticDir = path.resolve('dist'), writeLimit 
     if (p.startsWith('/api/rafeeq/')) return handleRafeeq(req, res, p.slice('/api/rafeeq/'.length));
     try {
       if (p === '/api/initiatives' || p.startsWith('/api/initiatives/')) return await handleCollection(req, res, 'initiatives', p.slice('/api/initiatives'.length), store.initiatives);
+      if (p === '/api/settings' || p.startsWith('/api/settings/')) {
+        // Settings holds one record, the taxonomy. It can be read and saved, never deleted, and a
+        // save must keep every earlier version exactly as it was.
+        const rest = p.slice('/api/settings'.length);
+        if (req.method === 'GET' && rest === '') return await handleCollection(req, res, 'settings', rest, store.settings);
+        if (req.method !== 'PUT' || rest !== `/${TAXONOMY_ID}`) return sendJson(res, req.method === 'GET' ? 404 : 405, { error: req.method === 'GET' ? 'not_found' : 'method_not_allowed' });
+        return await handleCollection(req, res, 'settings', rest, store.settings, async data => {
+          if (taxonomyProblem(data)) return false;
+          const cur = (await store.settings.list()).find(r => r.id === TAXONOMY_ID)?.data as unknown as TaxonomyRecord | undefined;
+          const next = data as unknown as TaxonomyRecord, old = cur?.versions ?? [];
+          return next.versions.length >= old.length && old.every((v, i) => JSON.stringify(v) === JSON.stringify(next.versions[i]));
+        });
+      }
       if (p === '/api/solutions' || p.startsWith('/api/solutions/')) return await handleCollection(req, res, 'solutions', p.slice('/api/solutions'.length), store.solutions);
     } catch (e: any) {
       console.error('storage', req.method, p, e.message);

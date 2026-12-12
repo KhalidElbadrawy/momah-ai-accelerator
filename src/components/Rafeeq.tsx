@@ -14,6 +14,7 @@ import { useApp } from '../state.tsx';
 import { newId } from '../view.ts';
 import { imageUrl, rafeeqImage } from '../media.ts';
 import type { Initiative } from '../../shared/model.ts';
+import { taxonomyNeedsReview } from '../../shared/taxonomy.ts';
 import { draftToJourney, observations, type JourneyDraft, type Suggestion } from '../../shared/rafeeq.ts';
 import { confirmBasis } from '../../shared/rules/review.ts';
 import { minutes } from '../../shared/names.ts';
@@ -181,7 +182,7 @@ const readPos = () => { try { const p = JSON.parse(localStorage.getItem(POS_KEY)
 const clamp = (p: { x: number; y: number }) => ({ x: Math.max(-(window.innerWidth - 96), Math.min(0, p.x)), y: Math.max(-(window.innerHeight - 96), Math.min(0, p.y)) });
 
 export function RafeeqRobot() {
-  const { status, initiatives, solutions, loading } = useApp();
+  const { status, initiatives, solutions, loading, taxonomy } = useApp();
   const { pathname } = useLocation();
   const reduce = useReducedMotion();
   const [open, setOpen] = useState(false);
@@ -199,7 +200,12 @@ export function RafeeqRobot() {
 
   const id = /^\/i\/([^/]+)/.exec(pathname)?.[1];
   const row = initiatives.find(i => i.id === id);
-  const obs = useMemo(() => row ? observations(row.data, solutions.find(s => s.id === row.data.solutionId)?.data) : [], [row, solutions]);
+  const obs = useMemo(() => {
+    if (!row) return [];
+    const list = observations(row.data, solutions.find(s => s.id === row.data.solutionId)?.data);
+    if (!taxonomyNeedsReview(row.data, taxonomy)) return list;
+    return [{ tone: 'warn' as const, text: `The capability taxonomy moved to version ${taxonomy.version}. This initiative still uses version ${row.data.taxonomyVersion}.`, why: 'An initiative keeps the taxonomy it was built with until someone decides.', to: `/i/${row.data.id}`, action: 'Review the change' }, ...list.filter(o => o.tone !== 'ok')];
+  }, [row, solutions, taxonomy]);
   const attention = obs.filter(o => o.tone !== 'ok').length;
   // The learner preview and the printable document show the design, not the designer's tools.
   if (loading || /\/preview$|\/document$/.test(pathname)) return null;

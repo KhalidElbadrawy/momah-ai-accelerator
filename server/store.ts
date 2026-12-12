@@ -25,6 +25,8 @@ export interface Store {
   kind: 'postgres' | 'memory';
   initiatives: Collection;
   solutions: Collection;
+  // One record, 'taxonomy': every version of the capability taxonomy.
+  settings: Collection;
   // True the first time only, so demonstration data is seeded once and never re-created after deletion.
   claimSeed(key?: string): Promise<boolean>;
   // Recordings Rafeeq generated. Small binary files, kept beside the records.
@@ -71,7 +73,7 @@ export function memoryStore(): Store {
   const seeded = new Set<string>();
   const media = new Map<string, { type: string; data: Buffer }>();
   return {
-    kind: 'memory', initiatives: memoryCollection(), solutions: memoryCollection(),
+    kind: 'memory', initiatives: memoryCollection(), solutions: memoryCollection(), settings: memoryCollection(),
     async claimSeed(key = 'demo_seeded') { if (seeded.has(key)) return false; seeded.add(key); return true; },
     media: { async put(id, type, data) { media.set(id, { type, data }); }, async get(id) { return media.get(id) ?? null; } },
     async health() { return true; },
@@ -80,7 +82,7 @@ export function memoryStore(): Store {
 }
 
 // ---- PostgreSQL ----
-const TABLES = ['initiatives', 'solutions'] as const;
+const TABLES = ['initiatives', 'solutions', 'settings'] as const;
 const migrations = (t: string) => [
   `CREATE TABLE IF NOT EXISTS ${t} (
      id text PRIMARY KEY, data jsonb NOT NULL, name text NOT NULL DEFAULT '', version integer NOT NULL DEFAULT 1,
@@ -165,7 +167,7 @@ export async function postgresStore(url: string, env: NodeJS.ProcessEnv = proces
   const timer = setInterval(prune, 24 * 3600 * 1000); timer.unref();
 
   return {
-    kind: 'postgres', initiatives: pgCollection(pool, 'initiatives'), solutions: pgCollection(pool, 'solutions'),
+    kind: 'postgres', initiatives: pgCollection(pool, 'initiatives'), solutions: pgCollection(pool, 'solutions'), settings: pgCollection(pool, 'settings'),
     async claimSeed(key = 'demo_seeded') { return ((await pool.query(`INSERT INTO app_meta (key, value) VALUES ($1, 'yes') ON CONFLICT (key) DO NOTHING`, [key])).rowCount ?? 0) > 0; },
     media: {
       async put(id, type, data) { await pool.query(`INSERT INTO media (id, type, data) VALUES ($1, $2, $3) ON CONFLICT (id) DO NOTHING`, [id, type, data]); },

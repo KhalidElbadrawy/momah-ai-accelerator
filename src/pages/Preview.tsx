@@ -8,7 +8,7 @@ import { Ready } from '../components/Layout.tsx';
 import { Missing, useInit } from '../components/InitFrame.tsx';
 import { AudioPlayer } from '../components/AudioPlayer.tsx';
 import { Ring } from '../components/Motion.tsx';
-import { useApp } from '../state.tsx';
+import { useTaxonomy } from '../state.tsx';
 import { audioUrl, imageUrl, modalityCover, pathFilm } from '../media.ts';
 import { KIND_ICON } from './Journeys.tsx';
 import { emptySim, simulate, type NodeStatus, type SimState } from '../../shared/rules/preview.ts';
@@ -27,7 +27,7 @@ export function PreviewPage() { return <Ready><Preview /></Ready>; }
 function Preview() {
   const { view, init } = useInit();
   const { jid } = useParams();
-  const { taxonomy } = useApp();
+  const taxonomy = useTaxonomy(init);
   const reduce = useReducedMotion();
   const [sim, setSim] = useState<SimState>(emptySim);
   const [stage, setStage] = useState<Stage>({ type: 'welcome' });

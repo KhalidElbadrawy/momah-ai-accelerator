@@ -154,8 +154,30 @@ const ok = (cond, label) => { if (!cond) throw new Error(`FAILED: ${label}`); co
 
     await page.goto(`${BASE}/i/does-not-exist`, { waitUntil: 'networkidle' });
     ok(await page.getByText('This initiative could not be found').isVisible(), 'a missing initiative explains itself');
+    await page.goto(`${BASE}/nowhere`, { waitUntil: 'networkidle' });
+    ok(await page.getByText('This page does not exist').isVisible(), 'an unknown address explains itself');
+
+    // Settings: a taxonomy change makes a new version; the initiative keeps its own and is flagged.
     await page.goto(`${BASE}/settings`, { waitUntil: 'networkidle' });
-    ok(await page.getByText('Settings is not built yet').isVisible(), 'a planned room explains that it is not built');
+    ok(await page.getByText('No changes to save').isVisible(), 'Settings starts with nothing to save');
+    await page.getByLabel('Description').first().fill(`What the AI solution is and is not (${Date.now()}).`);
+    ok(await page.getByText(/1 change not saved yet/).isVisible(), 'an edit is listed as an unsaved change');
+    const saveBtn = page.getByRole('button', { name: /^Save as version \d+$/ });
+    ok(await saveBtn.isDisabled(), 'a new version cannot be saved without a note');
+    await page.getByLabel(/What changed, and why/).fill('Browser test: reworded a description.');
+    await saveBtn.click();
+    await page.getByText('No changes to save').waitFor();
+    ok(await page.getByText('Browser test: reworded a description.').first().isVisible(), 'the new version is in the history with its note');
+    await page.goto(`${BASE}/i/demo-permit-licensing`, { waitUntil: 'networkidle' });
+    ok(await page.getByText('Needs review: the capability taxonomy changed').isVisible(), 'the initiative is flagged when the taxonomy changes');
+    await page.goto(`${BASE}/i/demo-permit-licensing/review`, { waitUntil: 'networkidle' });
+    ok(await page.getByRole('button', { name: /Approve this design/ }).isDisabled(), 'and cannot be approved until someone decides');
+    await page.getByRole('button', { name: /^Keep version \d+$/ }).click();
+    await page.getByText('Needs review: the capability taxonomy changed').waitFor({ state: 'detached' });
+    await page.locator('.save-state', { hasText: 'Saved' }).waitFor();
+    ok(true, 'keeping the earlier version clears the flag');
+    await page.goto(`${BASE}/help`, { waitUntil: 'networkidle' });
+    ok(await page.getByRole('heading', { name: 'The fifteen guided steps' }).isVisible(), 'Help explains the guided steps');
 
 
     // Rafeeq with no keys set: suggestions come from the rules, show where they came from, and
@@ -199,7 +221,7 @@ const ok = (cond, label) => { if (!cond) throw new Error(`FAILED: ${label}`); co
     ok(await page.locator('.journey-card').count() === cardsBefore, 'the test journey is removed again');
 
     const phone = await browser.newPage({ viewport: { width: 390, height: 800 } });
-    for (const p of ['/home', '/dashboard', '/initiatives', '/i/demo-permit-licensing', '/i/demo-permit-licensing/steps/11', '/i/demo-permit-licensing/journeys', '/i/demo-permit-licensing/journeys/j-officer', '/i/demo-permit-licensing/journeys/j-officer/preview', '/i/demo-permit-licensing/journeys/j-officer/manifest', '/i/demo-permit-licensing/dap', '/i/demo-permit-licensing/steps/5', '/i/demo-permit-licensing/steps/8', '/i/demo-permit-licensing/review', '/i/demo-permit-licensing/handoff', '/i/demo-permit-licensing/document', '/packages', '/solutions']) {
+    for (const p of ['/home', '/dashboard', '/initiatives', '/i/demo-permit-licensing', '/i/demo-permit-licensing/steps/11', '/i/demo-permit-licensing/journeys', '/i/demo-permit-licensing/journeys/j-officer', '/i/demo-permit-licensing/journeys/j-officer/preview', '/i/demo-permit-licensing/journeys/j-officer/manifest', '/i/demo-permit-licensing/dap', '/i/demo-permit-licensing/steps/5', '/i/demo-permit-licensing/steps/8', '/i/demo-permit-licensing/review', '/i/demo-permit-licensing/handoff', '/i/demo-permit-licensing/document', '/packages', '/solutions', '/settings', '/help']) {
       await phone.goto(BASE + p, { waitUntil: 'networkidle' });
       ok(await phone.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `no sideways scrolling on a phone: ${p}`);
     }

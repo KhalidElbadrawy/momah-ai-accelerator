@@ -7,27 +7,45 @@ what support they need to adopt the change, and what evidence would show readine
 This is a standalone application. It shares no repository, database, credentials or address with
 any other tool. All content in it is synthetic demonstration data, not approved MoMAH material.
 
-## What this build contains (stage 1 of 7)
+## What this build contains
 
 | Area | State |
 |---|---|
 | Server, storage with version-checked saves, history, soft delete and restore | Built |
-| Data model: tasks, roles, targets, evidence, cohorts, objectives, modes, activities, DAP coverage, journeys | Built |
 | Rules: capability gap, DAP readiness, journey validation, "Needs review", step gates | Built, unit tested |
 | Synthetic Permit & Licensing Agent scenario | Built |
-| Home, Dashboard, Solutions library, Initiatives, Initiative overview, step status pages | Built |
-| Journey Builder, Learner Preview, journey manifest, DAP register screen | Stage 2 |
-| Step editors 1 to 10 | Stages 3 and 4 |
-| Reinforcement, readiness evidence, review, package and exports | Stage 5 |
-| Rafeeq (optional AI suggestions) | Stage 6 |
+| Home, Dashboard, Solutions library, Initiatives, Initiative overview | Built |
+| Guided steps 1 to 15 with editors | Built |
+| Journey Builder, Learner Preview (simulated progress), journey manifest, DAP register | Built |
+| Design review with decision log, handoff package, printable design document | Built |
+| Rafeeq: observations, journey drafts, narration scripts and voice recording | Built; AI and voice are optional |
+| Settings: versioned capability taxonomy. Help | Built |
 | Sign-in and roles | Deferred by decision |
+| Publishing to a learning platform, enrolment, real tracking, DAP launch | Out of scope: this is a design studio |
+
+## Rafeeq
+
+Rafeeq only proposes. Every suggestion shows its source, its reason and its assumptions, and
+nothing changes until a person accepts it. The studio works the same with Rafeeq's services off.
+
+| Setting | Effect when set | When not set |
+|---|---|---|
+| `ANTHROPIC_API_KEY` | Journey drafts and narration scripts are written by Claude | They come from the studio's rules |
+| `ELEVENLABS_API_KEY` | Narration scripts can be recorded as audio | Recording is unavailable and says why |
+
+Keys are set in the hosting environment (on Render: the service's Environment page). They are
+never stored in this repository or shown in the app. Use keys that belong to this tool only.
+What is sent to the AI model is the role, its capability gaps, objectives and activity catalogue;
+keep real personal or sensitive data out until hosting, privacy and AI-model controls are approved.
 
 ## Layout
 
 | Path | Contents |
 |---|---|
 | `shared/model.ts` | The data model and the fifteen-step workflow |
-| `shared/taxonomy.ts` | Starting capability domains and proficiency levels |
+| `shared/taxonomy.ts` | Starting capability domains and proficiency levels, and taxonomy versions |
+| `shared/rafeeq.ts` | Rafeeq's rule-based drafts and the checks applied to every draft |
+| `server/rafeeq.ts` | Calls to Claude and ElevenLabs |
 | `shared/rules/` | Deterministic rules as pure functions, used by the browser and the tests |
 | `shared/seed/` | The synthetic demonstration scenario |
 | `server/` | Web server and storage (PostgreSQL, or memory when no database is set) |

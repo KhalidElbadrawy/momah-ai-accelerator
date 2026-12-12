@@ -1,0 +1,50 @@
+// Help: how the studio works, in the order a designer meets it.
+import { Link } from 'react-router-dom';
+import { Icon, type IconName } from '../components/Icon.tsx';
+import { STEPS } from '../../shared/model.ts';
+
+const IDEAS: { icon: IconName; title: string; text: string }[] = [
+  { icon: 'grid', title: 'Role, proficiency and adoption are three separate things', text: 'The role and its tasks set the capability target. Evidence of current level sets the gap; when there is no evidence the level stays Unknown and a diagnostic is recommended. Adoption evidence about a cohort shapes coaching and reinforcement, and never changes a capability target.' },
+  { icon: 'route', title: 'The journey is the product', text: 'The Journey Builder arranges catalogue activities into milestones and modules with prerequisites, branches and assessment gates. The learner preview walks it with simulated progress. The manifest is the same journey as versioned JSON. The printable document is secondary.' },
+  { icon: 'shield', title: 'On-screen guidance is checked task by task', text: 'A guided walkthrough is delivery-ready only when its overlay is validated for the exact task, with an approved launch address and access. Until then it shows as blocked, with the reason and a different activity as its alternative.' },
+  { icon: 'warn', title: 'Needs review', text: 'Each item remembers what it was built on. When an earlier decision changes, everything built on it is flagged with the reason and keeps its values. Confirm it is still correct, or edit it. A design cannot be approved while flags are open.' },
+  { icon: 'sparkle', title: 'Rafeeq suggests, you decide', text: 'Rafeeq points out what needs attention, drafts journeys, writes narration and records it. Every suggestion shows where it came from, why, and what it assumed, and nothing changes until you accept it. With AI switched off, suggestions come from the studio\'s rules.' },
+  { icon: 'file', title: 'Design, not delivery', text: 'The studio defines how readiness will be assessed. It never reports that readiness has been achieved. It does not publish to a learning platform, enrol learners, track real progress or launch guidance.' }
+];
+const KEYS: [string, string][] = [
+  ['Tab and Shift + Tab', 'Move between controls. The focused control has a green outline.'],
+  ['Enter or Space', 'Open a card, press a button, tick a box.'],
+  ['Escape', 'Close a side panel or Rafeeq.'],
+  ['Move earlier / Move later buttons', 'Reorder journey items and milestones without dragging.'],
+  ['Shift + arrow keys on Rafeeq', 'Move the robot out of the way.']
+];
+
+export function HelpPage() {
+  return (
+    <div className="wrap page help">
+      <div className="page-head"><div><h1 className="heading-xl">Help</h1><p className="muted">How the design studio works, what each step is for, and how to use it with a keyboard.</p></div></div>
+      <section aria-labelledby="h-ideas">
+        <h2 className="heading-md" id="h-ideas">Six ideas the studio is built on</h2>
+        <div className="help-grid">
+          {IDEAS.map((x, i) => <article className="card" key={x.title} data-reveal style={{ '--i': i } as React.CSSProperties}><span className="help-icon"><Icon name={x.icon} /></span><h3 className="heading-xs">{x.title}</h3><p className="body-sm muted">{x.text}</p></article>)}
+        </div>
+      </section>
+      <section aria-labelledby="h-steps">
+        <h2 className="heading-md" id="h-steps">The fifteen guided steps</h2>
+        <p className="muted">Each step has a gate: what must be true before the next step can rely on it. The dashboard always names the first step whose gate does not pass.</p>
+        <ol className="help-steps">
+          {STEPS.map(s => <li key={s.n}><span className="level-n" aria-hidden="true">{s.n}</span><div><b>{s.title}</b><span className="body-sm muted">{s.stage} · produces: {s.output}</span></div></li>)}
+        </ol>
+      </section>
+      <section aria-labelledby="h-keys">
+        <h2 className="heading-md" id="h-keys">Using the keyboard</h2>
+        <dl className="kv keys">{KEYS.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+        <p className="body-sm muted">Status is always written in words beside its colour. Animations are reduced when your device asks for reduced motion.</p>
+      </section>
+      <section className="card help-cta" aria-labelledby="h-try">
+        <div><h2 className="heading-sm" id="h-try">Try it with the demonstration initiative</h2><p className="body-sm muted">The Permit &amp; Licensing Agent scenario is synthetic sample data. Resume it, edit a journey, preview a branch and find the blocked on-screen guidance and its alternative.</p></div>
+        <Link className="btn btn-primary" to="/dashboard">Open the dashboard <Icon name="arrow" flip /></Link>
+      </section>
+    </div>
+  );
+}
