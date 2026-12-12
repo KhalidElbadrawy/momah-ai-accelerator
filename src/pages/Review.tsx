@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon.tsx';
 import { Ready } from '../components/Layout.tsx';
 import { Text } from '../components/Form.tsx';
-import { Crumbs, InitTabs, Missing, useInit } from '../components/InitFrame.tsx';
+import { Crumbs, FlowFoot, InitTabs, Missing, useInit } from '../components/InitFrame.tsx';
 import { newId, formatDate } from '../view.ts';
 import { useApp } from '../state.tsx';
 import { taxonomyNeedsReview } from '../../shared/taxonomy.ts';
@@ -49,7 +49,7 @@ function Review() {
         <h1 className="heading-xl">Design review</h1>
         <p className="muted">Check what is open, confirm what changed, and record the decision. A decision applies to one version of the record.</p>
       </div></div>
-      <InitTabs view={view} />
+      <InitTabs view={view} at={14} />
 
       <div className="two-col">
         <div className="stack">
@@ -114,9 +114,9 @@ function Review() {
                   <b>{d.by || 'Unnamed reviewer'}</b><span className="body-sm muted">{formatDate(d.at)} · version {d.snapshotVersion}</span>
                   {d.note && <p className="body-sm">{d.note}</p>}</li>))}</ol>}
           </section>
-          <Link className="btn btn-outline" to={`/i/${init.id}/handoff`}><Icon name="file" /> Go to the handoff package</Link>
         </aside>
       </div>
+      <FlowFoot id={init.id} n={14} />
     </div>
   );
 }

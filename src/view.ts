@@ -9,7 +9,7 @@ export interface InitiativeView {
   progress: Progress;
   // For each of the six stages: all steps complete, some, or none.
   stages: { name: string; state: 'done' | 'part' | 'none'; steps: StepStatus[] }[];
-  // "Stage 5 of 6: Validate", or "All stages complete".
+  // "5 of 6: Learning journey", or "All six groups complete".
   stageLabel: string;
 }
 
@@ -22,7 +22,7 @@ export function viewOf(row: Row<Initiative>, solutions: Row<Solution>[]): Initia
     return { name, steps, state: done === steps.length ? 'done' as const : done > 0 || steps.some(s => s.state === 'draft') ? 'part' as const : 'none' as const };
   });
   const at = p.current ? STAGES.indexOf(p.current.step.stage as (typeof STAGES)[number]) : -1;
-  return { row, solution, progress: p, stages, stageLabel: p.current ? `Stage ${at + 1} of 6: ${p.current.step.stage}` : 'All stages complete' };
+  return { row, solution, progress: p, stages, stageLabel: p.current ? `${at + 1} of 6: ${p.current.step.stage}` : 'All six groups complete' };
 }
 
 export const newId = (prefix: string) => `${prefix}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;

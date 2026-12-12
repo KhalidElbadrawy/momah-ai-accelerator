@@ -7,18 +7,18 @@ import { useApp } from '../state.tsx';
 const MILESTONES: [string, string, string?][] = [
   ['Understand', 'AI fundamentals and a responsible use scenario'],
   ['Prepare', 'Workflow demonstration and a verification job aid'],
-  ['Apply', 'Sandbox review lab and output verification', 'Guided walkthrough blocked: DAP overlay not validated. Alternative: sandbox lab'],
+  ['Apply', 'Sandbox review lab and output verification'],
   ['Demonstrate', 'Applied permit review, assessed against a rubric'],
   ['Reinforce', 'Supervisor coaching, checklist and peer clinic']
 ];
 
 const STAGES: [string, string][] = [
-  ['Discover', 'The AI solution, the tasks it changes and the human checkpoints.'],
-  ['Diagnose', 'Affected roles, target and current capability, and adoption needs.'],
-  ['Architect', 'Measurable objectives, with learning and assessment modes.'],
-  ['Design', 'The activity catalogue, the journey and reinforcement.'],
-  ['Validate', 'The evidence that would show readiness, then design review.'],
-  ['Handover', 'One versioned package for the people who will deliver it.']
+  ['Solution and business', 'The AI solution, the tasks it changes and the human checkpoints.'],
+  ['Change impact', 'What changes for people, how much, and what could hold them back.'],
+  ['People and capability', 'Affected roles, target and current capability, and adoption needs.'],
+  ['Learning design', 'Measurable objectives, learning and assessment modes, and the activity catalogue.'],
+  ['Learning journey', 'The interactive journey for each role, and the reinforcement around it.'],
+  ['Readiness and handoff', 'The evidence that would show readiness, design review, and one versioned package.']
 ];
 
 const FEATURES: { icon: IconName; title: string; text: string; built: boolean }[] = [
@@ -26,13 +26,13 @@ const FEATURES: { icon: IconName; title: string; text: string; built: boolean }[
   { icon: 'eye', title: 'A learner preview', text: 'Walk the journey as a learner would. Progress and scores are simulated and labelled as such.', built: true },
   { icon: 'grid', title: 'Capability targets by role', text: 'The role and its tasks set the target. Evidence of current level sets the gap. Unknown stays unknown.', built: true },
   { icon: 'people', title: 'Adoption support, kept separate', text: 'Cohort evidence shapes coaching and reinforcement. It never changes the capability standard.', built: true },
-  { icon: 'shield', title: 'DAP dependencies in the open', text: 'A guided walkthrough is shown as blocked, with its alternative, until the overlay is validated for that exact task.', built: true },
+  { icon: 'warn', title: 'Nothing goes stale quietly', text: 'When an earlier decision changes, everything built on it is flagged for review with its values kept.', built: true },
   { icon: 'file', title: 'A versioned handoff package', text: 'A journey manifest, the catalogue, matrices and a design document, all from one snapshot.', built: true }
 ];
 
 const FACTS: [number, string, string][] = [
   [6, 'stages', 'from discovery to handover'],
-  [15, 'guided steps', 'each with a clear gate'],
+  [6, 'groups in one flow', 'each step with a clear gate'],
   [4, 'proficiency levels', 'Awareness to Advocacy'],
   [5, 'capability domains', 'editable, versioned']
 ];
@@ -109,7 +109,7 @@ export function Home() {
         <div className="wrap">
           <div className="section-head" data-reveal>
             <span className="kicker">How it works</span>
-            <h2 className="heading-xl">Six stages, fifteen steps</h2>
+            <h2 className="heading-xl">One flow, from the AI solution to the learning journey</h2>
             <p className="muted">Every activity and assessment can be traced back to the task and the capability it supports.</p>
           </div>
           <ol className="stages">

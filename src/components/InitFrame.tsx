@@ -1,10 +1,11 @@
-// Shared frame for every screen inside one initiative: finding it, the breadcrumb and the tabs.
-import { useCallback } from 'react';
+// Shared frame for every screen inside one initiative: finding it, the breadcrumb and the flow bar.
+import { useCallback, useEffect, useRef } from 'react';
 import { Link, NavLink, useParams } from 'react-router-dom';
 import { Icon } from './Icon.tsx';
 import { useApp } from '../state.tsx';
 import { viewOf, type InitiativeView } from '../view.ts';
-import type { Initiative } from '../../shared/model.ts';
+import { STEPS, stepPath, type Initiative } from '../../shared/model.ts';
+import { usesDap } from '../../shared/rules/dap.ts';
 import { taxonomyAt, taxonomyChanges, taxonomyNeedsReview } from '../../shared/taxonomy.ts';
 
 export function useInit(): { view: InitiativeView | null; init: Initiative | null; update: (change: (draft: Initiative) => void) => void } {
@@ -60,25 +61,69 @@ function TaxonomyNotice({ view }: { view: InitiativeView }) {
   );
 }
 
-export function InitTabs({ view }: { view: InitiativeView }) {
-  const id = view.row.id, cur = view.progress.current?.step.n ?? 15;
+// The flow bar: six groups, and the steps of the group being worked on. It is the only way around
+// an initiative, so it sits on every one of its screens.
+//   at   the step this screen belongs to; omitted on the summary
+export function InitTabs({ view, at }: { view: InitiativeView; at?: number }) {
+  const id = view.row.id, init = view.row.data;
+  const cur = view.progress.current?.step.n ?? null;
+  const here = at ?? cur ?? 15;
   const review = view.progress.blockers.filter(b => b.kind === 'needsReview').length;
-  const tabs = [
-    { to: `/i/${id}`, label: 'Overview', icon: 'grid' as const, end: true },
-    { to: `/i/${id}/steps/${cur}`, label: 'Guided steps', icon: 'layers' as const, match: `/i/${id}/steps` },
-    { to: `/i/${id}/journeys`, label: 'Journeys', icon: 'route' as const },
-    { to: `/i/${id}/dap`, label: 'DAP register', icon: 'shield' as const },
-    { to: `/i/${id}/review`, label: 'Review', icon: 'check' as const, badge: review },
-    { to: `/i/${id}/handoff`, label: 'Handoff', icon: 'file' as const }
-  ];
+  const open = view.stages.findIndex(g => g.steps.some(s => s.step.n === here));
+  const group = view.stages[open];
+  const guidance = usesDap(init) && group?.name === 'Learning journey';
+  // On a narrow screen the groups scroll sideways; keep the open one in view.
+  const bar = useRef<HTMLOListElement>(null);
+  useEffect(() => { const el = bar.current?.children[open] as HTMLElement | undefined, box = bar.current; if (el && box && box.scrollWidth > box.clientWidth) box.scrollLeft = el.offsetLeft - (box.clientWidth - el.offsetWidth) / 2; }, [open]);
   return (<>
     <TaxonomyNotice view={view} />
-    <nav className="tabs" aria-label="Initiative sections">
-      {tabs.map(t => (
-        <NavLink key={t.label} to={t.to} end={t.end} className={({ isActive }) => isActive || (t.match && location.pathname.startsWith(t.match)) ? 'active' : ''}>
-          <Icon name={t.icon} /> {t.label}{t.badge ? <span className="badge" aria-label={`${t.badge} to review`}>{t.badge}</span> : null}
-        </NavLink>
-      ))}
+    <nav className="flow" aria-label="Design flow">
+      <ol className="flow-groups" ref={bar}>
+        {view.stages.map((g, gi) => {
+          const done = g.steps.filter(s => s.state === 'complete').length;
+          const first = (g.steps.find(s => s.state !== 'complete') ?? g.steps[0]).step.n;
+          const state = g.state === 'done' ? 'Complete' : g.state === 'part' ? 'In progress' : 'Not started';
+          return (
+            <li key={g.name} className={`${g.state}${gi === open ? ' open' : ''}`}>
+              <Link to={stepPath(id, first)} aria-current={gi === open && at !== undefined ? 'true' : undefined}>
+                <span className="flow-num" aria-hidden="true">{g.state === 'done' ? <Icon name="check" /> : gi + 1}</span>
+                <span className="flow-name">{g.name}</span>
+                <span className="flow-count">{done} of {g.steps.length}<span className="sr-only"> steps complete. {state}.</span></span>
+                <span className="flow-fill" aria-hidden="true"><i style={{ transform: `scaleX(${done / g.steps.length})` }} /></span>
+              </Link>
+            </li>
+          );
+        })}
+      </ol>
+      <div className="flow-steps">
+        <ul>
+          {group?.steps.map(s => (
+            <li key={s.step.n}>
+              <NavLink to={stepPath(id, s.step.n)} className={() => s.step.n === at ? 'active' : ''} aria-current={s.step.n === at ? 'step' : undefined}>
+                <Icon name={s.state === 'complete' ? 'check' : s.state === 'draft' ? 'progress' : 'circle'} />
+                <span>{s.step.title}<span className="sr-only">, {s.state === 'complete' ? 'complete' : s.state === 'draft' ? 'in progress' : 'not started'}</span></span>
+                {s.step.n === cur && s.step.n !== at && <span className="tag info">Next</span>}
+                {s.step.n === 14 && review > 0 && <span className="badge" aria-label={`${review} to review`}>{review}</span>}
+              </NavLink>
+            </li>
+          ))}
+          {guidance && (
+            <li><NavLink to={`/i/${id}/dap`} className={({ isActive }) => isActive ? 'active' : ''}><Icon name="shield" /><span>Guidance readiness</span></NavLink></li>
+          )}
+        </ul>
+        <NavLink to={`/i/${id}/summary`} className={({ isActive }) => isActive ? 'flow-summary active' : 'flow-summary'}><Icon name="grid" /> Summary</NavLink>
+      </div>
     </nav>
   </>);
+}
+
+// Back and Next, in flow order, at the foot of every step.
+export function FlowFoot({ id, n }: { id: string; n: number }) {
+  const prev = STEPS[n - 2], next = STEPS[n];
+  return (
+    <div className="step-foot">
+      {prev ? <Link className="btn btn-outline" to={stepPath(id, prev.n)}><Icon name="back" flip /> <span><small>Back</small>{prev.title}</span></Link> : <span />}
+      {next ? <Link className="btn btn-primary" to={stepPath(id, next.n)}><span><small>Next</small>{next.title}</span> <Icon name="arrow" flip /></Link> : <span />}
+    </div>
+  );
 }

@@ -166,7 +166,7 @@ export function SolutionForm({ start, version, onSaved }: { start: Solution; ver
         <Select label="Status" value={s.status} options={SOL_STATUS} onChange={v => set('status', v as Solution['status'])} />
         <Text label="Rollout date" type="date" value={s.rolloutDate} onChange={v => set('rolloutDate', v)} />
       </div>
-      <Text label="Expected primary users" hint="Separate with commas. These are proposals for step 4, not confirmed roles." value={users} onChange={setUsers} />
+      <Text label="Expected primary users" hint="Separate with commas. These are proposals for “Affected roles”, not confirmed roles." value={users} onChange={setUsers} />
       <Text label="Planning note" hint="A planning assumption only. It never fills in adoption data." multiline value={s.planningNote} onChange={v => set('planningNote', v)} />
       <div className="row">
         <button className="btn btn-primary" type="submit" disabled={!dirty || !valid}><Icon name="check" /> Save solution profile</button>
@@ -211,7 +211,7 @@ function Matrix({ ctx, mode }: { ctx: Ctx; mode: 'target' | 'current' }) {
   const evid = (r: string, d: string) => init.evidence.find(e => e.roleId === r && e.domainId === d);
   const levels: Opt[] = taxonomy.levels.map(l => [l.id, l.name]);
   if (init.roles.length === 0) {
-    return <div className="state"><Icon name="people" /><h2 className="heading-sm">No roles yet</h2><p>The matrix has one row for each affected role. Add roles in step 4 first.</p><Link className="btn btn-primary" to={`/i/${init.id}/steps/4`}>Go to step 4</Link></div>;
+    return <div className="state"><Icon name="people" /><h2 className="heading-sm">No roles yet</h2><p>The matrix has one row for each affected role. Add roles in “Affected roles” first.</p><Link className="btn btn-primary" to={`/i/${init.id}/steps/4`}>Go to “Affected roles”</Link></div>;
   }
   const t = cell && target(cell.roleId, cell.domainId), e = cell && evid(cell.roleId, cell.domainId);
   const role = cell && init.roles.find(r => r.id === cell.roleId);
@@ -343,16 +343,16 @@ export function StepEditor({ n, init, view, update }: { n: number; init: Initiat
 
     case 3: return (
       <Records<ChangeImpact> ctx={ctx} kind="impact" list="impacts" noun="change impact" icon="warn"
-        blocked={need(init.tasks.length > 0, 'Add a task in step 2 first: every change impact belongs to a task.')}
+        blocked={need(init.tasks.length > 0, 'Add a task in “Business process and value” first: every change impact belongs to a task.')}
         empty="Record what changes for people on each task, how severe it is, and what might get in the way."
         make={() => ({ id: newId('ci'), taskId: init.tasks[0].id, roleId: null, description: '', severity: 'medium', barrier: '', provenance: { source: '', validation: 'provisional' } })}
         card={x => ({ title: or(short(x.description), 'Undescribed impact'), sub: `${name(taskOpts, x.taskId)}${x.roleId ? ` · ${name(roleOpts, x.roleId)}` : ''}`, tags: <><span className={`tag ${x.severity === 'high' ? 'warn' : 'neutral'}`}>{SEVERITY_NAMES[x.severity]} severity</span>{provTag(x.provenance)}</> })}
         form={(x, set) => <>
           <Text label="What changes" required multiline value={x.description} onChange={v => set(i => { i.description = v; })} />
           <Select label="Task" value={x.taskId} options={taskOpts} onChange={v => set(i => { i.taskId = v; })} />
-          <Select label="Role affected" hint="Optional. Roles are confirmed in step 4." value={x.roleId ?? ''} options={[['', 'Not specific to one role'], ...roleOpts]} onChange={v => set(i => { i.roleId = v || null; })} />
+          <Select label="Role affected" hint="Optional. Roles are confirmed in “Affected roles”." value={x.roleId ?? ''} options={[['', 'Not specific to one role'], ...roleOpts]} onChange={v => set(i => { i.roleId = v || null; })} />
           <Select label="Severity" value={x.severity} options={Object.entries(SEVERITY_NAMES) as Opt[]} onChange={v => set(i => { i.severity = v as ChangeImpact['severity']; })} />
-          <Text label="Barrier" hint="What could stop people adopting the new way. High-severity barriers must be addressed in step 12." multiline rows={2} value={x.barrier} onChange={v => set(i => { i.barrier = v; })} />
+          <Text label="Barrier" hint="What could stop people adopting the new way. High-severity barriers must be addressed in “Adoption reinforcement”." multiline rows={2} value={x.barrier} onChange={v => set(i => { i.barrier = v; })} />
           <ProvenanceFields value={x.provenance} set={ch => set(i => ch(i.provenance))} />
         </>} />
     );
@@ -375,7 +375,7 @@ export function StepEditor({ n, init, view, update }: { n: number; init: Initiat
               <Text label="Function" value={r.function} onChange={v => set(x => { x.function = v; })} />
               <Text label="Cohort" hint="For example: all officers in pilot municipalities." value={r.cohort} onChange={v => set(x => { x.cohort = v; })} />
             </div>
-            <Multi label="Tasks this role performs" hint={init.tasks.length ? undefined : 'No tasks exist yet. Add them in step 2.'} options={taskOpts} values={r.taskLinks.map(l => l.taskId)}
+            <Multi label="Tasks this role performs" hint={init.tasks.length ? undefined : 'No tasks exist yet. Add them in “Business process and value”.'} options={taskOpts} values={r.taskLinks.map(l => l.taskId)}
               onChange={ids => set(x => { x.taskLinks = ids.map(id => x.taskLinks.find(l => l.taskId === id) ?? { taskId: id, frequency: '', decisionRights: '' }); })} />
             {r.taskLinks.map(l => (
               <div className="editor-section" key={l.taskId}>
@@ -395,7 +395,7 @@ export function StepEditor({ n, init, view, update }: { n: number; init: Initiat
 
     case 7: return (
       <Records<AdoptionCohort> ctx={ctx} kind="cohort" list="cohorts" noun="adoption cohort" icon="people"
-        blocked={need(init.roles.length > 0, 'Add a role in step 4 first.')}
+        blocked={need(init.roles.length > 0, 'Add a role in “Affected roles” first.')}
         intro={<div className="alert info" role="note"><Icon name="info" /><div><b>Adoption needs are kept apart from capability</b>A segment describes the support a cohort needs. It comes from evidence about that cohort, never from a job title, and it never changes a capability target. Unassessed is a valid answer.</div></div>}
         empty="Record one adoption cohort for each role. If there is no evidence yet, leave the segment as Unassessed."
         make={() => ({ id: newId('co'), roleId: init.roles[0].id, name: '', segment: 'unassessed', evidence: '', confidence: null, supportNeed: '' })}
@@ -406,7 +406,7 @@ export function StepEditor({ n, init, view, update }: { n: number; init: Initiat
           <Select label="Adoption segment" hint="Choose a segment only when there is evidence about this cohort." value={c.segment} options={Object.entries(SEGMENT_NAMES).reverse() as Opt[]} onChange={v => set(x => { x.segment = v as AdoptionCohort['segment']; })} />
           <Text label="Evidence" hint="Survey, interviews or observed behaviour for this cohort. Required once a segment is chosen." multiline value={c.evidence} onChange={v => set(x => { x.evidence = v; })} error={c.segment !== 'unassessed' && !c.evidence.trim() ? 'A segment needs the evidence behind it.' : undefined} />
           <Select label="Confidence" value={c.confidence ?? ''} options={[['', 'Not stated'], ...CONFIDENCE]} onChange={v => set(x => { x.confidence = (v || null) as Confidence | null; })} />
-          <Text label="Support needed" hint="Feeds coaching and reinforcement in step 12." multiline rows={2} value={c.supportNeed} onChange={v => set(x => { x.supportNeed = v; })} />
+          <Text label="Support needed" hint="Feeds coaching and reinforcement in “Adoption reinforcement”." multiline rows={2} value={c.supportNeed} onChange={v => set(x => { x.supportNeed = v; })} />
         </>} />
     );
 
@@ -436,7 +436,7 @@ export function StepEditor({ n, init, view, update }: { n: number; init: Initiat
               <Select label="Capability domain" value={o.domainId} options={domainOpts.some(d => d[0] === o.domainId) ? domainOpts : [[o.domainId, domainName(taxonomy, o.domainId)], ...domainOpts]} onChange={v => set(x => { x.domainId = v; })} />
             </div>
             <Select label="Task" value={o.taskId} options={taskOpts} onChange={v => set(x => { x.taskId = v; })} />
-            <Select label="Priority" hint="Critical objectives need readiness evidence designed in step 13." value={o.priority} options={Object.entries(PRIORITY_NAMES) as Opt[]} onChange={v => set(x => { x.priority = v as Objective['priority']; })} />
+            <Select label="Priority" hint="Critical objectives need readiness evidence designed in “Readiness evidence”." value={o.priority} options={Object.entries(PRIORITY_NAMES) as Opt[]} onChange={v => set(x => { x.priority = v as Objective['priority']; })} />
             <Check label="Mandatory" checked={o.mandatory} onChange={v => set(x => { x.mandatory = v; })} />
           </>} />
       );
@@ -444,7 +444,7 @@ export function StepEditor({ n, init, view, update }: { n: number; init: Initiat
 
     case 9: return (
       <Records<Intervention> ctx={ctx} kind="intervention" list="interventions" noun="learning mode" icon="layers"
-        blocked={need(init.objectives.length > 0, 'Write objectives in step 8 first.')}
+        blocked={need(init.objectives.length > 0, 'Write objectives in “Objectives” first.')}
         empty="For each objective, choose how it will be learned and how it will be assessed."
         make={() => ({ id: newId('iv'), objectiveId: (init.objectives.find(o => !init.interventions.some(x => x.objectiveId === o.id)) ?? init.objectives[0]).id, modality: 'elearning', assessment: '', rationale: '', dapCoverageId: null, fallbackModality: null })}
         card={x => {
@@ -511,7 +511,7 @@ export function StepEditor({ n, init, view, update }: { n: number; init: Initiat
       const impactOpts: Opt[] = init.impacts.map(x => [x.id, short(or(x.barrier, x.description), 80)]);
       return (
         <Records<Reinforcement> ctx={ctx} kind="reinforcement" list="reinforcement" noun="reinforcement action" icon="life"
-          blocked={need(init.impacts.length > 0, 'Record change impacts in step 3 first: reinforcement answers a barrier.')}
+          blocked={need(init.impacts.length > 0, 'Record change impacts in “Change assessment” first: reinforcement answers a barrier.')}
           empty="Plan what keeps the new way of working going after the learning: coaching, clinics, prompts and who owns them."
           make={() => ({ id: newId('rf'), impactId: (open[0] ?? init.impacts[0]).id, cohortId: null, intervention: '', owner: '', timing: '', channel: '', indicator: '', exception: '' })}
           extra={add => open.length > 0 && (
@@ -543,7 +543,7 @@ export function StepEditor({ n, init, view, update }: { n: number; init: Initiat
       const blank = (objectiveId: string): EvidenceDesign => ({ id: newId('ed'), objectiveId, assessment: '', rubric: '', threshold: '', artifact: '', timing: '', collector: '' });
       return (
         <Records<EvidenceDesign> ctx={ctx} kind="evidenceDesign" list="evidenceDesign" noun="evidence design" icon="shield"
-          blocked={need(init.objectives.length > 0, 'Write objectives in step 8 first.')}
+          blocked={need(init.objectives.length > 0, 'Write objectives in “Objectives” first.')}
           intro={<div className="alert info" role="note"><Icon name="info" /><div><b>This defines how readiness will be assessed</b>It records the assessment, rubric, threshold and who collects the evidence. It does not hold results and never reports that readiness has been achieved.</div></div>}
           empty="For each critical objective, define the evidence that would demonstrate readiness."
           make={() => blank((open[0] ?? init.objectives[0]).id)}

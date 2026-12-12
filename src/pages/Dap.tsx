@@ -28,11 +28,11 @@ function Dap() {
   });
   return (
     <div className="wrap page">
-      <Crumbs init={init} trail={[{ label: 'DAP register' }]} />
+      <Crumbs init={init} trail={[{ label: 'Learning journey' }, { label: 'Guidance readiness' }]} />
       <div className="page-head">
-        <div><h1 className="heading-xl">DAP register</h1><p className="muted">Which tasks have a Digital Adoption Platform overlay, how far along it is, and what learners get instead while it is not ready.</p></div>
+        <div><h1 className="heading-xl">Guidance readiness</h1><p className="muted">This design uses a guided walkthrough, which runs on a Digital Adoption Platform (DAP) overlay. This register records which tasks have that overlay, how far along it is, and what learners get instead while it is not ready.</p></div>
       </div>
-      <InitTabs view={view} />
+      <InitTabs view={view} at={11} />
       <div className="dap-legend" aria-label="The five states">
         {STATES.map(s => <span key={s} className={`dap-state s-${s}`}><Icon name={STATE_ICON[s]} /> {DAP_STATE_NAMES[s]}</span>)}
         <span className="body-sm faint">Only the last state, with a launch address and approved access, is delivery-ready.</span>

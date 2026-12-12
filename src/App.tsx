@@ -6,7 +6,7 @@ import { Home } from './pages/Home.tsx';
 import { Dashboard } from './pages/Dashboard.tsx';
 import { Solutions } from './pages/Solutions.tsx';
 import { Initiatives, NewInitiative } from './pages/Initiatives.tsx';
-import { InitiativeOverview, StepPage } from './pages/Initiative.tsx';
+import { InitiativeOpen, InitiativeOverview, StepPage } from './pages/Initiative.tsx';
 import { JourneyBuilderPage, JourneysPage } from './pages/Journeys.tsx';
 import { PreviewPage } from './pages/Preview.tsx';
 import { ManifestPage } from './pages/Manifest.tsx';
@@ -41,7 +41,8 @@ export function App() {
             <Route path="/solutions" element={<Solutions />} />
             <Route path="/initiatives" element={<Initiatives />} />
             <Route path="/initiatives/new" element={<NewInitiative />} />
-            <Route path="/i/:id" element={<InitiativeOverview />} />
+            <Route path="/i/:id" element={<InitiativeOpen />} />
+            <Route path="/i/:id/summary" element={<InitiativeOverview />} />
             <Route path="/i/:id/steps/:n" element={<StepPage />} />
             <Route path="/i/:id/journeys" element={<JourneysPage />} />
             <Route path="/i/:id/journeys/:jid" element={<JourneyBuilderPage />} />

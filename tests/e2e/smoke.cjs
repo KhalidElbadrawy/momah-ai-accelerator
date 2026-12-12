@@ -21,11 +21,11 @@ const ok = (cond, label) => { if (!cond) throw new Error(`FAILED: ${label}`); co
 
     await page.getByRole('link', { name: 'Dashboard' }).click();
     await page.getByRole('heading', { name: 'Dashboard' }).waitFor();
-    ok(await page.getByText('Step 13: Readiness evidence design').first().isVisible(), 'the dashboard names the next action');
+    ok(await page.getByText('Readiness and handoff: Readiness evidence').first().isVisible(), 'the dashboard names the next action');
     ok(await page.getByText(/blocked by a DAP dependency/).isVisible(), 'the dashboard shows the DAP blocker');
 
-    await page.getByRole('link', { name: /Go to step 13/ }).click();
-    await page.getByRole('heading', { name: 'Readiness evidence design' }).waitFor();
+    await page.getByRole('link', { name: /^Continue$/ }).click();
+    await page.getByRole('heading', { name: 'Readiness evidence' }).waitFor();
     ok(await page.getByText(/critical objectives have no evidence design/).first().isVisible(), 'the step says what is still needed');
 
     // Keyboard only: the skip link is the first stop, and focus is visible.
@@ -38,9 +38,18 @@ const ok = (cond, label) => { if (!cond) throw new Error(`FAILED: ${label}`); co
     await page.goto(`${BASE}/initiatives/new`, { waitUntil: 'networkidle' });
     await page.getByLabel('Initiative name').fill(name);
     await page.keyboard.press('Enter');
-    await page.getByRole('heading', { name }).waitFor();
+    await page.waitForURL(/\/i\/init-.*\/steps\/2$/);
+    await page.getByRole('link', { name }).waitFor();
     ok(/\/i\/init-/.test(page.url()), 'a new initiative is created and opened');
-    ok(await page.getByText('Add at least one task the AI solution changes.').first().isVisible(), 'a new initiative starts at step 2 with nothing assumed');
+    ok(await page.getByText('Add at least one task the AI solution changes.').first().isVisible(), 'a new initiative opens in the flow at the first unfinished step, with nothing assumed');
+    ok(/\/steps\/2$/.test(page.url()) && await page.getByRole('navigation', { name: 'Design flow' }).getByRole('link', { name: /Solution and business/ }).isVisible(), 'the flow bar shows the six groups');
+    ok(await page.getByRole('link', { name: /Guided steps/ }).count() === 0 && await page.getByText(/DAP|Guidance readiness/).count() === 0, 'there is no steps tab, and nothing about on-screen guidance until it is used');
+    await page.getByRole('link', { name: /Next\s*Change assessment/ }).click();
+    await page.getByRole('heading', { name: 'Change assessment' }).waitFor();
+    ok(true, 'Next moves through the flow');
+    await page.getByRole('link', { name: 'Summary' }).click();
+    await page.locator('.groups li').first().waitFor();
+    ok(await page.locator('.groups li').count() === 6, 'the summary shows the six groups, not a list of fifteen steps');
 
     await page.goto(`${BASE}/initiatives`, { waitUntil: 'networkidle' });
     await page.getByRole('button', { name: `Delete ${name}` }).click();
@@ -66,8 +75,9 @@ const ok = (cond, label) => { if (!cond) throw new Error(`FAILED: ${label}`); co
     // the DAP-blocked activity and its alternative, all without any export.
     const J = `${BASE}/i/demo-permit-licensing/journeys`;
     await page.goto(`${BASE}/i/demo-permit-licensing/steps/11`, { waitUntil: 'networkidle' });
-    await page.getByRole('link', { name: /Open the journeys/ }).click();
     await page.getByRole('heading', { name: 'Journeys', exact: true }).waitFor();
+    ok(/\/journeys$/.test(page.url()), 'the journey builder is a stage of the flow');
+    ok(await page.getByRole('navigation', { name: 'Design flow' }).getByRole('link', { name: 'Guidance readiness' }).isVisible(), 'guidance readiness appears once a design uses a guided walkthrough');
     ok(await page.getByText('1 DAP-blocked').isVisible(), 'the journey list flags the DAP-blocked journey');
     await page.getByRole('link', { name: /Open builder/ }).first().click();
     await page.getByRole('list', { name: 'Milestones' }).waitFor();
@@ -177,7 +187,7 @@ const ok = (cond, label) => { if (!cond) throw new Error(`FAILED: ${label}`); co
     await page.locator('.save-state', { hasText: 'Saved' }).waitFor();
     ok(true, 'keeping the earlier version clears the flag');
     await page.goto(`${BASE}/help`, { waitUntil: 'networkidle' });
-    ok(await page.getByRole('heading', { name: 'The fifteen guided steps' }).isVisible(), 'Help explains the guided steps');
+    ok(await page.getByRole('heading', { name: 'The flow', exact: true }).isVisible() && await page.locator('.help-groups > li').count() === 6, 'Help explains the flow and its six groups');
 
 
     // Rafeeq with no keys set: suggestions come from the rules, show where they came from, and
@@ -236,7 +246,7 @@ const ok = (cond, label) => { if (!cond) throw new Error(`FAILED: ${label}`); co
     ok(await page.locator('.journey-card').count() === cardsBefore, 'the test journey is removed again');
 
     const phone = await browser.newPage({ viewport: { width: 390, height: 800 } });
-    for (const p of ['/home', '/dashboard', '/initiatives', '/i/demo-permit-licensing', '/i/demo-permit-licensing/steps/11', '/i/demo-permit-licensing/journeys', '/i/demo-permit-licensing/journeys/j-officer', '/i/demo-permit-licensing/journeys/j-officer/preview', '/i/demo-permit-licensing/journeys/j-officer/manifest', '/i/demo-permit-licensing/dap', '/i/demo-permit-licensing/steps/5', '/i/demo-permit-licensing/steps/8', '/i/demo-permit-licensing/review', '/i/demo-permit-licensing/handoff', '/i/demo-permit-licensing/document', '/packages', '/solutions', '/settings', '/help']) {
+    for (const p of ['/home', '/dashboard', '/initiatives', '/i/demo-permit-licensing/summary', '/i/demo-permit-licensing/steps/5', '/i/demo-permit-licensing/journeys', '/i/demo-permit-licensing/journeys/j-officer', '/i/demo-permit-licensing/journeys/j-officer/preview', '/i/demo-permit-licensing/journeys/j-officer/manifest', '/i/demo-permit-licensing/dap', '/i/demo-permit-licensing/steps/5', '/i/demo-permit-licensing/steps/8', '/i/demo-permit-licensing/review', '/i/demo-permit-licensing/handoff', '/i/demo-permit-licensing/document', '/packages', '/solutions', '/settings', '/help']) {
       await phone.goto(BASE + p, { waitUntil: 'networkidle' });
       ok(await phone.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `no sideways scrolling on a phone: ${p}`);
     }

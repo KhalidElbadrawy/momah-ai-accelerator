@@ -291,3 +291,26 @@ describe('Taxonomy versions', () => {
     expect(taxonomyNeedsReview({ taxonomyVersion: 2 }, v2)).toBe(false);
   });
 });
+
+describe('the flow and on-screen guidance', () => {
+  it('has fifteen steps in six groups, in order, each reachable', async () => {
+    const { STAGES, STEPS, stepPath } = await import('../shared/model.ts');
+    expect(STAGES.length).toBe(6);
+    expect(STEPS.map(s => s.n)).toEqual(Array.from({ length: 15 }, (_, i) => i + 1));
+    expect(STEPS.map(s => STAGES.indexOf(s.stage as (typeof STAGES)[number]))).toEqual([0, 0, 1, 2, 2, 2, 2, 3, 3, 3, 4, 4, 5, 5, 5]);
+    expect([stepPath('x', 3), stepPath('x', 11), stepPath('x', 14), stepPath('x', 15)]).toEqual(['/i/x/steps/3', '/i/x/journeys', '/i/x/review', '/i/x/handoff']);
+  });
+  it('guidance (DAP) is in use only once a design chooses a guided walkthrough', async () => {
+    const { usesDap } = await import('../shared/rules/dap.ts');
+    const { newInitiative } = await import('../shared/model.ts');
+    const empty = newInitiative('i', 'n', 's', 1);
+    expect(usesDap(empty)).toBe(false);
+    expect(usesDap({ ...empty, dap: [coverage('validated')] })).toBe(false);   // a register entry alone does not reveal it
+    const demo = permitLicensingInitiative();
+    expect(usesDap(demo)).toBe(true);
+    const without = { ...demo, interventions: demo.interventions.filter(x => !['guidedWalkthrough', 'inWorkflowPractice'].includes(x.modality)),
+      activities: demo.activities.filter(a => !['guidedWalkthrough', 'inWorkflowPractice'].includes(a.type)),
+      journeys: demo.journeys.map(j => ({ ...j, nodes: j.nodes.map(n => ({ ...n, dapCoverageId: null })) })) };
+    expect(usesDap(without)).toBe(false);
+  });
+});

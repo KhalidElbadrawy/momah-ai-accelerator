@@ -1,12 +1,12 @@
 // Help: how the studio works, in the order a designer meets it.
 import { Link } from 'react-router-dom';
 import { Icon, type IconName } from '../components/Icon.tsx';
-import { STEPS } from '../../shared/model.ts';
+import { STAGES, STEPS } from '../../shared/model.ts';
 
 const IDEAS: { icon: IconName; title: string; text: string }[] = [
   { icon: 'grid', title: 'Role, proficiency and adoption are three separate things', text: 'The role and its tasks set the capability target. Evidence of current level sets the gap; when there is no evidence the level stays Unknown and a diagnostic is recommended. Adoption evidence about a cohort shapes coaching and reinforcement, and never changes a capability target.' },
   { icon: 'route', title: 'The journey is the product', text: 'The Journey Builder arranges catalogue activities into milestones and modules with prerequisites, branches and assessment gates. The learner preview walks it with simulated progress. The manifest is the same journey as versioned JSON. The printable document is secondary.' },
-  { icon: 'shield', title: 'On-screen guidance is checked task by task', text: 'A guided walkthrough is delivery-ready only when its overlay is validated for the exact task, with an approved launch address and access. Until then it shows as blocked, with the reason and a different activity as its alternative.' },
+  { icon: 'shield', title: 'On-screen guidance appears only when you use it', text: 'Nothing about on-screen guidance is shown until a design chooses a guided walkthrough. From then on, a guided walkthrough is delivery-ready only when its overlay is validated for the exact task, with an approved launch address and access. Until then it shows as blocked, with the reason and a different activity as its alternative.' },
   { icon: 'warn', title: 'Needs review', text: 'Each item remembers what it was built on. When an earlier decision changes, everything built on it is flagged with the reason and keeps its values. Confirm it is still correct, or edit it. A design cannot be approved while flags are open.' },
   { icon: 'sparkle', title: 'Rafeeq suggests, you decide', text: 'Rafeeq points out what needs attention, drafts journeys and writes narration. In the journey builder it also makes cover pictures and short clips from a scene you describe, without leaving the studio. Every suggestion shows where it came from, why, and what it assumed, and nothing changes until you accept it. With AI switched off, suggestions come from the studio\'s rules.' },
   { icon: 'file', title: 'Design, not delivery', text: 'The studio defines how readiness will be assessed. It never reports that readiness has been achieved. It does not publish to a learning platform, enrol learners, track real progress or launch guidance.' }
@@ -30,10 +30,14 @@ export function HelpPage() {
         </div>
       </section>
       <section aria-labelledby="h-steps">
-        <h2 className="heading-md" id="h-steps">The fifteen guided steps</h2>
-        <p className="muted">Each step has a gate: what must be true before the next step can rely on it. The dashboard always names the first step whose gate does not pass.</p>
-        <ol className="help-steps">
-          {STEPS.map(s => <li key={s.n}><span className="level-n" aria-hidden="true">{s.n}</span><div><b>{s.title}</b><span className="body-sm muted">{s.stage} · produces: {s.output}</span></div></li>)}
+        <h2 className="heading-md" id="h-steps">The flow</h2>
+        <p className="muted">An initiative is one flow in six groups, from the AI solution to the handoff. Opening an initiative takes you to the step that needs attention next. Each step has a gate: what must be true before later steps can rely on it.</p>
+        <ol className="help-groups">
+          {STAGES.map((g, i) => (
+            <li key={g}><span className="level-n" aria-hidden="true">{i + 1}</span>
+              <div><b>{g}</b><ul>{STEPS.filter(s => s.stage === g).map(s => <li key={s.n}><b>{s.title}</b><span className="body-sm muted"> · produces: {s.output}</span></li>)}</ul></div>
+            </li>
+          ))}
         </ol>
       </section>
       <section aria-labelledby="h-keys">
@@ -42,8 +46,8 @@ export function HelpPage() {
         <p className="body-sm muted">Status is always written in words beside its colour. Animations are reduced when your device asks for reduced motion.</p>
       </section>
       <section className="card help-cta" aria-labelledby="h-try">
-        <div><h2 className="heading-sm" id="h-try">Try it with the demonstration initiative</h2><p className="body-sm muted">The Permit &amp; Licensing Agent scenario is synthetic sample data. Resume it, edit a journey, preview a branch and find the blocked on-screen guidance and its alternative.</p></div>
-        <Link className="btn btn-primary" to="/dashboard">Open the dashboard <Icon name="arrow" flip /></Link>
+        <div><h2 className="heading-sm" id="h-try">Start with an AI solution</h2><p className="body-sm muted">Choose a solution from the library and start an initiative for it. The flow takes it from there.</p></div>
+        <Link className="btn btn-primary" to="/solutions">Open the solution library <Icon name="arrow" flip /></Link>
       </section>
     </div>
   );

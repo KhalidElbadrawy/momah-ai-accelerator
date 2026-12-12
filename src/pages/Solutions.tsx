@@ -41,7 +41,7 @@ export function Solutions() {
                   <h2 className="heading-sm">{s.name}</h2>
                   <p className="body-sm muted">{s.purpose} {!s.purposeConfirmed && <span className="tag warn">Wording to be confirmed</span>}</p>
                   <dl className="body-sm stack-sm">
-                    <div><dt className="label">Expected primary users</dt><dd className="muted">{s.expectedUsers.join(', ') || 'Not recorded'} <span className="faint">(not validated; roles are confirmed in step 4)</span></dd></div>
+                    <div><dt className="label">Expected primary users</dt><dd className="muted">{s.expectedUsers.join(', ') || 'Not recorded'} <span className="faint">(not validated; roles are confirmed in “Affected roles”)</span></dd></div>
                     <div><dt className="label">Planning note</dt><dd className="muted">{s.planningNote || 'None'}</dd></div>
                     <div><dt className="label">Used by</dt><dd className="muted">{used} initiative{used === 1 ? '' : 's'}</dd></div>
                   </dl>

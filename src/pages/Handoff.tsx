@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon.tsx';
 import { Ready } from '../components/Layout.tsx';
 import { Text } from '../components/Form.tsx';
-import { Crumbs, InitTabs, Missing, useInit } from '../components/InitFrame.tsx';
+import { Crumbs, FlowFoot, InitTabs, Missing, useInit } from '../components/InitFrame.tsx';
 import { useApp, useTaxonomy } from '../state.tsx';
 import { newId, formatDate } from '../view.ts';
 import { download } from './Manifest.tsx';
@@ -15,7 +15,7 @@ import { journeyManifest } from '../../shared/manifest.ts';
 import { MODALITY_NAMES, PRIORITY_NAMES, SEVERITY_NAMES, minutes } from '../../shared/names.ts';
 import { SEGMENT_NAMES, domainName, levelName } from '../../shared/taxonomy.ts';
 import { capabilityGap } from '../../shared/rules/gap.ts';
-import { DAP_STATE_NAMES, dapReadiness } from '../../shared/rules/dap.ts';
+import { DAP_STATE_NAMES, dapReadiness, usesDap } from '../../shared/rules/dap.ts';
 import { journeyDuration, dapBlocked } from '../../shared/rules/graph.ts';
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'initiative';
@@ -42,7 +42,7 @@ function Handoff() {
         <h1 className="heading-xl">Handoff package</h1>
         <p className="muted">Everything a delivery team needs, taken from one snapshot of the design so that every part agrees with every other part.</p>
       </div></div>
-      <InitTabs view={view} />
+      <InitTabs view={view} at={15} />
 
       <div className="two-col">
         <div className="stack">
@@ -66,7 +66,7 @@ function Handoff() {
             <ul className="contents">
               {([['route', 'Process impact map', init.tasks.length], ['warn', 'Change impact register', init.impacts.length], ['people', 'Role and task matrix', init.roles.length],
                 ['grid', 'Capability matrix with gaps', init.targets.length], ['people', 'Adoption support map', init.cohorts.length], ['target', 'Objectives', init.objectives.length],
-                ['layers', 'Learning and assessment modes', init.interventions.length], ['book', 'Activity catalogue', init.activities.length], ['shield', 'DAP register with readiness', init.dap.length],
+                ['layers', 'Learning and assessment modes', init.interventions.length], ['book', 'Activity catalogue', init.activities.length], ...(usesDap(init) ? [['shield', 'Guidance (DAP) readiness register', init.dap.length] as const] : []),
                 ['route', 'Journey manifests', init.journeys.length], ['life', 'Reinforcement plan', init.reinforcement.length], ['shield', 'Readiness evidence design', init.evidenceDesign.length],
                 ['check', 'Decision log', init.decisions.length]] as const).map(([icon, label, n]) => <li key={label}><Icon name={icon} /><span>{label}</span><b>{n}</b></li>)}
             </ul>
@@ -90,6 +90,7 @@ function Handoff() {
           </section>
         </aside>
       </div>
+      <FlowFoot id={init.id} n={15} />
     </div>
   );
 }
@@ -180,10 +181,10 @@ function Doc() {
           {init.activities.length === 0 ? none : <table><thead><tr><th>Activity</th><th>Type</th><th>Level</th><th>Duration</th><th>Objectives</th><th>Status</th></tr></thead>
             <tbody>{init.activities.map(a => <tr key={a.id}><td><b>{a.title}</b></td><td>{MODALITY_NAMES[a.type]}</td><td>{levelName(taxonomy, a.level)}</td><td>{minutes(a.durationMin)}</td><td>{a.objectiveIds.length}</td><td>{a.status}</td></tr>)}</tbody></table>}
         </section>
-        <section><h2>DAP register</h2>
+        {usesDap(init) && <section><h2>Guidance (DAP) readiness register</h2>
           {init.dap.length === 0 ? none : <table><thead><tr><th>Task</th><th>State</th><th>Delivery-ready</th><th>Reason</th><th>Alternative</th></tr></thead>
             <tbody>{init.dap.map(d => { const r = dapReadiness(d); return <tr key={d.id}><td>{task(d.taskId)}</td><td>{DAP_STATE_NAMES[d.state]}</td><td>{r.deliveryReady ? 'Yes' : 'No'}</td><td>{r.reason}</td><td>{d.fallback}</td></tr>; })}</tbody></table>}
-        </section>
+        </section>}
         <section><h2>11. Learning journeys</h2>
           {init.journeys.length === 0 ? none : init.journeys.map(j => { const d = journeyDuration(j); return (
             <div key={j.id} className="doc-journey"><h3>{j.title}</h3><p>{role(j.roleId)} · {j.milestones.length} milestones · {j.nodes.length} items · {minutes(d.mandatoryMin)} mandatory, {minutes(d.optionalMin)} optional</p>

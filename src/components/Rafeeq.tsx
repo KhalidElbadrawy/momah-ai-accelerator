@@ -81,7 +81,7 @@ export function DraftJourney({ init, update, startRole, onClose }: { init: Initi
     nav(`/i/${init.id}/journeys/${j.id}`);
   };
 
-  if (roles.length === 0) return <div className="alert info" role="note"><Icon name="info" /><div><b>Nothing to draft from yet</b>Rafeeq arranges activities from the catalogue. Add activities for a role in step 10 first. <Link to={`/i/${init.id}/steps/10`}>Go to step 10</Link></div></div>;
+  if (roles.length === 0) return <div className="alert info" role="note"><Icon name="info" /><div><b>Nothing to draft from yet</b>Rafeeq arranges activities from the catalogue. Add activities for a role in “Activity catalogue” first. <Link to={`/i/${init.id}/steps/10`}>Go to “Activity catalogue”</Link></div></div>;
   return (
     <div className="sg">
       {!s && !busy && (

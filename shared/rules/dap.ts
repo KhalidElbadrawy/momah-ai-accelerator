@@ -1,7 +1,12 @@
 // DAP-01 to DAP-03: a guided walkthrough or in-workflow practice may be proposed at any time, but
 // it is delivery-ready only when the overlay is implemented and validated for the exact task, and
 // its launch address and access have been approved.
-import type { DapCoverage, DapState } from '../model.ts';
+import { DAP_MODALITIES, type DapCoverage, type DapState, type Initiative } from '../model.ts';
+
+// On-screen guidance stays out of sight until a design asks for it: a guided walkthrough or
+// in-workflow practice chosen as a learning mode, added to the catalogue, or placed in a journey.
+export const usesDap = (i: Initiative): boolean =>
+  i.interventions.some(x => DAP_MODALITIES.includes(x.modality)) || i.activities.some(a => DAP_MODALITIES.includes(a.type)) || i.journeys.some(j => j.nodes.some(n => !!n.dapCoverageId));
 
 export const DAP_STATE_NAMES: Record<DapState, string> = {
   notAssessed: 'Not assessed',

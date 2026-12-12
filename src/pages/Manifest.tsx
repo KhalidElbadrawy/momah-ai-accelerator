@@ -43,7 +43,7 @@ function Manifest() {
     <div className="wrap page">
       <Crumbs init={init} trail={[{ label: 'Journeys', to: `/i/${init.id}/journeys` }, { label: journey.title, to: `/i/${init.id}/journeys/${journey.id}` }, { label: 'Manifest' }]} />
       <div className="page-head">
-        <div><h1 className="heading-xl">Journey manifest</h1><p className="muted">One versioned document that describes this journey completely: its structure, links, assessments, DAP readiness and how each item traces back to an objective.</p></div>
+        <div><h1 className="heading-xl">Journey manifest</h1><p className="muted">One versioned document that describes this journey completely: its structure, links, assessments and how each item traces back to an objective.</p></div>
         <div className="row">
           <button className="btn btn-outline" type="button" onClick={copy}><Icon name={copied === 'yes' ? 'check' : 'copy'} /> {copied === 'yes' ? 'Copied' : copied === 'failed' ? 'Copy was blocked by the browser' : 'Copy'}</button>
           <button className="btn btn-primary" type="button" onClick={() => download(file, text)}><Icon name="download" /> Download JSON</button>
@@ -54,7 +54,9 @@ function Manifest() {
         <div><dt>v{manifest.manifestVersion}</dt><dd><b>manifest format</b><span>journey v{journey.version}, record v{view.row.version}</span></dd></div>
         <div><dt>{items.length}</dt><dd><b>items</b><span>in {manifest.milestones.length} milestones</span></dd></div>
         <div><dt>{manifest.links.length}</dt><dd><b>links</b><span>{manifest.links.filter(l => l.kind === 'branch').length} branch</span></dd></div>
-        <div><dt>{items.filter(x => x.dap && !x.dap.deliveryReady).length}</dt><dd><b>DAP-blocked</b><span>{minutes(manifest.journey.duration.mandatoryMin)} mandatory</span></dd></div>
+        {items.some(x => x.dap)
+          ? <div><dt>{items.filter(x => x.dap && !x.dap.deliveryReady).length}</dt><dd><b>waiting on guidance (DAP)</b><span>{minutes(manifest.journey.duration.mandatoryMin)} mandatory</span></dd></div>
+          : <div><dt>{minutes(manifest.journey.duration.mandatoryMin)}</dt><dd><b>mandatory</b><span>{minutes(manifest.journey.duration.optionalMin)} optional</span></dd></div>}
       </dl>
       {manifest.validation.ok
         ? <div className="alert ok" role="status" style={{ marginBlockEnd: 16 }}><Icon name="check" /><div><b>Journey checks pass</b>The manifest describes a journey with no critical problems.</div></div>

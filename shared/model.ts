@@ -289,23 +289,27 @@ export function newInitiative(id: Id, name: string, solutionId: Id, taxonomyVers
   };
 }
 
-// ---- Workflow: six stages, fifteen steps ----
+// ---- The flow: six groups, fifteen steps ----
+// A group is what the designer sees on the progress bar; the steps are the screens inside it.
 export interface StepDef { n: number; stage: string; title: string; output: string }
-export const STAGES = ['Discover', 'Diagnose', 'Architect', 'Design', 'Validate', 'Handover'] as const;
+export const STAGES = ['Solution and business', 'Change impact', 'People and capability', 'Learning design', 'Learning journey', 'Readiness and handoff'] as const;
 export const STEPS: StepDef[] = [
-  { n: 1, stage: 'Discover', title: 'Select AI solution', output: 'Versioned solution profile' },
-  { n: 2, stage: 'Discover', title: 'Business process and value', output: 'Process impact map' },
-  { n: 3, stage: 'Discover', title: 'Change assessment', output: 'Change impact register' },
-  { n: 4, stage: 'Diagnose', title: 'Affected roles', output: 'Role and task matrix' },
-  { n: 5, stage: 'Diagnose', title: 'Target capabilities', output: 'Target capability matrix' },
-  { n: 6, stage: 'Diagnose', title: 'Current capability', output: 'Capability gap register' },
-  { n: 7, stage: 'Diagnose', title: 'Adoption needs', output: 'Adoption support map' },
-  { n: 8, stage: 'Architect', title: 'Objectives and architecture', output: 'Objective and capability architecture' },
-  { n: 9, stage: 'Architect', title: 'Learning and assessment modes', output: 'Intervention and assessment strategy' },
-  { n: 10, stage: 'Design', title: 'Activity catalogue', output: 'Versioned activity catalogue' },
-  { n: 11, stage: 'Design', title: 'Interactive journey', output: 'Interactive pathway and manifest' },
-  { n: 12, stage: 'Design', title: 'Adoption reinforcement', output: 'Reinforcement plan' },
-  { n: 13, stage: 'Validate', title: 'Readiness evidence design', output: 'Readiness design, not actual results' },
-  { n: 14, stage: 'Validate', title: 'Design review', output: 'Validated snapshot and decision log' },
-  { n: 15, stage: 'Handover', title: 'Package and handoff', output: 'Versioned handoff package' }
+  { n: 1, stage: 'Solution and business', title: 'AI solution', output: 'Versioned solution profile' },
+  { n: 2, stage: 'Solution and business', title: 'Business process and value', output: 'Process impact map' },
+  { n: 3, stage: 'Change impact', title: 'Change assessment', output: 'Change impact register' },
+  { n: 4, stage: 'People and capability', title: 'Affected roles', output: 'Role and task matrix' },
+  { n: 5, stage: 'People and capability', title: 'Target capabilities', output: 'Capability architecture' },
+  { n: 6, stage: 'People and capability', title: 'Current capability', output: 'Capability gap register' },
+  { n: 7, stage: 'People and capability', title: 'Adoption needs', output: 'Adoption support map' },
+  { n: 8, stage: 'Learning design', title: 'Objectives', output: 'Measurable objectives for the gaps' },
+  { n: 9, stage: 'Learning design', title: 'Learning and assessment modes', output: 'Intervention and assessment strategy' },
+  { n: 10, stage: 'Learning design', title: 'Activity catalogue', output: 'Versioned activity catalogue' },
+  { n: 11, stage: 'Learning journey', title: 'Journey builder', output: 'Interactive pathway and manifest' },
+  { n: 12, stage: 'Learning journey', title: 'Adoption reinforcement', output: 'Reinforcement plan' },
+  { n: 13, stage: 'Readiness and handoff', title: 'Readiness evidence', output: 'Readiness design, not actual results' },
+  { n: 14, stage: 'Readiness and handoff', title: 'Design review', output: 'Validated snapshot and decision log' },
+  { n: 15, stage: 'Readiness and handoff', title: 'Handoff package', output: 'Versioned handoff package' }
 ];
+// Where a step lives. Three steps are whole screens of their own.
+export const stepPath = (initiativeId: Id, n: number): string =>
+  `/i/${initiativeId}/${n === 11 ? 'journeys' : n === 14 ? 'review' : n === 15 ? 'handoff' : `steps/${n}`}`;

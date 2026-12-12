@@ -7,7 +7,7 @@ import { DraftJourney, MediaMaker, NarrationTools } from '../components/Rafeeq.t
 import { Reorder, useDragControls } from 'motion/react';
 import { Icon, type IconName } from '../components/Icon.tsx';
 import { Ready } from '../components/Layout.tsx';
-import { Crumbs, InitTabs, Missing, useInit } from '../components/InitFrame.tsx';
+import { Crumbs, FlowFoot, InitTabs, Missing, useInit } from '../components/InitFrame.tsx';
 import { Check, ConfirmDelete, Drawer, Multi, Num, Select, Text } from '../components/Form.tsx';
 import { useApp, useTaxonomy } from '../state.tsx';
 import { newId } from '../view.ts';
@@ -16,6 +16,7 @@ import { Cover } from '../components/Cover.tsx';
 import { api, errorMessage } from '../api.ts';
 import { AudioPlayer } from '../components/AudioPlayer.tsx';
 import type { Edge, Initiative, Journey, JourneyNode, Milestone, NodeKind } from '../../shared/model.ts';
+import { DAP_MODALITIES } from '../../shared/model.ts';
 import { dapBlocked, journeyDuration, journeyNodeOrder, validateJourney, type GraphFinding } from '../../shared/rules/graph.ts';
 import { confirmBasis } from '../../shared/rules/review.ts';
 import { JOURNEY_STATUS_NAMES, MODALITY_NAMES, NODE_KIND_NAMES, minutes } from '../../shared/names.ts';
@@ -50,12 +51,12 @@ function JourneyList() {
       <div className="page-head">
         <div><h1 className="heading-xl">Journeys</h1><p className="muted">One learning journey for each role. Open a journey to design it, or preview it as a learner would see it.</p></div>
         <div className="row">
-          <button className="btn btn-outline rafeeq-cta" type="button" onClick={() => setDrafting(true)} disabled={init.roles.length === 0} title={init.roles.length === 0 ? 'Add an affected role in step 4 first' : undefined}><Icon name="sparkle" /> Draft with Rafeeq</button>
-          <button className="btn btn-primary" type="button" onClick={() => setAdding(true)} disabled={init.roles.length === 0} title={init.roles.length === 0 ? 'Add an affected role in step 4 first' : undefined}><Icon name="plus" /> New journey</button>
+          <button className="btn btn-outline rafeeq-cta" type="button" onClick={() => setDrafting(true)} disabled={init.roles.length === 0} title={init.roles.length === 0 ? 'Add an affected role in “Affected roles” first' : undefined}><Icon name="sparkle" /> Draft with Rafeeq</button>
+          <button className="btn btn-primary" type="button" onClick={() => setAdding(true)} disabled={init.roles.length === 0} title={init.roles.length === 0 ? 'Add an affected role in “Affected roles” first' : undefined}><Icon name="plus" /> New journey</button>
         </div>
       </div>
-      <InitTabs view={view} />
-      {init.roles.length === 0 && <div className="alert info" role="note" style={{ marginBlockEnd: 24 }}><Icon name="info" /><div><b>A journey belongs to a role</b>Add the affected roles in step 4 before building a journey. <Link to={`/i/${init.id}/steps/4`}>Go to step 4</Link></div></div>}
+      <InitTabs view={view} at={11} />
+      {init.roles.length === 0 && <div className="alert info" role="note" style={{ marginBlockEnd: 24 }}><Icon name="info" /><div><b>A journey belongs to a role</b>Add the affected roles in “Affected roles” before building a journey. <Link to={`/i/${init.id}/steps/4`}>Go to “Affected roles”</Link></div></div>}
       {init.journeys.length === 0 ? (
         <div className="state"><Icon name="route" /><h2 className="heading-sm">No journeys yet</h2><p>A journey arranges the activities from the catalogue into milestones a learner can follow.</p></div>
       ) : (
@@ -89,6 +90,7 @@ function JourneyList() {
           })}
         </div>
       )}
+      <FlowFoot id={init.id} n={11} />
       <Drawer open={drafting} kicker="Rafeeq" title="Draft a journey" onClose={closeDraft}>
         {drafting && <DraftJourney init={init} update={update} startRole={params.get('draft') ?? undefined} onClose={closeDraft} />}
       </Drawer>
@@ -398,7 +400,7 @@ function AddItem({ init, journey, onAdd }: { init: Initiative; journey: Journey;
   return (
     <>
       <h3 className="label">From the activity catalogue</h3>
-      {acts.length === 0 && <p className="body-sm faint">The catalogue has no activities for this role yet. Add them in step 10.</p>}
+      {acts.length === 0 && <p className="body-sm faint">The catalogue has no activities for this role yet. Add them in “Activity catalogue”.</p>}
       <ul className="pick-list">
         {acts.map(a => (
           <li key={a.id}>
@@ -483,8 +485,9 @@ function NodeEditor({ node, journey, init, change, onDelete, taxonomy }: { node:
         </section>
       )}
 
+      {(node.dapCoverageId || (a && DAP_MODALITIES.includes(a.type))) && (
       <section className="editor-section">
-        <h3 className="label">DAP dependency</h3>
+        <h3 className="label">On-screen guidance (DAP)</h3>
         <Select label="Needs a DAP overlay on" value={node.dapCoverageId ?? ''} onChange={v => set(n => { n.dapCoverageId = v || null; if (!v) n.fallbackNodeId = null; })}
           options={[['', 'No DAP dependency'], ...init.dap.map(c => [c.id, init.tasks.find(t => t.id === c.taskId)?.name ?? c.taskId] as const)]}
           hint="Guided walkthroughs and in-workflow practice depend on an overlay being validated for the exact task." />
@@ -496,6 +499,7 @@ function NodeEditor({ node, journey, init, change, onDelete, taxonomy }: { node:
           </>
         )}
       </section>
+      )}
 
       <Text label="Evidence produced" value={node.evidence} onChange={v => set(n => { n.evidence = v; })} hint="What this item leaves behind that could show capability, for example a practice artifact." />
 

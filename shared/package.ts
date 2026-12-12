@@ -4,7 +4,7 @@
 import type { Initiative, PackageRecord, Solution, Taxonomy } from './model.ts';
 import { journeyManifest } from './manifest.ts';
 import { capabilityGap } from './rules/gap.ts';
-import { dapReadiness } from './rules/dap.ts';
+import { dapReadiness, usesDap } from './rules/dap.ts';
 import { dapBlocked } from './rules/graph.ts';
 import { needsReview } from './rules/review.ts';
 import { stepStatuses } from './rules/gates.ts';
@@ -53,7 +53,8 @@ export function handoffPackage(init: Initiative, taxonomy: Taxonomy, record: Pac
     objectives: init.objectives,
     learningAndAssessmentModes: init.interventions,
     activityCatalogue: init.activities,
-    dapRegister: init.dap.map(d => ({ ...d, readiness: dapReadiness(d) })),
+    // Present only when the design uses on-screen guidance.
+    ...(usesDap(init) ? { dapRegister: init.dap.map(d => ({ ...d, readiness: dapReadiness(d) })) } : {}),
     journeys: init.journeys.map(j => journeyManifest(init, j, taxonomy, { solution: opts.solution, recordVersion: record.snapshotVersion, now })),
     reinforcementPlan: init.reinforcement,
     readinessEvidenceDesign: init.evidenceDesign,

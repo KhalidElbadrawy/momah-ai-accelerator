@@ -7,9 +7,10 @@ import { Ready } from '../components/Layout.tsx';
 import { Ring } from '../components/Motion.tsx';
 import { useApp } from '../state.tsx';
 import { viewOf, type InitiativeView } from '../view.ts';
+import { stepPath } from '../../shared/model.ts';
 
 function nextLink(v: InitiativeView) {
-  return v.progress.current ? `/i/${v.row.id}/steps/${v.progress.current.step.n}` : `/i/${v.row.id}`;
+  return v.progress.current ? stepPath(v.row.id, v.progress.current.step.n) : `/i/${v.row.id}/summary`;
 }
 
 function NextCard({ v }: { v: InitiativeView }) {
@@ -34,9 +35,9 @@ function NextCard({ v }: { v: InitiativeView }) {
           <Ring value={v.progress.completeCount} total={15} />
           <span className="caption faint">Next action</span>
         </div>
-        <p><b>{cur ? `Step ${cur.step.n}: ${cur.step.title}` : 'Design complete'}</b></p>
+        <p><b>{cur ? `${cur.step.stage}: ${cur.step.title}` : 'Design complete'}</b></p>
         <p className="body-sm muted">{v.progress.nextAction}</p>
-        <Link className="btn btn-primary" to={nextLink(v)}>{cur ? `Go to step ${cur.step.n}` : 'Open the initiative'} <Icon name="arrow" flip /></Link>
+        <Link className="btn btn-primary" to={nextLink(v)}>{cur ? 'Continue' : 'Open the summary'} <Icon name="arrow" flip /></Link>
       </div>
     </section>
   );
@@ -70,15 +71,15 @@ export function Dashboard() {
               <h2 className="heading-md" id="all-h" style={{ marginBlockEnd: 16 }}>Active initiatives ({views.length})</h2>
               <div className="table-scroll">
                 <table className="list">
-                  <thead><tr><th>Initiative</th><th>Stage</th><th>Next action</th><th>Blockers</th></tr></thead>
+                  <thead><tr><th>Initiative</th><th>Progress</th><th>Next action</th><th>Blockers</th></tr></thead>
                   <tbody>
                     {views.map(v => (
                       <tr key={v.row.id}>
                         <td><Link className="title" to={`/i/${v.row.id}`}>{v.row.data.name}</Link><div className="faint">{v.solution?.name}</div></td>
-                        <td data-label="Stage"><StageBar view={v} /></td>
+                        <td data-label="Progress"><StageBar view={v} /></td>
                         <td data-label="Next action">
                           {v.progress.current
-                            ? <Link to={nextLink(v)}>Step {v.progress.current.step.n}: {v.progress.current.step.title}</Link>
+                            ? <Link to={nextLink(v)}>{v.progress.current.step.title}</Link>
                             : 'Design complete'}
                           <div className="faint">{v.progress.nextAction}</div>
                         </td>

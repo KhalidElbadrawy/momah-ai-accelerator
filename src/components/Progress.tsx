@@ -2,7 +2,7 @@ import { Icon } from './Icon.tsx';
 import type { InitiativeView } from '../view.ts';
 import type { StepState } from '../../shared/rules/gates.ts';
 
-// Six segments, one per stage. The text beside it says the same thing in words.
+// Six segments, one per group. The text beside it says the same thing in words.
 export function StageBar({ view }: { view: InitiativeView }) {
   return (
     <div>
