@@ -3,6 +3,7 @@
 // values are kept until a person confirms or edits it.
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { AdoptionStep } from './AdoptionStep.tsx';
 import { ArchitectureStep, Looks } from './ArchitectureStep.tsx';
 import { ArchStrip } from '../components/Architecture.tsx';
 import { STARTER_USER_TYPES, applyUserType, draftObjective } from '../../shared/rules/architecture.ts';
@@ -11,7 +12,7 @@ import { Check, ConfirmDelete, Drawer, Multi, Num, Select, Text } from '../compo
 import { useApp, useTaxonomy } from '../state.tsx';
 import { newId, type InitiativeView } from '../view.ts';
 import {
-  DAP_MODALITIES, MODALITIES, type Activity, type AdoptionCohort, type ChangeImpact, type Confidence, type EvidenceDesign,
+  DAP_MODALITIES, MODALITIES, type Activity, type ChangeImpact, type Confidence, type EvidenceDesign,
   type Initiative, type Intervention, type LevelId, type Modality, type Objective, type Provenance, type Reinforcement,
   type Role, type Solution, type SolutionRole, type Task, type Taxonomy, type UserType
 } from '../../shared/model.ts';
@@ -35,7 +36,7 @@ const short = (s: string, n = 70) => s.length > n ? `${s.slice(0, n - 1)}…` : 
 const or = (s: string, fallback: string) => s.trim() ? s : fallback;
 
 const VALIDATION: Opt[] = [['provisional', 'Provisional: not yet validated'], ['validated', 'Validated']];
-const CONFIDENCE: Opt[] = [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']];
+export const CONFIDENCE: Opt[] = [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']];
 const modalityOpts: Opt[] = MODALITIES.map(m => [m, MODALITY_NAMES[m]]);
 
 // Changes one item. If it was not waiting for review, it is re-confirmed against what exists now,
@@ -68,7 +69,7 @@ export function ReviewNote({ ctx, flag }: { ctx: Ctx; flag: ReviewFlag }) {
 }
 
 interface Card { title: string; sub?: string; tags?: ReactNode }
-function Records<T extends { id: string }>({ ctx, kind, list, noun, icon, intro, empty, make, blocked, card, form, extra, filter, filterNote }: {
+export function Records<T extends { id: string }>({ ctx, kind, list, noun, icon, intro, empty, make, blocked, card, form, extra, filter, filterNote }: {
   ctx: Ctx; kind: Kind; list: keyof Initiative; noun: string; icon: IconName; intro?: ReactNode; empty: string;
   make: () => T; blocked?: string; card: (item: T) => Card;
   form: (item: T, set: (change: (item: T) => void) => void) => ReactNode;
@@ -375,22 +376,7 @@ export function StepEditor({ n, init, view, update }: { n: number; init: Initiat
     case 5: return <ArchitectureStep ctx={ctx} mode="target" />;
     case 6: return <ArchitectureStep ctx={ctx} mode="current" />;
 
-    case 7: return (
-      <Records<AdoptionCohort> ctx={ctx} kind="cohort" list="cohorts" noun="adoption cohort" icon="people"
-        blocked={need(init.roles.length > 0, 'Add a role in “Affected roles” first.')}
-        intro={<div className="alert info" role="note"><Icon name="info" /><div><b>Adoption needs are kept apart from capability</b>A segment describes the support a cohort needs. It comes from evidence about that cohort, never from a job title, and it never changes a capability target. Unassessed is a valid answer.</div></div>}
-        empty="Record one adoption cohort for each role. If there is no evidence yet, leave the segment as Unassessed."
-        make={() => ({ id: newId('co'), roleId: init.roles[0].id, name: '', segment: 'unassessed', evidence: '', confidence: null, supportNeed: '' })}
-        card={c => ({ title: or(c.name, 'Unnamed cohort'), sub: name(roleOpts, c.roleId), tags: <><span className={`tag ${c.segment === 'unassessed' ? 'neutral' : 'info'}`}>{SEGMENT_NAMES[c.segment]}</span>{c.segment !== 'unassessed' && !c.evidence.trim() && <span className="tag warn"><Icon name="warn" /> Evidence missing</span>}</> })}
-        form={(c, set) => <>
-          <Text label="Cohort name" required value={c.name} onChange={v => set(x => { x.name = v; })} />
-          <Select label="Role" value={c.roleId} options={roleOpts} onChange={v => set(x => { x.roleId = v; })} />
-          <Select label="Adoption segment" hint="Choose a segment only when there is evidence about this cohort." value={c.segment} options={Object.entries(SEGMENT_NAMES).reverse() as Opt[]} onChange={v => set(x => { x.segment = v as AdoptionCohort['segment']; })} />
-          <Text label="Evidence" hint="Survey, interviews or observed behaviour for this cohort. Required once a segment is chosen." multiline value={c.evidence} onChange={v => set(x => { x.evidence = v; })} error={c.segment !== 'unassessed' && !c.evidence.trim() ? 'A segment needs the evidence behind it.' : undefined} />
-          <Select label="Confidence" value={c.confidence ?? ''} options={[['', 'Not stated'], ...CONFIDENCE]} onChange={v => set(x => { x.confidence = (v || null) as Confidence | null; })} />
-          <Text label="Support needed" hint="Feeds coaching and reinforcement in “Adoption reinforcement”." multiline rows={2} value={c.supportNeed} onChange={v => set(x => { x.supportNeed = v; })} />
-        </>} />
-    );
+    case 7: return <AdoptionStep ctx={ctx} />;
 
     case 8: {
       const open = init.targets.filter(t => needsLearning(capabilityGap(t, init.evidence.find(e => e.roleId === t.roleId && e.domainId === t.domainId)))

@@ -408,3 +408,81 @@ describe('capability framework and architecture', async () => {
     expect(csv).toContain(`"'=cmd()"`);
   });
 });
+
+describe('adoption personas, pulse survey and support tracks', async () => {
+  const { DEFAULT_ADOPTION, adoptionProblem, assignmentStatements, mixProblem, largestShare, pulsePersona, roleMix, startingAdoption, unreachablePersonas, usualTrack } = await import('../shared/adoption.ts');
+  const { journeyManifest } = await import('../shared/manifest.ts');
+  const { handoffPackage } = await import('../shared/package.ts');
+  const { DEFAULT_TAXONOMY } = await import('../shared/taxonomy.ts');
+  const survey = DEFAULT_ADOPTION.survey;
+  const answer = (o: number, u: number, a: number) => Object.fromEntries(survey.questions.map(q => [q.id, { openness: o, use: u, advocacy: a }[q.dimension]]));
+
+  it('the rubric gives each persona, and Unassessed when a statement is unanswered', () => {
+    expect(pulsePersona(survey, answer(2, 5, 5)).persona).toBe('skeptics');       // not open: use and advocacy do not matter
+    expect(pulsePersona(survey, answer(4, 3, 5)).persona).toBe('learners');
+    expect(pulsePersona(survey, answer(4, 4, 3)).persona).toBe('practitioners');
+    expect(pulsePersona(survey, answer(5, 4, 4)).persona).toBe('roleModels');
+    const partial = { ...answer(5, 5, 5), q3: undefined };
+    const r = pulsePersona(survey, partial);
+    expect(r.persona).toBe('unassessed');
+    expect(r.scores.openness).toBeNull();
+    expect(r.reason).toMatch(/1 question is unanswered/);
+    expect(pulsePersona(survey, {}).persona).toBe('unassessed');
+  });
+  it('warns when cut-offs make a persona unreachable', () => {
+    expect(unreachablePersonas(survey)).toEqual([]);
+    expect(unreachablePersonas({ ...survey, cutoffs: { openness: 1, use: 3.5, advocacy: 4 } })).toEqual(['skeptics']);
+    expect(unreachablePersonas({ ...survey, cutoffs: { openness: 3, use: 1, advocacy: 1 } })).toEqual(['learners', 'practitioners']);
+  });
+  it('a persona mix is whole percentages adding up to 100, and empty means not assessed', () => {
+    expect(mixProblem(undefined)).toBeNull();
+    expect(mixProblem({})).toBeNull();
+    expect(mixProblem({ skeptics: 60, learners: 30, roleModels: 10 })).toBeNull();
+    expect(mixProblem({ skeptics: 60, learners: 30 })).toMatch(/90%/);
+    expect(mixProblem({ skeptics: 50.5, learners: 49.5 })).toMatch(/whole number/);
+    expect(largestShare({ skeptics: 60, learners: 30, roleModels: 10 })).toBe('skeptics');
+    expect(largestShare({ skeptics: 50, learners: 50 })).toBeNull();
+  });
+  it('the gate needs evidence behind a mix and a mix that adds up', () => {
+    const init = permitLicensingInitiative();
+    expect(progress(init, PERMIT_SOLUTION).steps[6].state).toBe('complete');
+    init.cohorts[0].evidence = '';
+    expect(progress(init, PERMIT_SOLUTION).steps[6].missing.join(' ')).toMatch(/evidence/);
+    init.cohorts[0].evidence = 'Survey'; init.cohorts[0].mix = { skeptics: 10 };
+    expect(progress(init, PERMIT_SOLUTION).steps[6].missing.join(' ')).toMatch(/100%/);
+  });
+  it('a mix never changes a capability target', () => {
+    const init = permitLicensingInitiative(), before = JSON.stringify(init.targets);
+    init.cohorts.forEach(c => { c.mix = { skeptics: 100 }; c.segment = 'skeptics'; c.evidence = 'x'; });
+    expect(JSON.stringify(init.targets)).toBe(before);
+    expect(roleMix(init, init.roles[0].id)).toEqual({ skeptics: 100, learners: 0, practitioners: 0, roleModels: 0 });
+  });
+  it('the manifest and package carry support tracks, the survey and the placement rule', () => {
+    const init = permitLicensingInitiative(), j = init.journeys[0];
+    const core = JSON.stringify(journeyManifest(init, j, DEFAULT_TAXONOMY).milestones);
+    expect(assignmentStatements(init, DEFAULT_ADOPTION).join(' ')).toMatch(/No support tracks have been designed/);
+    let n = 0;
+    j.tracks = [usualTrack('skeptics', () => `sp-${n++}`)];
+    const m = journeyManifest(init, j, DEFAULT_TAXONOMY);
+    expect(JSON.stringify(m.milestones)).toBe(core);                                 // a track never changes the core path
+    expect(m.supportTracks).toHaveLength(1);
+    expect(m.supportTracks[0]).toMatchObject({ persona: 'Skeptics', personaId: 'skeptics' });
+    expect(m.supportTracks[0].supports[0].timing).toBe('Before the journey');
+    expect(m.pulseSurvey.questions).toHaveLength(8);
+    const rule = m.assignmentRule.join(' ');
+    expect(rule).toMatch(/by their role/);
+    expect(rule).toMatch(/core journey with standard support/);
+    expect(rule).toMatch(/never taken from a job title/);
+    const pkg = handoffPackage(init, DEFAULT_TAXONOMY, { id: 'p', at: '2026-12-12T00:00:00.000Z', snapshotVersion: 1, recipient: '' } as never);
+    expect(pkg.adoptionModel.survey.cutoffs).toEqual({ openness: 3, use: 3.5, advocacy: 4 });
+    expect(pkg.assignmentRule.statements.length).toBe(6);
+  });
+  it('the adoption record is validated and versions are numbered', () => {
+    const rec = startingAdoption();
+    expect(adoptionProblem(rec)).toBeNull();
+    expect(adoptionProblem({ ...rec, versions: [{ ...DEFAULT_ADOPTION, version: 2 }] })).toMatch(/numbered/);
+    expect(adoptionProblem({ ...rec, versions: [{ ...DEFAULT_ADOPTION, survey: { ...survey, cutoffs: { ...survey.cutoffs, use: 9 } } }] })).toMatch(/1 to 5/);
+    expect(adoptionProblem({ ...rec, versions: [{ ...DEFAULT_ADOPTION, survey: { ...survey, questions: survey.questions.filter(q => q.dimension !== 'advocacy') } }] })).toMatch(/Each dimension/);
+    expect(adoptionProblem({ id: 'taxonomy', versions: [] })).toMatch(/not an adoption model/);
+  });
+});

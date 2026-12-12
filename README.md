@@ -20,6 +20,8 @@ any other tool. All content in it is synthetic demonstration data, not approved 
 | Design review with decision log, handoff package, printable design document | Built |
 | Rafeeq: observations, journey drafts, narration scripts and voice recording | Built; AI and voice are optional |
 | Capability framework: observable behaviours for every domain at every level, versioned with the taxonomy; read on the Framework page, edited in Settings | Built, unit tested |
+| Adoption personas page with a scene per persona, compare view and a ready-made pulse survey with scoring rubric ("Try it" is a labelled simulation); wording, statements and cut-offs versioned in Settings | Built, unit tested |
+| Persona mix per cohort with evidence, source and date; support tracks per persona inside each journey (never changing the core path or an assessment); placement rule for the learning platform in the handoff package and every manifest | Built, unit tested |
 | User types and roles defined once on the AI solution; a role's type supplies default levels and a journey outline, to confirm | Built, unit tested |
 | Capability architecture: every role on every domain, gap heat-map, role pentagons, coverage in the journey builder, spreadsheet, picture, data and PDF page | Built, unit tested |
 | Settings: versioned capability taxonomy. Help | Built |

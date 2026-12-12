@@ -9,7 +9,10 @@ import { Missing, useInit } from '../components/InitFrame.tsx';
 import { Cover } from '../components/Cover.tsx';
 import { AudioPlayer } from '../components/AudioPlayer.tsx';
 import { Ring } from '../components/Motion.tsx';
-import { useTaxonomy } from '../state.tsx';
+import { useApp, useTaxonomy } from '../state.tsx';
+import { personaImage } from '../components/Adoption.tsx';
+import { SEGMENT_IDS, type Journey, type SegmentId } from '../../shared/model.ts';
+import { timingName, trackOf, type AdoptionModel } from '../../shared/adoption.ts';
 import { audioUrl, modalityCover, pathFilm } from '../media.ts';
 import { KIND_ICON } from './Journeys.tsx';
 import { emptySim, simulate, type NodeStatus, type SimState } from '../../shared/rules/preview.ts';
@@ -33,6 +36,8 @@ function Preview() {
   const [sim, setSim] = useState<SimState>(emptySim);
   const [stage, setStage] = useState<Stage>({ type: 'welcome' });
   const [menu, setMenu] = useState(false);
+  const { adoption } = useApp();
+  const [persona, setPersona] = useState<SegmentId | ''>('');
   const journey = init?.journeys.find(j => j.id === jid);
   const p = useMemo(() => journey && init ? simulate(journey, init.dap, sim) : null, [journey, init, sim]);
   if (!view || !init) return <Missing />;
@@ -79,6 +84,13 @@ function Preview() {
                 <span><b>Simulate a fast track</b>Prior proficiency in {domainName(taxonomy, dom)} already meets the target.</span>
               </label>
             ))}
+            <label className="lp-persona">
+              <span><b>Preview as</b>Simulated. In delivery the platform places each learner from the pulse survey.</span>
+              <select value={persona} onChange={e => setPersona(e.target.value as SegmentId | '')}>
+                <option value="">No persona: core journey, standard support</option>
+                {SEGMENT_IDS.map(s => <option key={s} value={s}>{adoption.personas[s].name}</option>)}
+              </select>
+            </label>
             <button className={stage.type === 'welcome' ? 'lp-item on' : 'lp-item'} type="button" onClick={() => open({ type: 'welcome' })}><Icon name="flag" /><span>Welcome</span></button>
             <ol className="lp-path">
               {journey.milestones.map((ms, mi) => {
@@ -140,6 +152,7 @@ function Preview() {
                       </button>
                     ))}
                   </div>
+                  <Support journey={journey} model={adoption} persona={persona} when="all" />
                   <div className="row">{p.next && <button className="btn btn-primary btn-lg" type="button" onClick={() => open({ type: 'node', id: p.next! })}>{sim.done.length ? 'Continue' : 'Start the journey'} <Icon name="arrow" flip /></button>}</div>
                 </section>
               )}
@@ -157,6 +170,7 @@ function Preview() {
                           <p>{ms.narration}</p>
                         </div>
                       )}
+                      <Support journey={journey} model={adoption} persona={persona} when={ms.id} />
                       {ms.modules.map(mod => (
                         <div key={mod.id} className="lp-module">
                           <h2>{mod.title} <span className={mod.mandatory ? 'tag' : 'tag neutral'}>{mod.mandatory ? 'Mandatory' : 'Optional'}</span></h2>
@@ -257,6 +271,7 @@ function Preview() {
                   <Ring value={p.mandatoryDone} total={p.mandatoryTotal} size={120} />
                   <h1>Journey complete</h1>
                   <p>Every mandatory item in this journey has been completed in the simulation. In delivery, readiness would be judged from the evidence each assessment produces, not from this screen.</p>
+                  <Support journey={journey} model={adoption} persona={persona} when="end" />
                   <div className="row" style={{ justifyContent: 'center' }}>
                     <button className="btn lp-btn" type="button" onClick={() => { setSim(emptySim()); open({ type: 'welcome' }); }}><Icon name="refresh" /> Start again</button>
                     <Link className="btn btn-primary" to={back}>Back to the builder</Link>
@@ -268,5 +283,27 @@ function Preview() {
         </div>
       </div>
     </div>
+  );
+}
+
+// The support a learner in the chosen persona would get, beside the core journey. "all" lists the
+// whole track; a milestone id lists what follows that milestone; "end" what follows the journey.
+function Support({ journey, model, persona, when }: { journey: Journey; model: AdoptionModel; persona: SegmentId | ''; when: string }) {
+  if (!persona) return null;
+  const t = trackOf(journey, persona);
+  const list = (t?.supports ?? []).filter(s => when === 'all' || s.timing === when);
+  if (when !== 'all' && list.length === 0) return null;
+  return (
+    <aside className={`lp-support p-${persona}`} aria-label={`Support for ${model.personas[persona].name}`}>
+      <img src={personaImage(persona)} alt="" />
+      <div>
+        <span className="kicker">{when === 'all' ? 'Your support track' : 'Support at this point'} · simulated persona: {model.personas[persona].name}</span>
+        {list.length === 0 ? <p>No extra support has been designed for this persona, so this learner gets the core journey with standard support.</p> : <>
+          {when === 'all' && t?.focus && <p>{t.focus}</p>}
+          <ul>{list.map(s => <li key={s.id}><b>{s.title || 'Untitled support'}</b><small>{[s.format, timingName(journey, s.timing)].filter(Boolean).join(' · ')}</small></li>)}</ul>
+        </>}
+        <span className="caption">The path, the mandatory items and the assessments are the same for every persona.</span>
+      </div>
+    </aside>
   );
 }

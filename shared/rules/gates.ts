@@ -4,6 +4,7 @@ import { STEPS, type Initiative, type Solution, type StepDef } from '../model.ts
 import { capabilityGap, needsLearning } from './gap.ts';
 import { dapBlocked, validateJourney } from './graph.ts';
 import { needsReview } from './review.ts';
+import { hasMix, mixProblem } from '../adoption.ts';
 
 export type StepState = 'empty' | 'draft' | 'complete';
 export interface StepStatus { step: StepDef; state: StepState; missing: string[] }
@@ -46,7 +47,8 @@ function gate(n: number, i: Initiative, solution: Solution | undefined, domainId
     }
     case 7:
       need(i.roles.length > 0 && i.roles.every(r => i.cohorts.some(c => c.roleId === r.id)), 'Record an adoption cohort for each role. Unassessed is a valid answer.');
-      need(i.cohorts.every(c => c.segment === 'unassessed' || text(c.evidence)), 'A cohort with a segment needs the evidence behind it.');
+      need(i.cohorts.every(c => (c.segment === 'unassessed' && !hasMix(c)) || text(c.evidence)), 'A cohort with a persona mix needs the evidence behind it.');
+      need(i.cohorts.every(c => !mixProblem(c.mix)), 'A persona mix must add up to 100%.');
       return { started: i.cohorts.length > 0, missing: miss };
     case 8: {
       const uncovered = i.targets.filter(t => {

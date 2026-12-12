@@ -5,7 +5,7 @@ import { Link, useParams } from 'react-router-dom';
 import { Icon } from '../components/Icon.tsx';
 import { Ready } from '../components/Layout.tsx';
 import { Crumbs, Missing, useInit } from '../components/InitFrame.tsx';
-import { useTaxonomy } from '../state.tsx';
+import { useApp, useTaxonomy } from '../state.tsx';
 import { journeyManifest } from '../../shared/manifest.ts';
 import { minutes } from '../../shared/names.ts';
 
@@ -30,9 +30,10 @@ function Manifest() {
   const { view, init } = useInit();
   const { jid } = useParams();
   const taxonomy = useTaxonomy(init);
+  const { adoption } = useApp();
   const [copied, setCopied] = useState<'no' | 'yes' | 'failed'>('no');
   const journey = init?.journeys.find(j => j.id === jid);
-  const manifest = useMemo(() => journey && init && view ? journeyManifest(init, journey, taxonomy, { solution: view.solution, recordVersion: view.row.version }) : null, [journey, init, view, taxonomy]);
+  const manifest = useMemo(() => journey && init && view ? journeyManifest(init, journey, taxonomy, { solution: view.solution, recordVersion: view.row.version, adoption }) : null, [journey, init, view, taxonomy, adoption]);
   if (!view || !init) return <Missing />;
   if (!journey || !manifest) return <div className="wrap page"><div className="state" role="alert"><Icon name="search" /><h1 className="heading-sm">This journey could not be found</h1><Link className="btn btn-primary" to={`/i/${init.id}/journeys`}>All journeys</Link></div></div>;
   const text = JSON.stringify(manifest, null, 2);

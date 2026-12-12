@@ -1,6 +1,8 @@
 // The Journey Builder: the list of journeys, and the canvas where one journey is designed.
 // A journey is a structured pathway: milestones hold modules, modules hold items, and links add
 // prerequisites and branches. Everything on the canvas can be done with the keyboard.
+import { Tracks } from '../components/Tracks.tsx';
+import { roleMix } from '../../shared/adoption.ts';
 import { Pentagon } from '../components/Architecture.tsx';
 import { architecture, journeyCoverage, rank, roleSeries } from '../../shared/rules/architecture.ts';
 import { useMemo, useState } from 'react';
@@ -161,6 +163,7 @@ function Builder() {
   const { view, init, update } = useInit();
   const { jid } = useParams();
   const taxonomy = useTaxonomy(init);
+  const { adoption } = useApp();
   const [sel, setSel] = useState<Sel>(null);
   const [said, setSaid] = useState('');
   const [showChecks, setShowChecks] = useState(true);
@@ -223,6 +226,7 @@ function Builder() {
           )}
         </section>
         <Coverage init={init} journey={journey} taxonomy={taxonomy} />
+        <Tracks journey={journey} model={adoption} share={s => roleMix(init, journey.roleId)?.[s] ?? null} change={fn => change(j => fn(j))} />
       </div>
 
       <p className="sr-only" role="status" aria-live="polite">{said}</p>

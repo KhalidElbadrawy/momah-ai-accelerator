@@ -1,0 +1,87 @@
+// Support tracks: what each adoption persona gets beside the core journey. A track only adds
+// support. The path, the mandatory items and the assessments are the same for every learner.
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Icon } from './Icon.tsx';
+import { ConfirmDelete, Drawer, Select, Text } from './Form.tsx';
+import { personaImage } from './Adoption.tsx';
+import { newId } from '../view.ts';
+import { SEGMENT_IDS, type Journey, type SegmentId, type SupportTrack } from '../../shared/model.ts';
+import { TIMING_NAMES, timingName, trackOf, usualTrack, type AdoptionModel } from '../../shared/adoption.ts';
+
+export function Tracks({ journey, model, share, change }: {
+  journey: Journey; model: AdoptionModel; share: (s: SegmentId) => number | null;
+  change: (fn: (j: Journey) => void) => void;
+}) {
+  const [open, setOpen] = useState<SegmentId | null>(null);
+  const [show, setShow] = useState(true);
+  const cur = open ? trackOf(journey, open) : undefined;
+  const edit = (s: SegmentId, fn: (t: SupportTrack) => void) => change(j => {
+    j.tracks ??= [];
+    let t = j.tracks.find(x => x.segment === s);
+    if (!t) { t = { segment: s, focus: '', supports: [] }; j.tracks.push(t); }
+    fn(t);
+  });
+  const total = (journey.tracks ?? []).reduce((n, t) => n + t.supports.length, 0);
+  const timings: [string, string][] = [...Object.entries(TIMING_NAMES), ...journey.milestones.map(m => [m.id, `After “${m.title}”`] as [string, string])];
+  return (
+    <section className="tracks" aria-labelledby="tracks-h">
+      <button className="tracks-head" type="button" aria-expanded={show} onClick={() => setShow(s => !s)}>
+        <Icon name="people" />
+        <b id="tracks-h">Support tracks by adoption persona</b>
+        <span className="body-sm muted">{total ? `${total} support${total === 1 ? '' : 's'} added. ` : ''}One journey for the role. A track adds support and never changes the core path or an assessment.</span>
+        <Icon name="chevron" />
+      </button>
+      {show && (
+        <div className="tracks-grid">
+          {SEGMENT_IDS.map(s => {
+            const t = trackOf(journey, s), pct = share(s);
+            return (
+              <article key={s} className={`track p-${s}`}>
+                <header>
+                  <img src={personaImage(s)} alt="" loading="lazy" />
+                  <div><h3>{model.personas[s].name}</h3><span className="caption">{pct === null ? 'Share not assessed' : `${pct}% of the role's assessed cohorts`}</span></div>
+                </header>
+                {t && t.supports.length > 0 ? (
+                  <>
+                    {t.focus && <p className="body-sm">{t.focus}</p>}
+                    <ul>{t.supports.map(x => <li key={x.id}><b>{x.title || 'Untitled support'}</b><small>{[x.format, timingName(journey, x.timing)].filter(Boolean).join(' · ')}</small></li>)}</ul>
+                    <button className="btn btn-ghost btn-sm" type="button" onClick={() => setOpen(s)}><Icon name="edit" /> Edit track<span className="sr-only"> for {model.personas[s].name}</span></button>
+                  </>
+                ) : (
+                  <>
+                    <p className="body-sm faint">No extra support yet. These learners get the core journey with standard support.</p>
+                    <div className="row">
+                      <button className="btn btn-outline btn-sm" type="button" onClick={() => change(j => { j.tracks = [...(j.tracks ?? []).filter(x => x.segment !== s), usualTrack(s, () => newId('sp'))]; })}><Icon name="sparkle" /> Start from the usual support<span className="sr-only"> for {model.personas[s].name}</span></button>
+                      <button className="btn btn-ghost btn-sm" type="button" onClick={() => { edit(s, () => {}); setOpen(s); }}>Write my own<span className="sr-only"> for {model.personas[s].name}</span></button>
+                    </div>
+                  </>
+                )}
+              </article>
+            );
+          })}
+        </div>
+      )}
+      <Drawer open={!!open} kicker="Support track" title={open ? model.personas[open].name : ''} onClose={() => setOpen(null)}>
+        {open && (
+          <>
+            <div className="alert info" role="note"><Icon name="info" /><div><b>Support only</b>Everything here is added beside the journey for learners in this persona. It cannot remove a mandatory item or change an assessment. <Link to="/personas">About {model.personas[open].name}</Link>.</div></div>
+            <Text label="Focus of this track" multiline rows={2} value={cur?.focus ?? ''} onChange={v => edit(open, t => { t.focus = v; })} hint={`What helps: ${model.personas[open].helps.slice(0, 2).join('; ')}.`} />
+            {(cur?.supports ?? []).map((x, i) => (
+              <fieldset className="field track-support" key={x.id}>
+                <legend>Support {i + 1}</legend>
+                <Text label="What it is" value={x.title} onChange={v => edit(open, t => { t.supports[i].title = v; })} />
+                <Text label="Format" value={x.format} onChange={v => edit(open, t => { t.supports[i].format = v; })} hint="For example: peer session, clinic, buddy, briefing." />
+                <Select label="When" value={timings.some(o => o[0] === x.timing) ? x.timing : 'during'} options={timings} onChange={v => edit(open, t => { t.supports[i].timing = v; })} />
+                <Text label="Note" value={x.note} onChange={v => edit(open, t => { t.supports[i].note = v; })} />
+                <button className="btn btn-ghost btn-sm" type="button" onClick={() => edit(open, t => { t.supports.splice(i, 1); })}><Icon name="trash" /> Remove support {i + 1}</button>
+              </fieldset>
+            ))}
+            <button className="btn btn-outline btn-sm" type="button" onClick={() => edit(open, t => { t.supports.push({ id: newId('sp'), title: '', format: '', timing: 'during', note: '' }); })}><Icon name="plus" /> Add a support</button>
+            {cur && cur.supports.length > 0 && <ConfirmDelete label="Clear this track" what="These learners go back to the core journey with standard support." onConfirm={() => { change(j => { j.tracks = (j.tracks ?? []).filter(x => x.segment !== open); }); setOpen(null); }} />}
+          </>
+        )}
+      </Drawer>
+    </section>
+  );
+}

@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon.tsx';
 import { Ready } from '../components/Layout.tsx';
 import { Text } from '../components/Form.tsx';
+import { AdoptionSettings } from '../components/AdoptionSettings.tsx';
 import { useApp } from '../state.tsx';
 import { formatDate } from '../view.ts';
 import { LEVEL_IDS, type DomainDef, type Indicators, type LevelDef, type LevelId } from '../../shared/model.ts';
@@ -189,6 +190,7 @@ function Settings() {
           </section>
         </div>
       </div>
+      <AdoptionSettings />
     </div>
   );
 }

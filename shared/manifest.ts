@@ -6,10 +6,12 @@ import { dapReadiness, DAP_STATE_NAMES } from './rules/dap.ts';
 import { journeyDuration, validateJourney } from './rules/graph.ts';
 import { domainName, levelName } from './taxonomy.ts';
 import { architectureData } from './rules/architecture.ts';
+import { DEFAULT_ADOPTION, assignmentStatements, timingName, type AdoptionModel } from './adoption.ts';
 
 export const MANIFEST_VERSION = 1;
 
-export function journeyManifest(init: Initiative, journey: Journey, taxonomy: Taxonomy, opts: { solution?: Solution; recordVersion?: number; now?: Date } = {}) {
+export function journeyManifest(init: Initiative, journey: Journey, taxonomy: Taxonomy, opts: { solution?: Solution; recordVersion?: number; now?: Date; adoption?: AdoptionModel } = {}) {
+  const adoption = opts.adoption ?? DEFAULT_ADOPTION;
   const node = new Map(journey.nodes.map(n => [n.id, n]));
   const findings = validateJourney(journey, init.dap);
   const role = init.roles.find(r => r.id === journey.roleId);
@@ -53,6 +55,13 @@ export function journeyManifest(init: Initiative, journey: Journey, taxonomy: Ta
         })
       }))
     })),
+    // Support added for each adoption persona. The core path above is the same for everyone.
+    supportTracks: (journey.tracks ?? []).filter(t => t.supports.length > 0).map(t => ({
+      persona: adoption.personas[t.segment].name, personaId: t.segment, focus: t.focus,
+      supports: t.supports.map(s => ({ id: s.id, title: s.title, format: s.format, timing: timingName(journey, s.timing), note: s.note || null }))
+    })),
+    assignmentRule: assignmentStatements(init, adoption),
+    pulseSurvey: { version: adoption.version, questions: adoption.survey.questions, cutoffs: adoption.survey.cutoffs },
     links: journey.edges.map(e => ({ id: e.id, from: e.from, to: e.to, kind: e.kind, condition: e.condition })),
     validation: { ok: !findings.some(f => f.severity === 'critical'), findings }
   };

@@ -16,6 +16,7 @@ import { DocumentPage, HandoffPage, PackagesPage } from './pages/Handoff.tsx';
 import { SettingsPage } from './pages/Settings.tsx';
 import { HelpPage } from './pages/Help.tsx';
 import { FrameworkPage } from './pages/Framework.tsx';
+import { PersonasPage } from './pages/Personas.tsx';
 
 function NotFound() {
   return (
@@ -55,6 +56,7 @@ export function App() {
             <Route path="/i/:id/document" element={<DocumentPage />} />
             <Route path="/packages" element={<PackagesPage />} />
             <Route path="/framework" element={<FrameworkPage />} />
+            <Route path="/personas" element={<PersonasPage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/help" element={<HelpPage />} />
             <Route path="*" element={<NotFound />} />

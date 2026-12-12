@@ -13,7 +13,9 @@ import type { PackageRecord } from '../../shared/model.ts';
 import { handoffPackage, packageCaveats } from '../../shared/package.ts';
 import { journeyManifest } from '../../shared/manifest.ts';
 import { MODALITY_NAMES, PRIORITY_NAMES, SEVERITY_NAMES, minutes } from '../../shared/names.ts';
-import { SEGMENT_NAMES, domainName, levelName } from '../../shared/taxonomy.ts';
+import { domainName, levelName } from '../../shared/taxonomy.ts';
+import { SCALE, DIMENSION_NAMES, assignmentStatements, hasMix, timingName } from '../../shared/adoption.ts';
+import { mixWords, sourceLine } from '../components/Adoption.tsx';
 import { capabilityGap } from '../../shared/rules/gap.ts';
 import { Pentagon } from '../components/Architecture.tsx';
 import { architecture, architectureCsv, architectureData, gapWords, roleSeries } from '../../shared/rules/architecture.ts';
@@ -27,10 +29,11 @@ function Handoff() {
   const { view, init, update } = useInit();
   const taxonomy = useTaxonomy(init);
   const [recipient, setRecipient] = useState('');
+  const { adoption } = useApp();
   if (!view || !init) return <Missing />;
   const caveats = packageCaveats(init, view.solution);
   const approved = init.decisions.filter(d => d.kind !== 'exception').at(-1)?.kind === 'approved';
-  const file = (rec: PackageRecord) => download(`${slug(init.name)}-package-v${rec.snapshotVersion}.json`, JSON.stringify(handoffPackage(init, taxonomy, rec, { solution: view.solution }), null, 2), 'application/json');
+  const file = (rec: PackageRecord) => download(`${slug(init.name)}-package-v${rec.snapshotVersion}.json`, JSON.stringify(handoffPackage(init, taxonomy, rec, { solution: view.solution, adoption }), null, 2), 'application/json');
   const generate = () => {
     const rec: PackageRecord = { id: newId('pkg'), at: new Date().toISOString(), snapshotVersion: view.row.version + 1, recipient: recipient.trim(), caveats };
     update(d => { d.packages.push(rec); });
@@ -67,7 +70,7 @@ function Handoff() {
             <h2 className="heading-sm" id="ho-c">What the package contains</h2>
             <ul className="contents">
               {([['route', 'Process impact map', init.tasks.length], ['warn', 'Change impact register', init.impacts.length], ['people', 'Role and task matrix', init.roles.length],
-                ['layers', 'Capability framework (behaviours)', taxonomy.domains.filter(d => !d.retired).length * taxonomy.levels.length], ['grid', 'Capability architecture with gaps', init.targets.length], ['people', 'Adoption support map', init.cohorts.length], ['target', 'Objectives', init.objectives.length],
+                ['layers', 'Capability framework (behaviours)', taxonomy.domains.filter(d => !d.retired).length * taxonomy.levels.length], ['grid', 'Capability architecture with gaps', init.targets.length], ['people', 'Adoption support map', init.cohorts.length], ['target', 'Placement rule and pulse survey', adoption.survey.questions.length], ['target', 'Objectives', init.objectives.length],
                 ['layers', 'Learning and assessment modes', init.interventions.length], ['book', 'Activity catalogue', init.activities.length], ...(usesDap(init) ? [['shield', 'Guidance (DAP) readiness register', init.dap.length] as const] : []),
                 ['route', 'Journey manifests', init.journeys.length], ['life', 'Reinforcement plan', init.reinforcement.length], ['shield', 'Readiness evidence design', init.evidenceDesign.length],
                 ['check', 'Decision log', init.decisions.length]] as const).map(([icon, label, n]) => <li key={label}><Icon name={icon} /><span>{label}</span><b>{n}</b></li>)}
@@ -88,11 +91,21 @@ function Handoff() {
               <p className="body-sm faint">Pictures of single roles are saved from the “Capability architecture” step.</p>
             </>}
           </section>
+          <section className="card stack-sm" aria-labelledby="ho-r">
+            <h2 className="heading-sm" id="ho-r">Placement rule and pulse survey</h2>
+            <p className="body-sm muted">How the learning platform is to place each learner: the journey by role, the support track by adoption persona, and what happens when no persona is known. The survey and its scoring are included so the platform can run it.</p>
+            <ol className="assign-rule">{assignmentStatements(init, adoption).map((s, i) => <li key={i}>{s}</li>)}</ol>
+            <div className="row">
+              <button className="btn btn-outline btn-sm" type="button" onClick={() => download(`${slug(init.name)}-placement-rule.json`, JSON.stringify({ kind: 'momah.placement-rule', synthetic: init.synthetic, initiative: { id: init.id, name: init.name }, statements: assignmentStatements(init, adoption), ...init.assignment, pulseSurvey: { version: adoption.version, scale: SCALE, ...adoption.survey }, supportTracks: init.journeys.map(j => ({ journey: j.title, tracks: j.tracks ?? [] })) }, null, 2), 'application/json')}><Icon name="download" /> Rule and survey</button>
+              <Link className="btn btn-outline btn-sm" to={`/i/${init.id}/document#placement`}><Icon name="file" /> Page for PDF</Link>
+              <Link className="btn btn-ghost btn-sm" to={`/i/${init.id}/steps/7`}><Icon name="edit" /> Edit</Link>
+            </div>
+          </section>
           <section className="card stack-sm" aria-labelledby="ho-j">
             <h2 className="heading-sm" id="ho-j">Journey manifests</h2>
             {init.journeys.length === 0 ? <p className="body-sm faint">No journey has been built.</p> : <ul className="link-list">{init.journeys.map(j => (
               <li key={j.id}><Icon name="route" /><Link to={`/i/${init.id}/journeys/${j.id}/manifest`}>{j.title}</Link>
-                <button className="btn btn-ghost btn-sm icon-btn" type="button" aria-label={`Download the manifest for ${j.title}`} onClick={() => download(`${slug(j.title)}-manifest-v${j.version}.json`, JSON.stringify(journeyManifest(init, j, taxonomy, { solution: view.solution, recordVersion: view.row.version }), null, 2), 'application/json')}><Icon name="download" /></button></li>))}</ul>}
+                <button className="btn btn-ghost btn-sm icon-btn" type="button" aria-label={`Download the manifest for ${j.title}`} onClick={() => download(`${slug(j.title)}-manifest-v${j.version}.json`, JSON.stringify(journeyManifest(init, j, taxonomy, { solution: view.solution, recordVersion: view.row.version, adoption }), null, 2), 'application/json')}><Icon name="download" /></button></li>))}</ul>}
           </section>
           <section className="card stack-sm" aria-labelledby="ho-p">
             <h2 className="heading-sm" id="ho-p">Packages generated</h2>
@@ -137,6 +150,7 @@ function Doc() {
   const { view, init } = useInit();
   const taxonomy = useTaxonomy(init);
   if (!view || !init) return <Missing />;
+  const { adoption } = useApp();
   const role = (id: string | null) => init.roles.find(r => r.id === id)?.name ?? 'Not chosen';
   const task = (id: string) => init.tasks.find(t => t.id === id)?.name ?? 'Not chosen';
   const obj = (id: string) => init.objectives.find(o => o.id === id)?.action ?? 'Not chosen';
@@ -189,9 +203,29 @@ function Doc() {
                 <td>{g.kind === 'gap' ? `${g.levels} level${g.levels === 1 ? '' : 's'}` : g.kind === 'unknown' ? 'Unknown: diagnostic recommended' : g.kind === 'met' ? 'Meets target' : 'Not required'}</td><td>{t.rationale}</td></tr>; })}</tbody></table>}
         </section>
         <section><h2>7. Adoption support map</h2>
-          <p className="faint">Adoption segments describe support needs for a cohort. They do not change capability targets.</p>
-          {init.cohorts.length === 0 ? none : <table><thead><tr><th>Cohort</th><th>Role</th><th>Segment</th><th>Evidence</th><th>Support needed</th></tr></thead>
-            <tbody>{init.cohorts.map(c => <tr key={c.id}><td>{c.name}</td><td>{role(c.roleId)}</td><td>{SEGMENT_NAMES[c.segment]}</td><td>{c.evidence || '–'}</td><td>{c.supportNeed}</td></tr>)}</tbody></table>}
+          <p className="faint">Adoption personas describe the support a cohort needs. The mix is the change team's finding about a group; it places no individual and does not change capability targets.</p>
+          {init.cohorts.length === 0 ? none : <table><thead><tr><th>Cohort</th><th>Role</th><th>Persona mix</th><th>Source</th><th>Evidence</th><th>Support needed</th></tr></thead>
+            <tbody>{init.cohorts.map(c => <tr key={c.id}><td>{c.name}</td><td>{role(c.roleId)}</td><td>{hasMix(c) ? mixWords(c.mix, adoption) : c.segment === 'unassessed' ? 'Not assessed' : `Mostly ${adoption.personas[c.segment].name}`}</td><td>{hasMix(c) ? sourceLine(c) : '–'}</td><td>{c.evidence || '–'}</td><td>{c.supportNeed}</td></tr>)}</tbody></table>}
+        </section>
+        <section id="placement"><h2>7a. Placement rule, support tracks and pulse survey</h2>
+          <p className="faint">A requirement for the learning platform. This design places no named person.</p>
+          <ol>{assignmentStatements(init, adoption).map((s, i) => <li key={i}>{s}</li>)}</ol>
+          {init.journeys.filter(j => j.tracks?.some(t => t.supports.length)).map(j => (
+            <div key={j.id}><h3>Support tracks · {j.title}</h3>
+              <table><thead><tr><th>Persona</th><th>Focus</th><th>Support</th><th>Format</th><th>When</th></tr></thead>
+                <tbody>{j.tracks!.flatMap(t => t.supports.map((s, i) => <tr key={s.id}>{i === 0 && <><td rowSpan={t.supports.length}><b>{adoption.personas[t.segment].name}</b></td><td rowSpan={t.supports.length}>{t.focus}</td></>}<td>{s.title}{s.note ? `. ${s.note}` : ''}</td><td>{s.format}</td><td>{timingName(j, s.timing)}</td></tr>))}</tbody></table>
+            </div>))}
+          <h3>Adoption pulse survey, version {adoption.version}</h3>
+          <p className="faint">Each statement is answered from 1 (strongly disagree) to 5 (strongly agree). The cut-offs are starting values, to be tuned once real answers are in.</p>
+          <table><thead><tr><th>#</th><th>Statement</th><th>Dimension</th></tr></thead>
+            <tbody>{adoption.survey.questions.map((q, i) => <tr key={q.id}><td>{i + 1}</td><td>{q.text}</td><td>{DIMENSION_NAMES[q.dimension]}</td></tr>)}</tbody></table>
+          <ul>
+            <li>Any statement unanswered: no persona is assigned. The learner gets the core journey with standard support.</li>
+            <li>Openness averages below {adoption.survey.cutoffs.openness}: {adoption.personas.skeptics.name}.</li>
+            <li>Otherwise, use and confidence averages below {adoption.survey.cutoffs.use}: {adoption.personas.learners.name}.</li>
+            <li>Otherwise, advocacy averages {adoption.survey.cutoffs.advocacy} or more: {adoption.personas.roleModels.name}.</li>
+            <li>Otherwise: {adoption.personas.practitioners.name}.</li>
+          </ul>
         </section>
         <section><h2>8–9. Objectives, learning modes and assessment</h2>
           {init.objectives.length === 0 ? none : <table><thead><tr><th>Objective</th><th>Measured by</th><th>Role · Domain</th><th>Priority</th><th>Mode and assessment</th></tr></thead>

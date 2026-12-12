@@ -17,6 +17,7 @@ import { pathToFileURL } from 'node:url';
 import { ConflictError, ID_RE, memoryStore, postgresStore, type Collection, type Store } from './store.ts';
 import { PERMIT_SOLUTION, permitLicensingInitiative } from '../shared/seed/permitLicensing.ts';
 import { randomUUID } from 'node:crypto';
+import { ADOPTION_ID, adoptionProblem, type AdoptionRecord } from '../shared/adoption.ts';
 import { TAXONOMY_ID, startingRecord, taxonomyAt, taxonomyProblem, type TaxonomyRecord } from '../shared/taxonomy.ts';
 import type { Initiative, Solution } from '../shared/model.ts';
 import { MAX_SPEECH_CHARS, draftJourney, rafeeqStatus, speak, suggestScene, writeNarration } from './rafeeq.ts';
@@ -224,6 +225,14 @@ export function createApp({ store, staticDir = path.resolve('dist'), writeLimit 
         // save must keep every earlier version exactly as it was.
         const rest = p.slice('/api/settings'.length);
         if (req.method === 'GET' && rest === '') return await handleCollection(req, res, 'settings', rest, store.settings);
+        if (req.method === 'PUT' && rest === `/${ADOPTION_ID}`) {
+          return await handleCollection(req, res, 'settings', rest, store.settings, async data => {
+            if (adoptionProblem(data)) return false;
+            const old = ((await store.settings.list()).find(r => r.id === ADOPTION_ID)?.data as unknown as AdoptionRecord | undefined)?.versions ?? [];
+            const next = (data as unknown as AdoptionRecord).versions;
+            return next.length >= old.length && old.every((v, i) => JSON.stringify(v) === JSON.stringify(next[i]));
+          });
+        }
         if (req.method !== 'PUT' || rest !== `/${TAXONOMY_ID}`) return sendJson(res, req.method === 'GET' ? 404 : 405, { error: req.method === 'GET' ? 'not_found' : 'method_not_allowed' });
         return await handleCollection(req, res, 'settings', rest, store.settings, async data => {
           if (taxonomyProblem(data)) return false;

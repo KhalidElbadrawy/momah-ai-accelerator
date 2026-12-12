@@ -127,12 +127,19 @@ export interface CapabilityEvidence extends Reviewable {
   evidenceDate: string;
 }
 
+export type PersonaMix = Partial<Record<SegmentId, number>>;
 export interface AdoptionCohort extends Reviewable {
   id: Id;
   roleId: Id;
   name: string;
   // 'unassessed' is a valid answer. A segment is never inferred from the role.
   segment: SegmentId | 'unassessed';
+  // The share of the cohort in each persona, in whole percent adding up to 100. It is the change
+  // team's finding about a group; it places no individual. Empty means not assessed.
+  mix?: PersonaMix;
+  mixSource?: 'studio' | 'changeStudio';
+  assessedOn?: string;
+  sourceVersion?: string;
   evidence: string;
   confidence: Confidence | null;
   supportNeed: string;
@@ -226,6 +233,11 @@ export type EdgeCondition =
   | { type: 'passed' }
   | { type: 'proficiencyMeetsTarget'; domainId: Id };
 export interface Edge { id: Id; from: Id; to: Id; kind: 'prerequisite' | 'branch'; condition: EdgeCondition }
+// A support track: what a persona gets beside the core journey. It adds support only; it never
+// changes the path, the mandatory items or an assessment. timing is 'start', 'during', 'end' or a
+// milestone id (after that milestone).
+export interface TrackSupport { id: Id; title: string; format: string; timing: string; note: string }
+export interface SupportTrack { segment: SegmentId; focus: string; supports: TrackSupport[] }
 export type JourneyStatus = 'draft' | 'inReview' | 'approved';
 export interface Journey {
   id: Id;
@@ -242,6 +254,7 @@ export interface Journey {
   milestones: Milestone[];
   nodes: JourneyNode[];
   edges: Edge[];
+  tracks?: SupportTrack[];
 }
 
 export interface Reinforcement extends Reviewable {
@@ -302,6 +315,8 @@ export interface Initiative {
   evidenceDesign: EvidenceDesign[];
   decisions: Decision[];
   packages: PackageRecord[];
+  // How the learning platform is to place each learner. A requirement, not a placement.
+  assignment?: { personaMethod: string; reassess: string; owner: string };
 }
 
 export function newInitiative(id: Id, name: string, solutionId: Id, taxonomyVersion: number, now = new Date()): Initiative {

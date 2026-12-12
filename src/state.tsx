@@ -5,6 +5,7 @@ import { ApiError, api, errorMessage, type DeletedRow, type Row, type Status } f
 import type { Initiative, Solution } from '../shared/model.ts';
 import { TAXONOMY_ID, currentTaxonomy, startingRecord, taxonomyAt, type TaxonomyRecord } from '../shared/taxonomy.ts';
 import type { Taxonomy } from '../shared/model.ts';
+import { ADOPTION_ID, currentAdoption, startingAdoption, type AdoptionModel, type AdoptionRecord } from '../shared/adoption.ts';
 
 export type SaveState = { kind: 'idle' } | { kind: 'saving' } | { kind: 'saved' } | { kind: 'error'; message: string };
 
@@ -21,6 +22,10 @@ interface AppState {
   taxonomyRecord: TaxonomyRecord;
   // Adds a version. Earlier versions are never changed.
   saveTaxonomy: (next: Omit<Taxonomy, 'version' | 'changedAt' | 'note'>, note: string) => Promise<boolean>;
+  // The adoption personas and the pulse survey: current version, every version, and adding one.
+  adoption: AdoptionModel;
+  adoptionRecord: AdoptionRecord;
+  saveAdoption: (next: Omit<AdoptionModel, 'version' | 'changedAt' | 'note'>, note: string) => Promise<boolean>;
   reload: () => Promise<void>;
   saveInitiative: (data: Initiative, baseVersion: number | null) => Promise<boolean>;
   saveSolution: (data: Solution, baseVersion: number | null) => Promise<boolean>;
@@ -54,6 +59,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const timers = useRef(new Map<string, number>());
   const [deleted, setDeleted] = useState<DeletedRow[]>([]);
   const [tax, setTax] = useState<{ version: number | null; data: TaxonomyRecord }>({ version: null, data: startingRecord() });
+  const [ado, setAdo] = useState<{ version: number | null; data: AdoptionRecord }>({ version: null, data: startingAdoption() });
   const [save, setSave] = useState<SaveState>({ kind: 'idle' });
   const savedTimer = useRef<number | undefined>(undefined);
 
@@ -63,6 +69,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const [st, sols, inits, del, settings] = await Promise.all([api.status(), api.list<Solution>('solutions'), api.list<Initiative>('initiatives'), api.deleted('initiatives'), api.list<TaxonomyRecord>('settings')]);
       const t = settings.find(r => r.id === TAXONOMY_ID);
       setTax(t ? { version: t.version, data: t.data } : { version: null, data: startingRecord() });
+      const a = (settings as unknown as Row<AdoptionRecord>[]).find(r => r.id === ADOPTION_ID);
+      setAdo(a ? { version: a.version, data: a.data } : { version: null, data: startingAdoption() });
       setStatus(st); setSolutions(sols); setInitiatives(inits); setDeleted(del);
     } catch (e) {
       setLoadError(errorMessage(e));
@@ -103,6 +111,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const { version } = await api.save('settings', TAXONOMY_ID, data, tax.version);
     setTax({ version, data });
   }), [run, tax]);
+
+  const saveAdoption = useCallback((next: Omit<AdoptionModel, 'version' | 'changedAt' | 'note'>, note: string) => run(async () => {
+    const data: AdoptionRecord = { ...ado.data, versions: [...ado.data.versions, { ...next, version: ado.data.versions.length + 1, changedAt: new Date().toISOString(), note: note.trim() }] };
+    const { version } = await api.save('settings', ADOPTION_ID, data, ado.version);
+    setAdo({ version, data });
+  }), [run, ado]);
 
   const flush = useCallback(async (id: string) => {
     timers.current.delete(id);
@@ -162,9 +176,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }), [run, setInitiatives]);
 
   const value = useMemo<AppState>(() => ({
-    loading, loadError, status, solutions, initiatives, deleted, save, taxonomy: currentTaxonomy(tax.data), taxonomyRecord: tax.data, saveTaxonomy,
+    loading, loadError, status, solutions, initiatives, deleted, save, taxonomy: currentTaxonomy(tax.data), taxonomyRecord: tax.data, saveTaxonomy, adoption: currentAdoption(ado.data), adoptionRecord: ado.data, saveAdoption,
     reload, saveInitiative, saveSolution, updateInitiative, deleteInitiative, restoreInitiative
-  }), [tax, saveTaxonomy, saveSolution, updateInitiative, loading, loadError, status, solutions, initiatives, deleted, save, reload, saveInitiative, deleteInitiative, restoreInitiative]);
+  }), [tax, saveTaxonomy, ado, saveAdoption, saveSolution, updateInitiative, loading, loadError, status, solutions, initiatives, deleted, save, reload, saveInitiative, deleteInitiative, restoreInitiative]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

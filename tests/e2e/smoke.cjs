@@ -292,8 +292,71 @@ const ok = (cond, label) => { if (!cond) throw new Error(`FAILED: ${label}`); co
     await page.goto(`${BASE}/i/demo-permit-licensing/journeys`, { waitUntil: 'networkidle' });
     ok(await page.locator('.journey-card').count() === cardsBefore, 'the test journey is removed again');
 
+
+    // ---- Adoption personas, pulse survey, persona mix and support tracks ----
+    await page.goto(`${BASE}/personas`, { waitUntil: 'networkidle' });
+    ok(await page.getByRole('heading', { name: 'Four ways people meet a new AI solution' }).isVisible(), 'the personas page opens from its own address');
+    ok(await page.locator('.pz-scene').count() === 4, 'each of the four personas has its own scene');
+    ok(await page.locator('.pz-scene img').evaluateAll(xs => xs.every(x => x.getAttribute('src'))), 'every persona has a picture');
+    await page.getByRole('button', { name: 'Compare' }).click();
+    ok(await page.getByRole('columnheader', { name: /Role models/ }).isVisible(), 'the personas can be compared side by side');
+    await page.getByRole('button', { name: 'Story' }).click();
+    await page.locator('.pz-examples').getByRole('button', { name: 'Learners' }).click();
+    ok(await page.locator('.pz-result h3').innerText() === 'Learners', 'the survey places example answers in a persona');
+    ok(await page.locator('.pz-result').getByText(/below the cut-off of 3\.5/).first().isVisible(), 'the result says why, with the cut-off');
+    await page.locator('.pz-examples').getByRole('button', { name: 'Clear' }).click();
+    await page.locator('.pz-scale label').first().click();
+    ok(await page.locator('.pz-result h3').innerText() === 'Unassessed', 'an incomplete survey gives no persona');
+    ok(await page.getByText('Simulation: nothing is recorded').isVisible(), 'the survey is labelled as a simulation');
+
+    await page.goto(`${BASE}/i/demo-permit-licensing/steps/7`, { waitUntil: 'networkidle' });
+    ok(await page.getByText('25% Skeptics').first().isVisible(), 'a cohort shows its persona mix in words');
+    ok(await page.getByText('Entered in this studio').first().isVisible(), 'the mix shows where it came from');
+    await page.locator('.rec-list button', { hasText: 'pilot group' }).first().click();
+    await page.getByRole('spinbutton', { name: 'Skeptics' }).fill('30');
+    ok(await page.getByText('The shares add up to 105%. They must add up to 100%.').isVisible(), 'a mix that does not add up is refused with the reason');
+    await page.getByRole('spinbutton', { name: 'Learners' }).fill('45');
+    ok(await page.getByText(/Adds up to 100%/).isVisible(), 'a mix of whole percentages adding up to 100 is accepted');
+    await page.getByRole('button', { name: 'Done' }).click();
+    ok(await page.getByText('30% Skeptics').first().isVisible(), 'the changed mix shows on the cohort');
+    ok(await page.getByText(/A persona is never taken from a job title/).isVisible(), 'the placement rule is stated for the learning platform');
+    ok(await page.getByText(/No support tracks have been designed yet/).isVisible(), 'the rule says so when no track exists');
+
+    await page.goto(`${BASE}/i/demo-permit-licensing/journeys/j-officer`, { waitUntil: 'networkidle' });
+    const itemsBefore = await page.locator('.node').count();
+    await page.getByRole('button', { name: /Start from the usual support for Skeptics/ }).click();
+    ok(await page.locator('.track.p-skeptics li').count() === 3, 'a support track starts from the usual support for the persona');
+    ok(await page.locator('.node').count() === itemsBefore, 'adding a support track leaves the core path as it was');
+    await page.getByRole('button', { name: /Edit track for Skeptics/ }).click();
+    ok(await page.getByText('It cannot remove a mandatory item or change an assessment.').isVisible(), 'the track editor says it only adds support');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(1200);
+    await page.goto(`${BASE}/i/demo-permit-licensing/journeys/j-officer/preview`, { waitUntil: 'networkidle' });
+    ok(await page.locator('.lp-support').count() === 0, 'with no persona chosen the preview shows the core journey only');
+    await page.locator('.lp-persona select').selectOption('skeptics');
+    ok(await page.getByText(/simulated persona: Skeptics/i).isVisible(), 'the preview shows the support track for a simulated persona');
+    await page.locator('.lp-persona select').selectOption('roleModels');
+    ok(await page.getByText(/No extra support has been designed for this persona/).isVisible(), 'a persona without a track gets the core journey with standard support');
+    await page.goto(`${BASE}/i/demo-permit-licensing/journeys/j-officer/manifest`, { waitUntil: 'networkidle' });
+    ok((await page.locator('body').innerText()).includes('supportTracks'), 'the manifest carries the support tracks');
+    await page.goto(`${BASE}/i/demo-permit-licensing/handoff`, { waitUntil: 'networkidle' });
+    const [rule] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Rule and survey' }).click()]);
+    const ruleJson = JSON.parse(require('fs').readFileSync(await rule.path(), 'utf8'));
+    ok(ruleJson.pulseSurvey.questions.length === 8 && ruleJson.statements.length === 6 && ruleJson.supportTracks.some(j => j.tracks.length === 1), 'the placement rule downloads with the survey, its cut-offs and the tracks');
+    await page.goto(`${BASE}/i/demo-permit-licensing/document`, { waitUntil: 'networkidle' });
+    ok(await page.getByRole('heading', { name: /Placement rule, support tracks and pulse survey/ }).isVisible(), 'the design document has the placement rule and the survey');
+
+    await page.goto(`${BASE}/settings`, { waitUntil: 'networkidle' });
+    await page.getByLabel('Advocacy', { exact: true }).fill('1');
+    ok(await page.locator('.adopt-set').getByText(/no set of answers gives: Practitioners/).isVisible(), 'settings warn when a persona cannot be reached');
+    await page.getByLabel('Advocacy', { exact: true }).fill('4.2');
+    await page.locator('.adopt-set').getByRole('button', { name: 'Save personas as version 2' }).click();
+    await page.locator('.adopt-set').getByText('Saved as version 2.').first().waitFor();
+    await page.goto(`${BASE}/personas#survey`, { waitUntil: 'networkidle' });
+    ok(await page.getByText('Adoption pulse survey · version 2').isVisible() && await page.getByText('Open and using, advocacy 4.2 or more').isVisible(), 'a changed cut-off is saved as a new version and used by the survey');
+
     const phone = await browser.newPage({ viewport: { width: 390, height: 800 } });
-    for (const p of ['/home', '/dashboard', '/initiatives', '/i/demo-permit-licensing/summary', '/i/demo-permit-licensing/steps/5', '/i/demo-permit-licensing/steps/6', '/i/demo-permit-licensing/steps/8', '/i/demo-permit-licensing/steps/4', '/framework', '/i/demo-permit-licensing/document', '/i/demo-permit-licensing/journeys', '/i/demo-permit-licensing/journeys/j-officer', '/i/demo-permit-licensing/journeys/j-officer/preview', '/i/demo-permit-licensing/journeys/j-officer/manifest', '/i/demo-permit-licensing/dap', '/i/demo-permit-licensing/steps/5', '/i/demo-permit-licensing/steps/8', '/i/demo-permit-licensing/review', '/i/demo-permit-licensing/handoff', '/i/demo-permit-licensing/document', '/packages', '/solutions', '/settings', '/help']) {
+    for (const p of ['/personas', '/i/demo-permit-licensing/steps/7', '/i/demo-permit-licensing/journeys/j-officer', '/home', '/dashboard', '/initiatives', '/i/demo-permit-licensing/summary', '/i/demo-permit-licensing/steps/5', '/i/demo-permit-licensing/steps/6', '/i/demo-permit-licensing/steps/8', '/i/demo-permit-licensing/steps/4', '/framework', '/i/demo-permit-licensing/document', '/i/demo-permit-licensing/journeys', '/i/demo-permit-licensing/journeys/j-officer', '/i/demo-permit-licensing/journeys/j-officer/preview', '/i/demo-permit-licensing/journeys/j-officer/manifest', '/i/demo-permit-licensing/dap', '/i/demo-permit-licensing/steps/5', '/i/demo-permit-licensing/steps/8', '/i/demo-permit-licensing/review', '/i/demo-permit-licensing/handoff', '/i/demo-permit-licensing/document', '/packages', '/solutions', '/settings', '/help']) {
       await phone.goto(BASE + p, { waitUntil: 'networkidle' });
       ok(await phone.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `no sideways scrolling on a phone: ${p}`);
     }

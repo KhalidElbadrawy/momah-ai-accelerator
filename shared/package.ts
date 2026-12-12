@@ -6,6 +6,7 @@ import { journeyManifest } from './manifest.ts';
 import { capabilityGap } from './rules/gap.ts';
 import { architectureData } from './rules/architecture.ts';
 import { frameworkOf } from './taxonomy.ts';
+import { DEFAULT_ADOPTION, assignmentStatements, type AdoptionModel } from './adoption.ts';
 import { dapReadiness, usesDap } from './rules/dap.ts';
 import { dapBlocked } from './rules/graph.ts';
 import { needsReview } from './rules/review.ts';
@@ -29,7 +30,8 @@ export function packageCaveats(init: Initiative, solution: Solution | undefined)
   return out;
 }
 
-export function handoffPackage(init: Initiative, taxonomy: Taxonomy, record: PackageRecord, opts: { solution?: Solution; now?: Date } = {}) {
+export function handoffPackage(init: Initiative, taxonomy: Taxonomy, record: PackageRecord, opts: { solution?: Solution; now?: Date; adoption?: AdoptionModel } = {}) {
+  const adoption = opts.adoption ?? DEFAULT_ADOPTION;
   const now = opts.now ?? new Date(record.at);
   return {
     kind: 'momah.handoff-package',
@@ -56,12 +58,15 @@ export function handoffPackage(init: Initiative, taxonomy: Taxonomy, record: Pac
       return { ...t, current: e?.current ?? 'unknown', method: e?.method ?? '', evidenceDate: e?.evidenceDate ?? '', gap: capabilityGap(t, e) };
     }),
     adoptionSupportMap: init.cohorts,
+    // The personas, the pulse survey and its scoring rubric, and the rule for placing learners.
+    adoptionModel: adoption,
+    assignmentRule: { statements: assignmentStatements(init, adoption), ...init.assignment },
     objectives: init.objectives,
     learningAndAssessmentModes: init.interventions,
     activityCatalogue: init.activities,
     // Present only when the design uses on-screen guidance.
     ...(usesDap(init) ? { dapRegister: init.dap.map(d => ({ ...d, readiness: dapReadiness(d) })) } : {}),
-    journeys: init.journeys.map(j => journeyManifest(init, j, taxonomy, { solution: opts.solution, recordVersion: record.snapshotVersion, now })),
+    journeys: init.journeys.map(j => journeyManifest(init, j, taxonomy, { solution: opts.solution, recordVersion: record.snapshotVersion, now, adoption })),
     reinforcementPlan: init.reinforcement,
     readinessEvidenceDesign: init.evidenceDesign,
     decisionLog: init.decisions

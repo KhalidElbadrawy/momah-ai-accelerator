@@ -97,7 +97,7 @@ export function permitLicensingInitiative(): Initiative {
   ];
 
   i.cohorts = [
-    { id: 'c-officer-pilot', roleId: 'r-officer', name: 'Licensing officers, pilot group', segment: 'learners', evidence: 'Illustrative pulse survey of the pilot group.', confidence: 'low', supportNeed: 'Structured practice with a supervisor close by.' },
+    { id: 'c-officer-pilot', roleId: 'r-officer', name: 'Licensing officers, pilot group', segment: 'learners', mix: { skeptics: 25, learners: 50, practitioners: 20, roleModels: 5 }, mixSource: 'studio', assessedOn: '2026-11-30', evidence: 'Illustrative pulse survey of the pilot group.', confidence: 'low', supportNeed: 'Structured practice with a supervisor close by.' },
     { id: 'c-officer-rest', roleId: 'r-officer', name: 'Licensing officers, all others', segment: 'unassessed', evidence: '', confidence: null, supportNeed: 'Neutral support until evidence exists.' },
     { id: 'c-manager', roleId: 'r-manager', name: 'Licensing managers', segment: 'unassessed', evidence: '', confidence: null, supportNeed: 'Neutral support until evidence exists.' }
   ];
