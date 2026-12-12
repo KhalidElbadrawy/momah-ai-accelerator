@@ -88,6 +88,18 @@ function suite(name: string, open: () => Promise<Store>) {
       expect((await ask('journey', { initiativeId: 'demo-permit-licensing', roleId: role }, { 'content-type': 'application/json', origin: 'https://elsewhere.invalid' })).status).toBe(403);
       expect((await store.initiatives.list()).find(x => x.id === 'demo-permit-licensing')!.version).toBe(before.version);
     });
+    it('parks the demonstration scenario without deleting it', async () => {
+      await seedDemo(store);
+      const parked = createApp({ store, staticDir: '/nonexistent', scenario: false });
+      await new Promise<void>(r => parked.listen(0, r));
+      const at = `http://127.0.0.1:${(parked.address() as AddressInfo).port}`;
+      const shown = (await (await fetch(`${at}/api/initiatives`)).json()).items as { id: string }[];
+      expect(shown.some(r => r.id === 'demo-permit-licensing')).toBe(false);
+      expect((await (await fetch(`${at}/api/solutions`)).json()).items.length).toBeGreaterThan(0);
+      expect((await fetch(`${at}/api/rafeeq/journey`, { method: 'POST', headers: WRITE, body: JSON.stringify({ initiativeId: 'demo-permit-licensing', roleId: 'x' }) })).status).toBe(404);
+      parked.close();
+      expect((await store.initiatives.list()).some(r => r.id === 'demo-permit-licensing')).toBe(true);
+    });
     it('stores and serves a recording', async () => {
       await store.media.put('atestrecording1', 'audio/mpeg', Buffer.from([1, 2, 3]));
       const r = await fetch(`${base}/api/media/atestrecording1`);

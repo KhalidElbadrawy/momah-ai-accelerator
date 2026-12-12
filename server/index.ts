@@ -8,6 +8,7 @@
 //   HISTORY_DAYS   days of history and deleted records kept (default 90)
 //   WRITE_LIMIT    save requests per visitor per 10 minutes (default 900)
 //   SEED_DEMO      "off" to start without the synthetic demonstration data
+//   DEMO_SCENARIO  "on" to show the demonstration scenario (a complete synthetic initiative); parked otherwise
 //   ANTHROPIC_API_KEY, ELEVENLABS_API_KEY   optional; switch on Rafeeq's AI drafting, and voice and media generation (see server/rafeeq.ts, server/media.ts)
 import http from 'node:http';
 import fs from 'node:fs';
@@ -39,9 +40,16 @@ const UPLOADS: Record<string, { max: number; prefix: string; is: (b: Buffer) => 
 const CSP = ["default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data:", "font-src 'self'",
   "connect-src 'self'", "media-src 'self'", "object-src 'none'", "base-uri 'none'", "frame-ancestors 'self'", "form-action 'self'"].join('; ');
 
-export interface AppOptions { store: Store; staticDir?: string; writeLimit?: number; aiLimit?: number; mediaLimit?: number }
+const DEMO_SCENARIO_ID = 'demo-permit-licensing';
+export interface AppOptions { store: Store; staticDir?: string; writeLimit?: number; aiLimit?: number; mediaLimit?: number; scenario?: boolean }
 
-export function createApp({ store, staticDir = path.resolve('dist'), writeLimit = 900, aiLimit = 40, mediaLimit }: AppOptions): http.Server {
+export function createApp({ store, staticDir = path.resolve('dist'), writeLimit = 900, aiLimit = 40, mediaLimit, scenario = true }: AppOptions): http.Server {
+  // The demonstration scenario (a complete synthetic initiative) is parked unless switched on.
+  // Parked means hidden, not deleted: its record stays in the database exactly as it was.
+  if (!scenario) {
+    const all = store.initiatives;
+    store = { ...store, initiatives: { ...all, list: async () => (await all.list()).filter(r => !(r.id === DEMO_SCENARIO_ID && (r.data as { synthetic?: boolean }).synthetic)) } };
+  }
   const hits = new Map<string, number[]>();
   const rateLimited = (ip: string) => {
     const now = Date.now();
@@ -304,8 +312,8 @@ async function start() {
   }
   if (process.env.SEED_DEMO !== 'off' && await seedDemo(store)) console.log('Synthetic demonstration data added.');
   const port = Number(process.env.PORT) || 3000;
-  createApp({ store, writeLimit: Number(process.env.WRITE_LIMIT) || 900 }).listen(port, () =>
-    console.log(`MoMAH AI Capability & Adoption Accelerator on port ${port}. Storage: ${store.kind}. Rafeeq AI: ${rafeeqStatus().ai ? 'on' : 'off'}. Rafeeq voice and media: ${rafeeqStatus().voice ? 'on' : 'off'}. Sign-in: off.`));
+  createApp({ store, writeLimit: Number(process.env.WRITE_LIMIT) || 900, scenario: process.env.DEMO_SCENARIO === 'on' }).listen(port, () =>
+    console.log(`MoMAH AI Capability & Adoption Accelerator on port ${port}. Storage: ${store.kind}. Rafeeq AI: ${rafeeqStatus().ai ? 'on' : 'off'}. Rafeeq voice and media: ${rafeeqStatus().voice ? 'on' : 'off'}. Demonstration scenario: ${process.env.DEMO_SCENARIO === 'on' ? 'shown' : 'parked'}. Sign-in: off.`));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) start();
