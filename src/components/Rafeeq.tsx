@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Icon } from './Icon.tsx';
+import { Cover } from './Cover.tsx';
 import { Select, Text } from './Form.tsx';
 import { api, errorMessage } from '../api.ts';
 import { useApp } from '../state.tsx';
@@ -103,7 +104,7 @@ export function DraftJourney({ init, update, startRole, onClose }: { init: Initi
               const items = m.modules.flatMap(x => x.nodeIds).map(id => built.journey.nodes.find(n => n.id === id)!);
               return (
                 <li key={m.id} style={{ '--i': i } as React.CSSProperties}>
-                  <span className="sg-thumb">{imageUrl(m.cover) ? <img src={imageUrl(m.cover)!} alt="" /> : <Icon name="flag" />}</span>
+                  <span className="sg-thumb">{imageUrl(m.cover) ? <Cover k={m.cover} /> : <Icon name="flag" />}</span>
                   <div>
                     <b>{i + 1}. {m.title}</b>
                     <span className="body-sm muted">{m.outcome}</span>
@@ -234,6 +235,7 @@ export function RafeeqRobot() {
                 <div className="row">
                   <span className={ai ? 'tag' : 'tag neutral'}><Icon name={ai ? 'check' : 'circle'} /> AI drafting {ai ? 'on' : 'off'}</span>
                   <span className={voice ? 'tag' : 'tag neutral'}><Icon name={voice ? 'check' : 'circle'} /> Voice {voice ? 'on' : 'off'}</span>
+                  <span className={status?.mediaStudio ? 'tag' : 'tag neutral'}><Icon name={status?.mediaStudio ? 'check' : 'circle'} /> Media studio {status?.mediaStudio ? 'linked' : 'not linked'}</span>
                 </div>
                 {(!ai || !voice) && <p className="caption faint">{!ai && 'With AI drafting off, my suggestions come from the studio\'s rules. '}{!voice && 'With voice off, narration scripts can be written but not recorded. '}An administrator switches these on with keys set on the server.</p>}
                 {row ? (
@@ -249,7 +251,7 @@ export function RafeeqRobot() {
                     </ul>
                   </>
                 ) : (
-                  <div className="rafeeq-idle"><p>Open an initiative and I will point out what needs attention, and why. In the journey builder I can draft a journey, write narration and record it.</p><Link className="btn btn-outline btn-sm" to="/initiatives" onClick={() => setOpen(false)}>Open initiatives</Link></div>
+                  <div className="rafeeq-idle"><p>Open an initiative and I will point out what needs attention, and why. In the journey builder I can draft a journey and write narration, and the media studio makes its pictures and clips.</p><Link className="btn btn-outline btn-sm" to="/initiatives" onClick={() => setOpen(false)}>Open initiatives</Link></div>
                 )}
               </div>
               <footer><span>Hold Shift and press an arrow key on the robot to move it.</span>{(pos.x !== 0 || pos.y !== 0) && <button type="button" className="linkish" onClick={() => place({ x: 0, y: 0 })}>Put it back</button>}</footer>

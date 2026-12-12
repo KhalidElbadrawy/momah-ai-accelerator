@@ -11,7 +11,9 @@ import { Crumbs, InitTabs, Missing, useInit } from '../components/InitFrame.tsx'
 import { Check, ConfirmDelete, Drawer, Multi, Num, Select, Text } from '../components/Form.tsx';
 import { useApp, useTaxonomy } from '../state.tsx';
 import { newId } from '../view.ts';
-import { COVERS, audioUrl, imageUrl, modalityCover } from '../media.ts';
+import { COVERS, audioUrl, imageUrl, isClip, modalityCover } from '../media.ts';
+import { Cover } from '../components/Cover.tsx';
+import { api, errorMessage } from '../api.ts';
 import { AudioPlayer } from '../components/AudioPlayer.tsx';
 import type { Edge, Initiative, Journey, JourneyNode, Milestone, NodeKind } from '../../shared/model.ts';
 import { dapBlocked, journeyDuration, journeyNodeOrder, validateJourney, type GraphFinding } from '../../shared/rules/graph.ts';
@@ -63,7 +65,7 @@ function JourneyList() {
             const blocked = j.nodes.filter(n => dapBlocked(n, init.dap)).length;
             return (
               <article className="journey-card" key={j.id} data-reveal style={{ '--i': i } as React.CSSProperties}>
-                <div className="jc-cover">{imageUrl(j.cover) && <img src={imageUrl(j.cover)!} alt="" loading="lazy" />}<span className="tag neutral">{JOURNEY_STATUS_NAMES[j.status]} · v{j.version}</span></div>
+                <div className="jc-cover"><Cover k={j.cover} lazy /><span className="tag neutral">{JOURNEY_STATUS_NAMES[j.status]} · v{j.version}</span></div>
                 <div className="jc-body">
                   <span className="caption faint">{init.roles.find(r => r.id === j.roleId)?.name ?? 'Role removed'}</span>
                   <h2 className="heading-sm">{j.title}</h2>
@@ -196,7 +198,7 @@ function Builder() {
         {journey.milestones.map((ms, mi) => (
           <section className="lane" role="listitem" key={ms.id} aria-label={`Milestone ${mi + 1}: ${ms.title}`}>
             <header className="lane-head">
-              {imageUrl(ms.cover) ? <img src={imageUrl(ms.cover)!} alt="" loading="lazy" /> : <div className="lane-nocover" />}
+              {imageUrl(ms.cover) ? <Cover k={ms.cover} lazy /> : <div className="lane-nocover" />}
               <div className="lane-shade" />
               <span className="lane-num" aria-hidden="true">{mi + 1}</span>
               {ms.narration && <span className="lane-voice" title="Has narration"><Icon name="volume" /><span className="sr-only">Has narration</span></span>}
@@ -325,11 +327,26 @@ function NodeCard({ node, init, journey, flagged, selected, onOpen, onMove }: { 
 }
 
 function CoverPicker({ label, value, onChange }: { label: string; value: string | undefined; onChange: (v: string | undefined) => void }) {
+  const { status } = useApp();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const own = !!value && !COVERS.some(c => c.key === value) && !!imageUrl(value);
+  const pick = async (file: File | undefined) => {
+    if (!file) return;
+    setError('');
+    const clip = file.type === 'video/mp4';
+    if (!['image/png', 'image/jpeg', 'image/webp', 'video/mp4'].includes(file.type)) return setError('Upload a PNG, JPEG or WebP picture, or an MP4 clip.');
+    if (file.size > (clip ? 16e6 : 4e6)) return setError(clip ? 'The clip is larger than 16 MB.' : 'The picture is larger than 4 MB.');
+    setBusy(true);
+    try { onChange(await api.upload(file)); } catch (e) { setError(errorMessage(e)); }
+    setBusy(false);
+  };
   return (
     <fieldset className="field">
       <legend>{label}</legend>
-      <span className="hint">Illustrative pictures generated for this tool.</span>
+      <span className="hint">Choose from the library, or generate your own in the media studio and upload it. All of these are illustrative.</span>
       <div className="covers">
+        {own && <div className="cover on"><Cover k={value} /><span>{isClip(value) ? 'Your clip' : 'Your picture'}</span></div>}
         {COVERS.map(c => (
           <label key={c.key} className={value === c.key ? 'cover on' : 'cover'}>
             <input type="radio" name={label} className="sr-only" checked={value === c.key} onChange={() => onChange(c.key)} />
@@ -337,8 +354,21 @@ function CoverPicker({ label, value, onChange }: { label: string; value: string 
           </label>
         ))}
       </div>
-      {value && !COVERS.some(c => c.key === value) && imageUrl(value) && <div className="cover on" style={{ maxWidth: 160 }}><img src={imageUrl(value)!} alt="" /><span>Generated picture</span></div>}
-      {value && <button className="btn btn-ghost btn-sm" type="button" onClick={() => onChange(undefined)} style={{ justifySelf: 'start' }}>Remove picture</button>}
+      <div className="media-make">
+        <div>
+          <b><Icon name="sparkle" /> Make a new one with ElevenLabs</b>
+          <span className="body-sm muted">{status?.mediaStudio ? 'Describe the scene in the media studio, download the picture or 5-second clip, then upload it here.' : 'The media studio address is not set on this server, so only uploading is available.'}</span>
+        </div>
+        <div className="row">
+          {status?.mediaStudio && <a className="btn btn-outline btn-sm" href={status.mediaStudio} target="_blank" rel="noreferrer noopener">Open the media studio <Icon name="arrow" flip /><span className="sr-only"> (opens in a new tab)</span></a>}
+          <label className={busy ? 'btn btn-outline btn-sm disabled' : 'btn btn-outline btn-sm'}>
+            <Icon name="up" /> {busy ? 'Uploading…' : 'Upload a picture or clip'}
+            <input type="file" className="sr-only" accept="image/png,image/jpeg,image/webp,video/mp4" disabled={busy} onChange={e => { pick(e.target.files?.[0]); e.target.value = ''; }} />
+          </label>
+        </div>
+      </div>
+      {error && <div className="alert error" role="alert"><Icon name="error" /><div>{error}</div></div>}
+      {value && <button className="btn btn-ghost btn-sm" type="button" onClick={() => onChange(undefined)} style={{ justifySelf: 'start' }}>Remove {isClip(value) ? 'clip' : 'picture'}</button>}
     </fieldset>
   );
 }

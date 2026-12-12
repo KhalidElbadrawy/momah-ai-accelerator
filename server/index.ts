@@ -28,6 +28,16 @@ const TYPES: Record<string, string> = {
   '.mp4': 'video/mp4', '.mp3': 'audio/mpeg', '.vtt': 'text/vtt; charset=utf-8', '.json': 'application/json'
 };
 // Everything the page loads comes from this server. Nothing is fetched from another site.
+// Where designers generate pictures and clips: an app in the organisation's own ElevenLabs
+// workspace. Only an https address on elevenlabs.io is accepted.
+const MEDIA_STUDIO = /^https:\/\/elevenlabs\.io\/[\w\-./?=&%]{1,300}$/.test(process.env.MEDIA_STUDIO_URL || '') ? process.env.MEDIA_STUDIO_URL! : null;
+// Uploaded media: what it must start with, and how large it may be.
+const UPLOADS: Record<string, { max: number; prefix: string; is: (b: Buffer) => boolean }> = {
+  'image/png': { max: 4e6, prefix: 'i', is: b => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) },
+  'image/jpeg': { max: 4e6, prefix: 'i', is: b => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
+  'image/webp': { max: 4e6, prefix: 'i', is: b => b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP' },
+  'video/mp4': { max: 16e6, prefix: 'v', is: b => b.subarray(4, 8).toString('latin1') === 'ftyp' }
+};
 const CSP = ["default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data:", "font-src 'self'",
   "connect-src 'self'", "media-src 'self'", "object-src 'none'", "base-uri 'none'", "frame-ancestors 'self'", "form-action 'self'"].join('; ');
 
@@ -151,7 +161,7 @@ export function createApp({ store, staticDir = path.resolve('dist'), writeLimit 
     if (p === '/api/status' && req.method === 'GET') {
       // Also the host's health check: it fails if the database stops answering.
       try { await store.health(); } catch { return sendJson(res, 503, { error: 'storage_unavailable' }); }
-      return sendJson(res, 200, { ok: true, storage: store.kind, rafeeq: rafeeqStatus(), signIn: false });
+      return sendJson(res, 200, { ok: true, storage: store.kind, rafeeq: rafeeqStatus(), mediaStudio: MEDIA_STUDIO, signIn: false });
     }
     if (p.startsWith('/api/media/') && req.method === 'GET') {
       const id = p.slice('/api/media/'.length);
@@ -159,6 +169,22 @@ export function createApp({ store, staticDir = path.resolve('dist'), writeLimit 
       if (!m) return sendJson(res, 404, { error: 'not_found' });
       res.writeHead(200, { 'content-type': m.type, 'content-length': m.data.length, 'cache-control': 'public, max-age=31536000, immutable' });
       return res.end(m.data);
+    }
+    if (p === '/api/media' && req.method === 'POST') {
+      // A picture or short clip for a journey, uploaded by a designer. The declared type must be
+      // one of the allowed ones and the file must really be of that type.
+      if (!sameSite(req)) return sendJson(res, 403, { error: 'forbidden' });
+      if (aiLimited(clientIp(req))) return sendJson(res, 429, { error: 'rate_limited' });
+      const type = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase(), kind = UPLOADS[type];
+      if (!kind) return sendJson(res, 415, { error: 'bad_media' });
+      const chunks: Buffer[] = []; let size = 0;
+      for await (const c of req) { size += (c as Buffer).length; if (size <= kind.max) chunks.push(c as Buffer); }
+      if (size > kind.max) return sendJson(res, 413, { error: 'too_large' });
+      const data = Buffer.concat(chunks);
+      if (data.length < 16 || !kind.is(data)) return sendJson(res, 415, { error: 'bad_media' });
+      const id = `${kind.prefix}${randomUUID().replace(/-/g, '')}`;
+      await store.media.put(id, type, data);
+      return sendJson(res, 200, { key: `media:${id}` });
     }
     if (p.startsWith('/api/rafeeq/')) return handleRafeeq(req, res, p.slice('/api/rafeeq/'.length));
     try {

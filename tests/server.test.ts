@@ -25,7 +25,7 @@ function suite(name: string, open: () => Promise<Store>) {
     it('reports status and sends security headers', async () => {
       const r = await fetch(`${base}/api/status`);
       expect(r.status).toBe(200);
-      expect(await r.json()).toMatchObject({ ok: true, storage: store.kind, rafeeq: { ai: false, voice: false } });
+      expect(await r.json()).toMatchObject({ ok: true, storage: store.kind, rafeeq: { ai: false, voice: false }, mediaStudio: null });
       expect(r.headers.get('content-security-policy')).toContain("default-src 'self'");
       expect(r.headers.get('x-content-type-options')).toBe('nosniff');
     });
@@ -103,6 +103,19 @@ function suite(name: string, open: () => Promise<Store>) {
       expect((await putTax([...have, next, { ...next, version: have.length + 2, levels: [] }], v)).status).toBe(400);
       expect((await fetch(`${base}/api/settings/taxonomy`, { method: 'DELETE', headers: WRITE })).status).toBe(405);
       expect((await fetch(`${base}/api/settings/other`, { method: 'PUT', headers: WRITE, body: '{}' })).status).toBe(405);
+    });
+    it('accepts a real picture upload and refuses anything else', async () => {
+      const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(32)]);
+      const up = (body: Buffer, headers: Record<string, string>) => fetch(`${base}/api/media`, { method: 'POST', headers, body: new Uint8Array(body) });
+      const ok = await up(png, { 'x-momah-request': '1', 'content-type': 'image/png' });
+      expect(ok.status).toBe(200);
+      const { key } = await ok.json();
+      expect(key).toMatch(/^media:i[0-9a-f]{32}$/);
+      expect((await fetch(`${base}/api/media/${key.slice(6)}`)).headers.get('content-type')).toBe('image/png');
+      expect((await up(png, { 'content-type': 'image/png' })).status).toBe(403);
+      expect((await up(Buffer.from('<script>alert(1)</script>....'), { 'x-momah-request': '1', 'content-type': 'image/png' })).status).toBe(415);
+      expect((await up(png, { 'x-momah-request': '1', 'content-type': 'text/html' })).status).toBe(415);
+      expect((await up(Buffer.alloc(4_100_000, 1), { 'x-momah-request': '1', 'content-type': 'image/jpeg' })).status).toBe(413);
     });
     it('unknown API routes are not found', async () => {
       expect((await fetch(`${base}/api/nope`)).status).toBe(404);

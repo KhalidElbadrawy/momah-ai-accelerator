@@ -512,3 +512,16 @@ table.matrix tbody tr:hover td { background: none; }
 .help-cta > div { max-width: 60ch; }
 @media (max-width: 1000px) { .settings-grid, .help-grid, .help-steps { grid-template-columns: 1fr; } .add-domain { grid-template-columns: 1fr; } .kv div { grid-template-columns: 1fr; gap: 0; } }
 @media (min-width: 701px) and (max-width: 1000px) { .help-grid, .help-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ---------- Covers: clips and uploads ---------- */
+.jc-cover video, .sg-thumb video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cover video { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 5px; display: block; }
+.lane-head video, .lp-cover video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.media-make { display: flex; flex-wrap: wrap; gap: var(--s-3); align-items: center; justify-content: space-between; padding: var(--s-4); border-radius: var(--r-md); border: 1px solid #026b6833; background: linear-gradient(160deg, #f3fbfa, var(--primary-25)); }
+.media-make > div:first-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 220px; }
+.media-make b { display: inline-flex; align-items: center; gap: var(--s-2); font-size: 14px; }
+.media-make b .icon { color: var(--momah-teal); width: 18px; height: 18px; }
+label.btn { cursor: pointer; white-space: nowrap; }
+.media-make .row { flex-wrap: wrap; }
+label.btn:focus-within { outline: 2px solid var(--primary-600); outline-offset: 2px; }
+label.btn.disabled { opacity: .6; cursor: progress; }

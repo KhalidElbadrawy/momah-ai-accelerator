@@ -6,10 +6,11 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Icon, type IconName } from '../components/Icon.tsx';
 import { Ready } from '../components/Layout.tsx';
 import { Missing, useInit } from '../components/InitFrame.tsx';
+import { Cover } from '../components/Cover.tsx';
 import { AudioPlayer } from '../components/AudioPlayer.tsx';
 import { Ring } from '../components/Motion.tsx';
 import { useTaxonomy } from '../state.tsx';
-import { audioUrl, imageUrl, modalityCover, pathFilm } from '../media.ts';
+import { audioUrl, modalityCover, pathFilm } from '../media.ts';
 import { KIND_ICON } from './Journeys.tsx';
 import { emptySim, simulate, type NodeStatus, type SimState } from '../../shared/rules/preview.ts';
 import { journeyDuration } from '../../shared/rules/graph.ts';
@@ -134,7 +135,7 @@ function Preview() {
                   <div className="lp-milestones">
                     {journey.milestones.map((ms, mi) => (
                       <button key={ms.id} type="button" className="lp-mcard" onClick={() => open({ type: 'milestone', id: ms.id })}>
-                        {imageUrl(ms.cover) && <img src={imageUrl(ms.cover)!} alt="" loading="lazy" />}
+                        <Cover k={ms.cover} lazy />
                         <span className="lp-mcard-num">{mi + 1}</span><b>{ms.title}</b><span>{ms.outcome}</span>
                       </button>
                     ))}
@@ -148,7 +149,7 @@ function Preview() {
                 const mi = journey.milestones.indexOf(ms);
                 return (
                   <section className="lp-card">
-                    <div className="lp-cover">{imageUrl(ms.cover) && <img src={imageUrl(ms.cover)!} alt="" />}<div className="lp-film-shade" /><div className="lp-film-text"><span className="kicker">Milestone {mi + 1} of {journey.milestones.length}</span><h1>{ms.title}</h1><p>{ms.outcome}</p></div></div>
+                    <div className="lp-cover"><Cover k={ms.cover} /><div className="lp-film-shade" /><div className="lp-film-text"><span className="kicker">Milestone {mi + 1} of {journey.milestones.length}</span><h1>{ms.title}</h1><p>{ms.outcome}</p></div></div>
                     <div className="lp-body">
                       {ms.narration && (
                         <div className="lp-narration">

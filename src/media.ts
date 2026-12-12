@@ -1,6 +1,7 @@
 // The media library: pictures, narration and a short film that ship with the application.
 // They were generated for this tool and are illustrative. A key such as "apply" names a library
-// item; "media:<id>" names something Rafeeq generated and the server stored.
+// item; "media:<id>" names something uploaded or generated and stored by the server (an id
+// starting with v is a clip).
 import type { Modality } from '../shared/model.ts';
 
 const pick = (found: Record<string, unknown>) => Object.fromEntries(Object.entries(found).map(([p, url]) => [p.split('/').pop()!.replace(/\.\w+$/, ''), url as string]));
@@ -15,7 +16,7 @@ export const COVERS: { key: string; label: string }[] = [
   { key: 'reinforce', label: 'Peers around a table' }, { key: 'microlearning', label: 'Short lesson' },
   { key: 'video', label: 'Video lesson' }, { key: 'workshop', label: 'Workshop room' },
   { key: 'simulation', label: 'Branching scenario' }, { key: 'coaching', label: 'Coaching conversation' },
-  { key: 'walkthrough', label: 'On-screen guidance' }
+  { key: 'walkthrough', label: 'On-screen guidance' }, { key: 'verify', label: 'Checking documents' }
 ];
 const MODALITY_COVER: Record<Modality, string> = {
   elearning: 'understand', microlearning: 'microlearning', video: 'video', workshop: 'workshop', lab: 'apply', simulation: 'simulation',
@@ -28,3 +29,4 @@ export const audioUrl = (key: string | undefined | null): string | null => !key 
 export const modalityCover = (m: Modality | undefined): string => images[MODALITY_COVER[m ?? 'elearning']];
 export const rafeeqImage = images['rafeeq'];
 export const pathFilm = { src: video['path'], poster: images['path-poster'] };
+export const isClip = (key: string | undefined | null): boolean => !!key && key.startsWith('media:v');

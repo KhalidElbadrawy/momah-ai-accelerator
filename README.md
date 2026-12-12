@@ -31,6 +31,7 @@ nothing changes until a person accepts it. The studio works the same with Rafeeq
 | Setting | Effect when set | When not set |
 |---|---|---|
 | `ANTHROPIC_API_KEY` | Journey drafts and narration scripts are written by Claude | They come from the studio's rules |
+| `MEDIA_STUDIO_URL` | The cover picker links to the ElevenLabs app where designers generate journey pictures and 5-second clips, then upload them | Uploading still works; the link is hidden |
 | `ELEVENLABS_API_KEY` | Narration scripts can be recorded as audio | Recording is unavailable and says why |
 
 Keys are set in the hosting environment (on Render: the service's Environment page). They are

@@ -14,7 +14,7 @@ export const COVER_KEYS: Record<string, string> = {
   'cover-officer': 'a permit desk with documents and a small assistant robot', 'cover-manager': 'oversight dashboards and a quality shield',
   understand: 'a glowing idea above an open book', prepare: 'a checklist beside a workflow', apply: 'hands-on practice on a laptop',
   demonstrate: 'a scorecard with a target and a rosette', reinforce: 'peers talking around a table', microlearning: 'a short lesson on a phone',
-  video: 'a video lesson', workshop: 'a workshop room', simulation: 'a branching scenario path', coaching: 'a coaching conversation', walkthrough: 'on-screen guidance'
+  video: 'a video lesson', workshop: 'a workshop room', simulation: 'a branching scenario path', coaching: 'a coaching conversation', walkthrough: 'on-screen guidance', verify: 'a magnifying glass over permit documents with a tick and a flag'
 };
 
 export interface DraftItem { activityId: string; title: string; kind: NodeKind; mandatory: boolean }

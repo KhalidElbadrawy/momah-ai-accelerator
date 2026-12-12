@@ -209,6 +209,13 @@ const ok = (cond, label) => { if (!cond) throw new Error(`FAILED: ${label}`); co
     await page.getByRole('button', { name: /Journey settings/ }).click();
     ok(await page.getByRole('button', { name: /Record voice|Record again/ }).isDisabled(), 'voice recording is unavailable without a key');
     ok(await page.getByText(/Voice recording is off/).isVisible(), 'and says why');
+    // A designer's own cover: uploaded, shown, and removable.
+    const onePx = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+    await page.locator('input[type=file]').setInputFiles({ name: 'cover.png', mimeType: 'image/png', buffer: onePx });
+    await page.getByText('Your picture').waitFor();
+    ok(true, 'an uploaded picture becomes the journey cover');
+    await page.locator('input[type=file]').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') });
+    ok(await page.getByText(/Upload a PNG, JPEG or WebP picture/).isVisible(), 'a file that is not a picture or clip is refused with a reason');
     await page.getByRole('button', { name: 'Write script with Rafeeq' }).click();
     await page.getByLabel('Suggested script').waitFor();
     ok((await page.getByLabel('Suggested script').inputValue()).length > 20, 'Rafeeq suggests a narration script');
