@@ -60,8 +60,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
 @supports (animation-timeline: scroll()) { .scroll-progress { animation: progress linear both; animation-timeline: scroll(root); } }
 @keyframes progress { to { transform: scaleX(1); } }
 .site-header .wrap { display: flex; align-items: center; gap: var(--s-6); min-height: 72px; }
-.brand { display: flex; flex-direction: column; text-decoration: none; color: var(--brand-heading); font: 600 16px/20px var(--font); padding-inline-start: var(--s-3); border-inline-start: 4px solid var(--momah-green); }
+.brand { display: flex; align-items: center; gap: var(--s-4); text-decoration: none; color: var(--brand-heading); }
+.brand img { display: block; height: 44px; width: auto; }
+.brand-name { display: flex; flex-direction: column; font: 600 15px/20px var(--font); padding-inline-start: var(--s-4); border-inline-start: 1px solid var(--border-input); }
 .brand small { font: 400 12px/18px var(--font); color: var(--text-tertiary); }
+@media (max-width: 1100px) { .brand-name { display: none; } }
 .main-nav { display: flex; gap: var(--s-1); flex: 1; }
 .main-nav a { position: relative; font: 500 14px/20px var(--font); color: var(--text-secondary); text-decoration: none; padding: 26px var(--s-3); white-space: nowrap; transition: color .2s ease; }
 .main-nav a::after { content: ""; position: absolute; inset-inline: var(--s-3); bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--primary-600); transform: scaleX(0); transform-origin: 50% 100%; transition: transform .25s var(--ease-out); }

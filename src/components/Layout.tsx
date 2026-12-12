@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Icon } from './Icon.tsx';
+import logo from '../assets/momah-logo.png';
 import { useReveal } from './Motion.tsx';
 import { useApp } from '../state.tsx';
 
@@ -42,8 +43,8 @@ export function Layout() {
       <header className="site-header">
         <div className="wrap">
           <Link className="brand" to="/home">
-            <span>AI Capability &amp; Adoption Accelerator</span>
-            <small>MoMAH design studio</small>
+            <img src={logo} alt="Ministry of Municipalities and Housing" width="157" height="44" />
+            <span className="brand-name">AI Capability &amp; Adoption Accelerator<small>Design studio</small></span>
           </Link>
           <nav className={open ? 'main-nav open' : 'main-nav'} id="main-nav" aria-label="Main">
             {NAV.map(n => <NavLink key={n.to} to={n.to}>{n.label}</NavLink>)}
