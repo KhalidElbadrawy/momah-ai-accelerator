@@ -45,6 +45,7 @@ const PATHS = {
   link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1m2 3.7a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
   refresh: 'M20 12a8 8 0 1 1-2.5-5.8M20 4v4h-4',
   send: 'M4 12 20 4l-6 16-3-7-7-1Z',
+  image: 'M4 5h16v14H4V5Zm0 11 5-5 4 4 3-3 4 4M15 9.5h.01',
   layers: 'M12 3 3 8l9 5 9-5-9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5'
 } as const;
 export type IconName = keyof typeof PATHS;

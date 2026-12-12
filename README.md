@@ -31,12 +31,13 @@ nothing changes until a person accepts it. The studio works the same with Rafeeq
 | Setting | Effect when set | When not set |
 |---|---|---|
 | `ANTHROPIC_API_KEY` | Journey drafts and narration scripts are written by Claude | They come from the studio's rules |
-| `MEDIA_STUDIO_URL` | The cover picker links to the ElevenLabs app where designers generate journey pictures and 5-second clips, then upload them | Uploading still works; the link is hidden |
-| `ELEVENLABS_API_KEY` | Narration scripts can be recorded as audio | Recording is unavailable and says why |
+| `ELEVENLABS_API_KEY` | In the journey builder a designer describes a scene and gets a cover picture or a 5-second clip in the house style, without leaving the studio. Narration scripts can be recorded as audio | Both are unavailable and say why. Uploading a picture or clip still works |
+| `MEDIA_DAILY_LIMIT` | Pictures and clips this server may start in 24 hours (they spend ElevenLabs credits) | 60 |
 
 Keys are set in the hosting environment (on Render: the service's Environment page). They are
 never stored in this repository or shown in the app. Use keys that belong to this tool only.
-What is sent to the AI model is the role, its capability gaps, objectives and activity catalogue;
+What is sent to the AI model is the role, its capability gaps, objectives and activity catalogue.
+What is sent to ElevenLabs is the scene text the designer wrote and, for narration, the script;
 keep real personal or sensitive data out until hosting, privacy and AI-model controls are approved.
 
 ## Layout

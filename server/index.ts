@@ -8,7 +8,7 @@
 //   HISTORY_DAYS   days of history and deleted records kept (default 90)
 //   WRITE_LIMIT    save requests per visitor per 10 minutes (default 900)
 //   SEED_DEMO      "off" to start without the synthetic demonstration data
-//   ANTHROPIC_API_KEY, ELEVENLABS_API_KEY   optional; switch on Rafeeq's AI drafting and voice (see server/rafeeq.ts)
+//   ANTHROPIC_API_KEY, ELEVENLABS_API_KEY   optional; switch on Rafeeq's AI drafting, and voice and media generation (see server/rafeeq.ts, server/media.ts)
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -18,7 +18,8 @@ import { PERMIT_SOLUTION, permitLicensingInitiative } from '../shared/seed/permi
 import { randomUUID } from 'node:crypto';
 import { TAXONOMY_ID, startingRecord, taxonomyAt, taxonomyProblem, type TaxonomyRecord } from '../shared/taxonomy.ts';
 import type { Initiative, Solution } from '../shared/model.ts';
-import { MAX_SPEECH_CHARS, draftJourney, rafeeqStatus, speak, writeNarration } from './rafeeq.ts';
+import { MAX_SPEECH_CHARS, draftJourney, rafeeqStatus, speak, suggestScene, writeNarration } from './rafeeq.ts';
+import { MAX_SCENE_CHARS, mediaStudio } from './media.ts';
 
 const WINDOW_MS = 10 * 60 * 1000;
 const MAX_BODY = 1024 * 1024;
@@ -28,9 +29,6 @@ const TYPES: Record<string, string> = {
   '.mp4': 'video/mp4', '.mp3': 'audio/mpeg', '.vtt': 'text/vtt; charset=utf-8', '.json': 'application/json'
 };
 // Everything the page loads comes from this server. Nothing is fetched from another site.
-// Where designers generate pictures and clips: an app in the organisation's own ElevenLabs
-// workspace. Only an https address on elevenlabs.io is accepted.
-const MEDIA_STUDIO = /^https:\/\/elevenlabs\.io\/[\w\-./?=&%]{1,300}$/.test(process.env.MEDIA_STUDIO_URL || '') ? process.env.MEDIA_STUDIO_URL! : null;
 // Uploaded media: what it must start with, and how large it may be.
 const UPLOADS: Record<string, { max: number; prefix: string; is: (b: Buffer) => boolean }> = {
   'image/png': { max: 4e6, prefix: 'i', is: b => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) },
@@ -41,9 +39,9 @@ const UPLOADS: Record<string, { max: number; prefix: string; is: (b: Buffer) => 
 const CSP = ["default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data:", "font-src 'self'",
   "connect-src 'self'", "media-src 'self'", "object-src 'none'", "base-uri 'none'", "frame-ancestors 'self'", "form-action 'self'"].join('; ');
 
-export interface AppOptions { store: Store; staticDir?: string; writeLimit?: number; aiLimit?: number }
+export interface AppOptions { store: Store; staticDir?: string; writeLimit?: number; aiLimit?: number; mediaLimit?: number }
 
-export function createApp({ store, staticDir = path.resolve('dist'), writeLimit = 900, aiLimit = 40 }: AppOptions): http.Server {
+export function createApp({ store, staticDir = path.resolve('dist'), writeLimit = 900, aiLimit = 40, mediaLimit }: AppOptions): http.Server {
   const hits = new Map<string, number[]>();
   const rateLimited = (ip: string) => {
     const now = Date.now();
@@ -115,6 +113,7 @@ export function createApp({ store, staticDir = path.resolve('dist'), writeLimit 
 
   // Rafeeq: suggestions only. Each answer is a proposal the person accepts, edits or dismisses in
   // the browser; nothing here changes a record. AI calls are limited more tightly than saves.
+  const studio = mediaStudio((id, type, data) => store.media.put(id, type, data), mediaLimit);
   const aiHits = new Map<string, number[]>();
   const aiLimited = (ip: string) => {
     const now = Date.now(), list = (aiHits.get(ip) ?? []).filter(t => now - t < WINDOW_MS);
@@ -122,6 +121,11 @@ export function createApp({ store, staticDir = path.resolve('dist'), writeLimit 
     return list.length > aiLimit;
   };
   async function handleRafeeq(req: http.IncomingMessage, res: http.ServerResponse, action: string) {
+    if (req.method === 'GET' && action.startsWith('media/')) {
+      // How a picture or clip is coming along. Once it is ready it is already in this server's store.
+      const state = /^media\/g[0-9a-f]{32}$/.test(action) ? await studio.check(action.slice(6)) : null;
+      return state ? sendJson(res, 200, state) : sendJson(res, 404, { error: 'not_found' });
+    }
     if (req.method !== 'POST') return sendJson(res, 405, { error: 'method_not_allowed' });
     if (!sameSite(req) || !/^application\/json\b/.test(req.headers['content-type'] || '')) return sendJson(res, 403, { error: 'forbidden' });
     if (aiLimited(clientIp(req))) return sendJson(res, 429, { error: 'rate_limited' });
@@ -136,6 +140,19 @@ export function createApp({ store, staticDir = path.resolve('dist'), writeLimit 
         await store.media.put(id, 'audio/mpeg', await speak(text));
         return sendJson(res, 200, { key: `media:${id}` });
       }
+      if (action === 'picture' || action === 'clip') {
+        // The scene is the designer's own words. It fills a fixed house-style prompt on the server.
+        if (!rafeeqStatus().media) return sendJson(res, 409, { error: 'media_off' });
+        const scene = typeof body.scene === 'string' ? body.scene.replace(/\s+/g, ' ').trim() : '';
+        if (scene.length < 3 || scene.length > MAX_SCENE_CHARS) return sendJson(res, 400, { error: scene.length > MAX_SCENE_CHARS ? 'too_long' : 'bad_request' });
+        let frame: { type: string; data: Buffer } | undefined;
+        if (action === 'clip' && body.from != null) {
+          const m = /^media:(i[0-9a-f]{32})$/.exec(String(body.from));
+          frame = m ? (await store.media.get(m[1])) ?? undefined : undefined;
+          if (!frame) return sendJson(res, 400, { error: 'bad_request' });
+        }
+        return sendJson(res, 200, { job: await studio.start(action, scene, { square: body.shape === 'square', frame }) });
+      }
       const row = typeof body.initiativeId === 'string' ? (await store.initiatives.list()).find(r => r.id === body.initiativeId) : undefined;
       if (!row) return sendJson(res, 404, { error: 'not_found' });
       const init = row.data as unknown as Initiative;
@@ -145,6 +162,10 @@ export function createApp({ store, staticDir = path.resolve('dist'), writeLimit 
         const tax = (await store.settings.list()).find(r => r.id === TAXONOMY_ID)?.data as unknown as TaxonomyRecord | undefined;
         return sendJson(res, 200, await draftJourney(init, body.roleId, taxonomyAt(tax ?? startingRecord(), init.taxonomyVersion), solution));
       }
+      if (action === 'scene') {
+        const s = await suggestScene(init, String(body.journeyId), typeof body.milestoneId === 'string' ? body.milestoneId : null);
+        return s ? sendJson(res, 200, s) : sendJson(res, 404, { error: 'not_found' });
+      }
       if (action === 'narration') {
         const s = await writeNarration(init, String(body.journeyId), typeof body.milestoneId === 'string' ? body.milestoneId : null);
         return s ? sendJson(res, 200, s) : sendJson(res, 404, { error: 'not_found' });
@@ -152,7 +173,8 @@ export function createApp({ store, staticDir = path.resolve('dist'), writeLimit 
       return sendJson(res, 404, { error: 'not_found' });
     } catch (e: any) {
       console.error('rafeeq', action, e.message);
-      return sendJson(res, 502, { error: typeof e.code === 'string' && e.code.startsWith('voice_') ? e.code : 'unavailable' });
+      if (e.code === 'media_limit') return sendJson(res, 429, { error: 'media_limit' });
+      return sendJson(res, 502, { error: typeof e.code === 'string' && /^(voice|media)_/.test(e.code) ? e.code : 'unavailable' });
     }
   }
 
@@ -161,7 +183,7 @@ export function createApp({ store, staticDir = path.resolve('dist'), writeLimit 
     if (p === '/api/status' && req.method === 'GET') {
       // Also the host's health check: it fails if the database stops answering.
       try { await store.health(); } catch { return sendJson(res, 503, { error: 'storage_unavailable' }); }
-      return sendJson(res, 200, { ok: true, storage: store.kind, rafeeq: rafeeqStatus(), mediaStudio: MEDIA_STUDIO, signIn: false });
+      return sendJson(res, 200, { ok: true, storage: store.kind, rafeeq: rafeeqStatus(), signIn: false });
     }
     if (p.startsWith('/api/media/') && req.method === 'GET') {
       const id = p.slice('/api/media/'.length);
@@ -283,7 +305,7 @@ async function start() {
   if (process.env.SEED_DEMO !== 'off' && await seedDemo(store)) console.log('Synthetic demonstration data added.');
   const port = Number(process.env.PORT) || 3000;
   createApp({ store, writeLimit: Number(process.env.WRITE_LIMIT) || 900 }).listen(port, () =>
-    console.log(`MoMAH AI Capability & Adoption Accelerator on port ${port}. Storage: ${store.kind}. Rafeeq AI: ${rafeeqStatus().ai ? 'on' : 'off'}. Rafeeq voice: ${rafeeqStatus().voice ? 'on' : 'off'}. Sign-in: off.`));
+    console.log(`MoMAH AI Capability & Adoption Accelerator on port ${port}. Storage: ${store.kind}. Rafeeq AI: ${rafeeqStatus().ai ? 'on' : 'off'}. Rafeeq voice and media: ${rafeeqStatus().voice ? 'on' : 'off'}. Sign-in: off.`));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) start();

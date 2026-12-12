@@ -3,7 +3,7 @@
 // prerequisites and branches. Everything on the canvas can be done with the keyboard.
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { DraftJourney, NarrationTools } from '../components/Rafeeq.tsx';
+import { DraftJourney, MediaMaker, NarrationTools } from '../components/Rafeeq.tsx';
 import { Reorder, useDragControls } from 'motion/react';
 import { Icon, type IconName } from '../components/Icon.tsx';
 import { Ready } from '../components/Layout.tsx';
@@ -255,7 +255,7 @@ function Builder() {
         <Text label="Outcomes" multiline value={journey.outcomes} onChange={v => change(j => { j.outcomes = v; })} hint="What a learner can do at the end." />
         <Text label="Language" value={journey.language} onChange={v => change(j => { j.language = v; })} />
         <Select label="Status" value={journey.status === 'approved' ? 'inReview' : journey.status} onChange={v => change(j => { j.status = v; })} options={[['draft', 'Draft'], ['inReview', 'In review']]} hint="Approval is given in the design review, not here." />
-        <CoverPicker label="Cover picture" value={journey.cover} onChange={v => change(j => { j.cover = v; })} />
+        <CoverPicker label="Cover picture" value={journey.cover} onChange={v => change(j => { j.cover = v; })} initiativeId={init.id} journeyId={journey.id} milestoneId={null} />
         <Text label="Welcome narration" multiline rows={5} value={journey.welcome ?? ''} onChange={v => change(j => { j.welcome = v; if (j.welcomeAudio) j.welcomeAudio = undefined; })} hint="Read to the learner when the journey opens. Changing the script removes its recording." />
         {audioUrl(journey.welcomeAudio) && <AudioPlayer src={audioUrl(journey.welcomeAudio)!} label="Welcome narration recording" />}
         <NarrationTools initiativeId={init.id} journeyId={journey.id} milestoneId={null} script={journey.welcome ?? ''} hasAudio={!!journey.welcomeAudio}
@@ -326,8 +326,7 @@ function NodeCard({ node, init, journey, flagged, selected, onOpen, onMove }: { 
   );
 }
 
-function CoverPicker({ label, value, onChange }: { label: string; value: string | undefined; onChange: (v: string | undefined) => void }) {
-  const { status } = useApp();
+function CoverPicker({ label, value, onChange, initiativeId, journeyId, milestoneId }: { label: string; value: string | undefined; onChange: (v: string | undefined) => void; initiativeId: string; journeyId: string; milestoneId: string | null }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const own = !!value && !COVERS.some(c => c.key === value) && !!imageUrl(value);
@@ -344,7 +343,7 @@ function CoverPicker({ label, value, onChange }: { label: string; value: string 
   return (
     <fieldset className="field">
       <legend>{label}</legend>
-      <span className="hint">Choose from the library, or generate your own in the media studio and upload it. All of these are illustrative.</span>
+      <span className="hint">Choose from the library, make a new one here, or upload your own. All of these are illustrative.</span>
       <div className="covers">
         {own && <div className="cover on"><Cover k={value} /><span>{isClip(value) ? 'Your clip' : 'Your picture'}</span></div>}
         {COVERS.map(c => (
@@ -354,21 +353,15 @@ function CoverPicker({ label, value, onChange }: { label: string; value: string 
           </label>
         ))}
       </div>
-      <div className="media-make">
-        <div>
-          <b><Icon name="sparkle" /> Make a new one with ElevenLabs</b>
-          <span className="body-sm muted">{status?.mediaStudio ? 'Describe the scene in the media studio, download the picture or 5-second clip, then upload it here.' : 'The media studio address is not set on this server, so only uploading is available.'}</span>
-        </div>
-        <div className="row">
-          {status?.mediaStudio && <a className="btn btn-outline btn-sm" href={status.mediaStudio} target="_blank" rel="noreferrer noopener">Open the media studio <Icon name="arrow" flip /><span className="sr-only"> (opens in a new tab)</span></a>}
-          <label className={busy ? 'btn btn-outline btn-sm disabled' : 'btn btn-outline btn-sm'}>
-            <Icon name="up" /> {busy ? 'Uploading…' : 'Upload a picture or clip'}
-            <input type="file" className="sr-only" accept="image/png,image/jpeg,image/webp,video/mp4" disabled={busy} onChange={e => { pick(e.target.files?.[0]); e.target.value = ''; }} />
-          </label>
-        </div>
+      <MediaMaker initiativeId={initiativeId} journeyId={journeyId} milestoneId={milestoneId} current={value} onUse={onChange} />
+      <div className="row">
+        <label className={busy ? 'btn btn-ghost btn-sm disabled' : 'btn btn-ghost btn-sm'}>
+          <Icon name="up" /> {busy ? 'Uploading…' : 'Upload a picture or clip instead'}
+          <input type="file" className="sr-only" accept="image/png,image/jpeg,image/webp,video/mp4" disabled={busy} onChange={e => { pick(e.target.files?.[0]); e.target.value = ''; }} />
+        </label>
+        {value && <button className="btn btn-ghost btn-sm" type="button" onClick={() => onChange(undefined)}>Remove {isClip(value) ? 'clip' : 'picture'}</button>}
       </div>
       {error && <div className="alert error" role="alert"><Icon name="error" /><div>{error}</div></div>}
-      {value && <button className="btn btn-ghost btn-sm" type="button" onClick={() => onChange(undefined)} style={{ justifySelf: 'start' }}>Remove {isClip(value) ? 'clip' : 'picture'}</button>}
     </fieldset>
   );
 }
@@ -386,7 +379,7 @@ function MilestoneEditor({ ms, journey, initiativeId, change, onDelete }: { ms: 
         <button className="btn btn-outline btn-sm" type="button" disabled={i === 0} onClick={() => shift(-1)}><Icon name="back" flip /> Move earlier</button>
         <button className="btn btn-outline btn-sm" type="button" disabled={i === journey.milestones.length - 1} onClick={() => shift(1)}>Move later <Icon name="arrow" flip /></button>
       </div>
-      <CoverPicker label="Cover picture" value={ms.cover} onChange={v => set(m => { m.cover = v; })} />
+      <CoverPicker label="Cover picture" value={ms.cover} onChange={v => set(m => { m.cover = v; })} initiativeId={initiativeId} journeyId={journey.id} milestoneId={ms.id} />
       <Text label="Narration script" multiline rows={4} value={ms.narration ?? ''} onChange={v => set(m => { m.narration = v; m.audio = undefined; })} hint="Read to the learner when the milestone opens. Changing the script removes its recording; Rafeeq can record it again." />
       {audioUrl(ms.audio) && <AudioPlayer src={audioUrl(ms.audio)!} label="Narration recording" />}
       <NarrationTools initiativeId={initiativeId} journeyId={journey.id} milestoneId={ms.id} script={ms.narration ?? ''} hasAudio={!!ms.audio}
