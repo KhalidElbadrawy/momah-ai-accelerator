@@ -7,6 +7,7 @@ import { AdoptionStep } from './AdoptionStep.tsx';
 import { ArchitectureStep, Looks } from './ArchitectureStep.tsx';
 import { ArchStrip } from '../components/Architecture.tsx';
 import { STARTER_USER_TYPES, applyUserType, draftObjective } from '../../shared/rules/architecture.ts';
+import { ScenarioTool } from '../components/Assist.tsx';
 import { ChangeStudio, ExportButton, ImportButton, OriginTag, SolutionImport } from '../components/Import.tsx';
 import { originLabel } from '../../shared/import.ts';
 import { Icon, type IconName } from '../components/Icon.tsx';
@@ -414,7 +415,7 @@ export function StepEditor({ n, init, view, update }: { n: number; init: Initiat
               })}</ul>
             </div></div>
           )}
-          card={o => ({ title: or(short(o.action), 'Unwritten objective'), sub: `${name(roleOpts, o.roleId)} · ${domainName(taxonomy, o.domainId)}`, tags: <><span className={`tag ${o.priority === 'critical' ? 'warn' : 'neutral'}`}>{PRIORITY_NAMES[o.priority]}</span>{o.mandatory && <span className="tag">Mandatory</span>}{!o.criterion.trim() && <span className="tag warn"><Icon name="warn" /> No criterion</span>}</> })}
+          card={o => ({ title: or(short(o.action), 'Unwritten objective'), sub: `${name(roleOpts, o.roleId)} · ${domainName(taxonomy, o.domainId)}`, tags: <><span className={`tag ${o.priority === 'critical' ? 'warn' : 'neutral'}`}>{PRIORITY_NAMES[o.priority]}</span>{o.mandatory && <span className="tag">Mandatory</span>}{!o.criterion.trim() && <span className="tag warn"><Icon name="warn" /> No criterion</span>}{(init.scenarios ?? []).some(s => s.objectiveId === o.id) && <span className="tag neutral"><Icon name="file" /> {(init.scenarios ?? []).filter(s => s.objectiveId === o.id).length} scenario{(init.scenarios ?? []).filter(s => s.objectiveId === o.id).length === 1 ? '' : 's'}</span>}</> })}
           form={(o, set) => <>
             <Text label="The person will be able to" required hint="An observable action on the task." multiline value={o.action} onChange={v => set(x => { x.action = v; })} />
             <Text label="Measured by" required hint="The criterion that shows it has been achieved." multiline rows={2} value={o.criterion} onChange={v => set(x => { x.criterion = v; })} />
@@ -425,6 +426,7 @@ export function StepEditor({ n, init, view, update }: { n: number; init: Initiat
             <Select label="Task" value={o.taskId} options={taskOpts} onChange={v => set(x => { x.taskId = v; })} />
             <Select label="Priority" hint="Critical objectives need readiness evidence designed in “Readiness evidence”." value={o.priority} options={Object.entries(PRIORITY_NAMES) as Opt[]} onChange={v => set(x => { x.priority = v as Objective['priority']; })} />
             <Check label="Mandatory" checked={o.mandatory} onChange={v => set(x => { x.mandatory = v; })} />
+            <ScenarioTool init={init} update={update} objectiveId={o.id} />
           </>} />
       );
     }

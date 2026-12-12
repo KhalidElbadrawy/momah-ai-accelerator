@@ -178,6 +178,10 @@ function Doc() {
           <p>This document defines the design and how readiness will be assessed. It contains no learner data and no results, and it does not report that readiness has been achieved. The JSON package generated from the same record is the authoritative version.</p>
           {caveats.length > 0 && <ul>{caveats.map(c => <li key={c}>{c}</li>)}</ul>}
         </section>
+        {init.brief && <section><h2>Summary for leadership{!init.brief.confirmed && ' (draft, not confirmed)'}</h2>
+          {init.brief.text.split(/\n{2,}/).map((p, i) => <p key={i}>{p}</p>)}
+          <p><i>{init.brief.source === 'ai' ? 'Drafted by AI' : 'Drafted from the studio\'s rules'} on {init.brief.at.slice(0, 10)}{init.brief.confirmed ? ' and confirmed by a person' : '. Not yet confirmed by a person'}. It summarises the design and reports no results.</i></p>
+        </section>}
         <section><h2>1. AI solution</h2>
           {view.solution ? <dl className="doc-dl"><dt>Name</dt><dd>{view.solution.name}</dd><dt>Sector</dt><dd>{view.solution.sector}</dd><dt>Purpose</dt><dd>{view.solution.purpose}{!view.solution.purposeConfirmed && ' (wording to be confirmed)'}</dd><dt>Status</dt><dd>{view.solution.status}</dd></dl> : none}
         </section>
@@ -239,6 +243,12 @@ function Doc() {
               return <tr key={o.id}><td>{o.action}</td><td>{o.criterion}</td><td>{role(o.roleId)} · {domainName(taxonomy, o.domainId)}</td><td>{PRIORITY_NAMES[o.priority]}</td>
                 <td>{iv.length === 0 ? '–' : iv.map(x => <div key={x.id}><b>{MODALITY_NAMES[x.modality]}</b>{x.fallbackModality && ` (alternative: ${MODALITY_NAMES[x.fallbackModality]})`}. {x.assessment}</div>)}</td></tr>; })}</tbody></table>}
         </section>
+        {(init.scenarios ?? []).length > 0 && <section><h2>Practice scenarios</h2>
+          <p>A situation and questions for an objective, for whoever builds the workshop, lab or assessment. No pass marks are set here.</p>
+          {(init.scenarios ?? []).map(sc => <div key={sc.id}><h3>{sc.title || 'Untitled scenario'}</h3>
+            <p><i>Objective: {init.objectives.find(o => o.id === sc.objectiveId)?.action ?? 'removed'}</i></p><p>{sc.situation}</p>
+            <table><thead><tr><th>Question</th><th>A good answer shows</th></tr></thead><tbody>{sc.questions.map(q => <tr key={q.id}><td>{q.prompt}</td><td>{q.lookFor}</td></tr>)}</tbody></table></div>)}
+        </section>}
         <section><h2>10. Activity catalogue</h2>
           {init.activities.length === 0 ? none : <table><thead><tr><th>Activity</th><th>Type</th><th>Level</th><th>Duration</th><th>Objectives</th><th>Status</th></tr></thead>
             <tbody>{init.activities.map(a => <tr key={a.id}><td><b>{a.title}</b></td><td>{MODALITY_NAMES[a.type]}</td><td>{levelName(taxonomy, a.level)}</td><td>{minutes(a.durationMin)}</td><td>{a.objectiveIds.length}</td><td>{a.status}</td></tr>)}</tbody></table>}

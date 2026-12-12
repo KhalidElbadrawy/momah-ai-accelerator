@@ -1,6 +1,6 @@
 // The learner preview: the journey as a learner would meet it. Progress, passes and prior
 // proficiency are simulated on this screen only; nothing is recorded and nobody is enrolled.
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Icon, type IconName } from '../components/Icon.tsx';
@@ -13,6 +13,7 @@ import { useApp, useTaxonomy } from '../state.tsx';
 import { personaImage } from '../components/Adoption.tsx';
 import { SEGMENT_IDS, type Journey, type SegmentId } from '../../shared/model.ts';
 import { timingName, trackOf, type AdoptionModel } from '../../shared/adoption.ts';
+import { arabicCount, confirmedArabic } from '../../shared/assist.ts';
 import { audioUrl, modalityCover, pathFilm } from '../media.ts';
 import { KIND_ICON } from './Journeys.tsx';
 import { emptySim, simulate, type NodeStatus, type SimState } from '../../shared/rules/preview.ts';
@@ -36,6 +37,11 @@ function Preview() {
   const [sim, setSim] = useState<SimState>(emptySim);
   const [stage, setStage] = useState<Stage>({ type: 'welcome' });
   const [menu, setMenu] = useState(false);
+  // The journey's own text in Arabic, where a person has confirmed it. Anything else stays in English.
+  const [arabic, setArabic] = useState(false);
+  const jr = init?.journeys.find(j => j.id === jid);
+  const ar = useMemo(() => jr ? confirmedArabic(jr) : {}, [jr]);
+  const tx = (key: string, en: string | undefined): ReactNode => arabic && ar[key] ? <span lang="ar" dir="rtl" className="lp-ar">{ar[key]}</span> : en;
   const { adoption } = useApp();
   const [persona, setPersona] = useState<SegmentId | ''>('');
   const journey = init?.journeys.find(j => j.id === jid);
@@ -64,6 +70,7 @@ function Preview() {
         <div className="wrap">
           <span className="lp-sim"><Icon name="eye" /> <b>Learner preview.</b> Progress, scores and prior proficiency on this screen are simulated. Nothing is recorded and no one is enrolled.</span>
           <span className="row">
+            {Object.keys(ar).length > 0 && <button className="btn btn-sm lp-btn" type="button" aria-pressed={arabic} onClick={() => setArabic(a => !a)} title="Shows the confirmed Arabic for the journey's own text. The screen's buttons and labels stay in English, and so does recorded narration."><Icon name="book" /> {arabic ? 'Show English' : `Show Arabic (${Object.keys(ar).length} of ${arabicCount(journey).total} lines confirmed)`}</button>}
             <button className="btn btn-sm lp-btn" type="button" onClick={() => { setSim(emptySim()); open({ type: 'welcome' }); }}><Icon name="refresh" /> Reset</button>
             <Link className="btn btn-sm lp-btn" to={back}><Icon name="back" flip /> Back to the builder</Link>
           </span>
@@ -99,13 +106,13 @@ function Preview() {
                 return (
                   <li key={ms.id} className={done ? 'ms done' : 'ms'}>
                     <button className={stage.type === 'milestone' && stage.id === ms.id ? 'lp-ms on' : 'lp-ms'} type="button" onClick={() => open({ type: 'milestone', id: ms.id })}>
-                      <span className="lp-ms-num" aria-hidden="true">{done ? <Icon name="check" /> : mi + 1}</span><span>{ms.title}<span className="sr-only">{done ? ', mandatory items completed' : ''}</span></span>
+                      <span className="lp-ms-num" aria-hidden="true">{done ? <Icon name="check" /> : mi + 1}</span><span>{tx(`m:${ms.id}:title`, ms.title)}<span className="sr-only">{done ? ', mandatory items completed' : ''}</span></span>
                     </button>
                     <ul>
                       {ids.map(id => { const v = p.views.get(id)!; return (
                         <li key={id}>
                           <button className={`lp-item s-${v.status}${stage.type === 'node' && stage.id === id ? ' on' : ''}`} type="button" onClick={() => open({ type: 'node', id })}>
-                            <Icon name={STATUS[v.status].icon} /><span>{v.node.title}<span className="sr-only">, {STATUS[v.status].word}</span></span>
+                            <Icon name={STATUS[v.status].icon} /><span>{tx(`n:${v.node.id}:title`, v.node.title)}<span className="sr-only">, {STATUS[v.status].word}</span></span>
                           </button>
                         </li>
                       ); })}
@@ -127,8 +134,8 @@ function Preview() {
                     <div className="lp-film-shade" />
                     <div className="lp-film-text">
                       <span className="kicker">Your learning journey</span>
-                      <h1>{journey.title}</h1>
-                      <p>{journey.outcomes}</p>
+                      <h1>{tx('title', journey.title)}</h1>
+                      <p>{tx('outcomes', journey.outcomes)}</p>
                     </div>
                   </div>
                   <dl className="lp-facts">
@@ -140,7 +147,7 @@ function Preview() {
                   {journey.welcome && (
                     <div className="lp-narration">
                       {audioUrl(journey.welcomeAudio) ? <AudioPlayer dark src={audioUrl(journey.welcomeAudio)!} label="Welcome, read aloud" /> : <span className="tag neutral"><Icon name="volume" /> Narration script, not yet recorded</span>}
-                      <p>{journey.welcome}</p>
+                      <p>{tx('welcome', journey.welcome)}</p>
                       <span className="caption">Narration is an illustrative, computer-generated voice.</span>
                     </div>
                   )}
@@ -148,11 +155,11 @@ function Preview() {
                     {journey.milestones.map((ms, mi) => (
                       <button key={ms.id} type="button" className="lp-mcard" onClick={() => open({ type: 'milestone', id: ms.id })}>
                         <Cover k={ms.cover} lazy />
-                        <span className="lp-mcard-num">{mi + 1}</span><b>{ms.title}</b><span>{ms.outcome}</span>
+                        <span className="lp-mcard-num">{mi + 1}</span><b>{tx(`m:${ms.id}:title`, ms.title)}</b><span>{tx(`m:${ms.id}:outcome`, ms.outcome)}</span>
                       </button>
                     ))}
                   </div>
-                  <Support journey={journey} model={adoption} persona={persona} when="all" />
+                  <Support journey={journey} model={adoption} persona={persona} tx={tx} when="all" />
                   <div className="row">{p.next && <button className="btn btn-primary btn-lg" type="button" onClick={() => open({ type: 'node', id: p.next! })}>{sim.done.length ? 'Continue' : 'Start the journey'} <Icon name="arrow" flip /></button>}</div>
                 </section>
               )}
@@ -162,23 +169,23 @@ function Preview() {
                 const mi = journey.milestones.indexOf(ms);
                 return (
                   <section className="lp-card">
-                    <div className="lp-cover"><Cover k={ms.cover} /><div className="lp-film-shade" /><div className="lp-film-text"><span className="kicker">Milestone {mi + 1} of {journey.milestones.length}</span><h1>{ms.title}</h1><p>{ms.outcome}</p></div></div>
+                    <div className="lp-cover"><Cover k={ms.cover} /><div className="lp-film-shade" /><div className="lp-film-text"><span className="kicker">Milestone {mi + 1} of {journey.milestones.length}</span><h1>{tx(`m:${ms.id}:title`, ms.title)}</h1><p>{tx(`m:${ms.id}:outcome`, ms.outcome)}</p></div></div>
                     <div className="lp-body">
                       {ms.narration && (
                         <div className="lp-narration">
                           {audioUrl(ms.audio) ? <AudioPlayer dark src={audioUrl(ms.audio)!} label={`${ms.title}, read aloud`} /> : <span className="tag neutral"><Icon name="volume" /> Narration script, not yet recorded</span>}
-                          <p>{ms.narration}</p>
+                          <p>{tx(`m:${ms.id}:narration`, ms.narration)}</p>
                         </div>
                       )}
-                      <Support journey={journey} model={adoption} persona={persona} when={ms.id} />
+                      <Support journey={journey} model={adoption} persona={persona} tx={tx} when={ms.id} />
                       {ms.modules.map(mod => (
                         <div key={mod.id} className="lp-module">
-                          <h2>{mod.title} <span className={mod.mandatory ? 'tag' : 'tag neutral'}>{mod.mandatory ? 'Mandatory' : 'Optional'}</span></h2>
+                          <h2>{tx(`d:${mod.id}:title`, mod.title)} <span className={mod.mandatory ? 'tag' : 'tag neutral'}>{mod.mandatory ? 'Mandatory' : 'Optional'}</span></h2>
                           <ul>
                             {mod.nodeIds.filter(id => p.views.has(id)).map(id => { const v = p.views.get(id)!; return (
                               <li key={id}><button type="button" className={`lp-row s-${v.status}`} onClick={() => open({ type: 'node', id })}>
                                 <span className="lp-row-icon"><Icon name={KIND_ICON[v.node.kind]} /></span>
-                                <span className="lp-row-text"><b>{v.node.title}</b><small>{NODE_KIND_NAMES[v.node.kind]} · {minutes(v.node.durationMin)}</small></span>
+                                <span className="lp-row-text"><b>{tx(`n:${v.node.id}:title`, v.node.title)}</b><small>{NODE_KIND_NAMES[v.node.kind]} · {minutes(v.node.durationMin)}</small></span>
                                 <span className="lp-status"><Icon name={STATUS[v.status].icon} /> {STATUS[v.status].word}</span>
                               </button></li>
                             ); })}
@@ -202,7 +209,7 @@ function Preview() {
                 return (
                   <section className="lp-card">
                     <div className="lp-cover small"><img src={modalityCover(a?.type)} alt="" /><div className="lp-film-shade" />
-                      <div className="lp-film-text"><span className="kicker">{ms.title} · {mod.title}</span><h1>{n.title}</h1>
+                      <div className="lp-film-text"><span className="kicker">{tx(`m:${ms.id}:title`, ms.title)} · {tx(`d:${mod.id}:title`, mod.title)}</span><h1>{tx(`n:${n.id}:title`, n.title)}</h1>
                         <div className="row"><span className="lp-pill"><Icon name={KIND_ICON[n.kind]} /> {NODE_KIND_NAMES[n.kind]}</span>{a && <span className="lp-pill">{MODALITY_NAMES[a.type]}</span>}<span className="lp-pill"><Icon name="clock" /> {minutes(n.durationMin)}</span><span className="lp-pill">{n.mandatory ? 'Mandatory' : 'Optional'}</span></div>
                       </div>
                     </div>
@@ -271,7 +278,7 @@ function Preview() {
                   <Ring value={p.mandatoryDone} total={p.mandatoryTotal} size={120} />
                   <h1>Journey complete</h1>
                   <p>Every mandatory item in this journey has been completed in the simulation. In delivery, readiness would be judged from the evidence each assessment produces, not from this screen.</p>
-                  <Support journey={journey} model={adoption} persona={persona} when="end" />
+                  <Support journey={journey} model={adoption} persona={persona} tx={tx} when="end" />
                   <div className="row" style={{ justifyContent: 'center' }}>
                     <button className="btn lp-btn" type="button" onClick={() => { setSim(emptySim()); open({ type: 'welcome' }); }}><Icon name="refresh" /> Start again</button>
                     <Link className="btn btn-primary" to={back}>Back to the builder</Link>
@@ -288,7 +295,7 @@ function Preview() {
 
 // The support a learner in the chosen persona would get, beside the core journey. "all" lists the
 // whole track; a milestone id lists what follows that milestone; "end" what follows the journey.
-function Support({ journey, model, persona, when }: { journey: Journey; model: AdoptionModel; persona: SegmentId | ''; when: string }) {
+function Support({ journey, model, persona, when, tx }: { journey: Journey; model: AdoptionModel; persona: SegmentId | ''; when: string; tx: (key: string, en: string | undefined) => ReactNode }) {
   if (!persona) return null;
   const t = trackOf(journey, persona);
   const list = (t?.supports ?? []).filter(s => when === 'all' || s.timing === when);
@@ -300,7 +307,7 @@ function Support({ journey, model, persona, when }: { journey: Journey; model: A
         <span className="kicker">{when === 'all' ? 'Your support track' : 'Support at this point'} · simulated persona: {model.personas[persona].name}</span>
         {list.length === 0 ? <p>No extra support has been designed for this persona, so this learner gets the core journey with standard support.</p> : <>
           {when === 'all' && t?.focus && <p>{t.focus}</p>}
-          <ul>{list.map(s => <li key={s.id}><b>{s.title || 'Untitled support'}</b><small>{[s.format, timingName(journey, s.timing)].filter(Boolean).join(' · ')}</small></li>)}</ul>
+          <ul>{list.map(s => <li key={s.id}><b>{s.title ? tx(`s:${s.id}:title`, s.title) : 'Untitled support'}</b><small>{[s.format, timingName(journey, s.timing)].filter(Boolean).join(' · ')}</small>{s.message?.trim() && <span className="lp-msg">{tx(`s:${s.id}:message`, s.message.trim())}</span>}</li>)}</ul>
         </>}
         <span className="caption">The path, the mandatory items and the assessments are the same for every persona.</span>
       </div>

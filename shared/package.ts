@@ -69,6 +69,10 @@ export function handoffPackage(init: Initiative, taxonomy: Taxonomy, record: Pac
     adoptionModel: adoption,
     assignmentRule: { statements: assignmentStatements(init, adoption), ...init.assignment },
     objectives: init.objectives,
+    // A situation and questions for an objective. No pass marks.
+    practiceScenarios: init.scenarios ?? [],
+    // One page for leadership. Present only once written; "confirmed" says whether a person has confirmed it.
+    ...(init.brief ? { leadershipSummary: init.brief } : {}),
     learningAndAssessmentModes: init.interventions,
     activityCatalogue: init.activities,
     // Present only when the design uses on-screen guidance.

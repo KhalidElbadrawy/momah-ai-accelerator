@@ -29,6 +29,11 @@ any other tool. All content in it is synthetic demonstration data, not approved 
 | Start a new initiative from an existing one: the design is copied, evidence about people and approvals are not; target levels arrive to confirm, journeys as drafts | Built |
 | Changes since approval: each approval keeps a record of the design; the review page lists what was added, changed or removed, the summary counts it, the handoff page and package warn. Approvals recorded before this cannot be compared | Built |
 | Export each list (tasks, impacts, roles, current capability, cohorts, activities, solution profile) as a spreadsheet in the import columns; importing it back updates matching items, touching only the columns in the file | Built |
+| Practice scenarios and questions for an objective, drafted from the task's AI touchpoint, human checkpoint and exception. No pass marks. Carried in the package, the manifest and the design document | Built |
+| A second reading on the Design review page: checks from the studio's rules (for example a high-severity change that no journey item works on) and, with AI on, notes from Rafeeq with reasons. Advice only; it never blocks approval | Built |
+| Arabic beside the English for learner-facing text: drafted by Rafeeq or typed, confirmed line by line. Only confirmed lines reach the manifest and the learner preview; a line is flagged and withdrawn when its English changes | Built |
+| Support wording per persona, drafted only for a persona recorded in the role's cohort mix; never names the persona to the learner | Built |
+| A one-page summary for leadership from the facts of the design; a draft until a person confirms it | Built |
 | Settings: versioned capability taxonomy. Help | Built |
 | Accessibility: an automated WCAG 2.1 A/AA scan (axe) of every screen at desktop and phone width reports no violations; keyboard use, visible focus and reduced motion are covered by the browser suite. A manual screen-reader pass has not been done |  Checked |
 | Sign-in and roles | Deferred by decision |
@@ -41,7 +46,7 @@ nothing changes until a person accepts it. The studio works the same with Rafeeq
 
 | Setting | Effect when set | When not set |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | Journey drafts and narration scripts are written by Claude. Rafeeq can read uploaded PDF, Word, PowerPoint and picture files; the file is sent to Claude for that request and is not stored by the studio | They come from the studio's rules. Documents cannot be read and the import panel says why; CSV and Excel import still works |
+| `ANTHROPIC_API_KEY` | Journey drafts and narration scripts are written by Claude. Rafeeq can read uploaded PDF, Word, PowerPoint and picture files; the file is sent to Claude for that request and is not stored by the studio. Scenarios, the second reading, support wording, the leadership summary and Arabic are drafted by Claude | They come from the studio's rules. Arabic is typed by hand. Documents cannot be read and the import panel says why; CSV and Excel import still works |
 | `ELEVENLABS_API_KEY` | In the journey builder a designer describes a scene and gets a cover picture or a 5-second clip in the house style, without leaving the studio. Narration scripts can be recorded as audio | Both are unavailable and say why. Uploading a picture or clip still works |
 | `MEDIA_DAILY_LIMIT` | Pictures and clips this server may start in 24 hours (they spend ElevenLabs credits) | 60 |
 
@@ -61,6 +66,7 @@ keep real personal or sensitive data out until hosting, privacy and AI-model con
 | `shared/import.ts` | Import templates, the rules that place each imported row, the Change Management Studio file shape, and what Rafeeq is asked for when it reads a document |
 | `shared/rules/copy.ts` | What a new initiative takes from an existing one, and what it leaves |
 | `shared/rules/changes.ts` | The record kept with an approval and the comparison with the design as it is now |
+| `shared/assist.ts` | Rule-based versions of the five further drafts (scenarios, second reading, Arabic slots, support wording, leadership summary) and the facts Rafeeq is given for each |
 | `shared/files.ts` | Reading Excel, Word and PowerPoint files, file-kind checks and size limits |
 | `shared/rafeeq.ts` | Rafeeq's rule-based drafts and the checks applied to every draft |
 | `server/rafeeq.ts` | Calls to Claude and ElevenLabs |

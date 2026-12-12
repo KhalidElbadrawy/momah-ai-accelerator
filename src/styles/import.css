@@ -73,3 +73,21 @@ a.tag:hover { text-decoration: underline; }
 .copy-note b .icon { width: 16px; height: 16px; color: var(--brand-heading); }
 .copy-note p { color: var(--text-secondary); }
 @media (max-width: 640px) { .copy-note { grid-template-columns: 1fr; } }
+
+/* Rafeeq's further drafts: scenarios, the second reading, Arabic, support wording, the summary */
+.assist-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s-3); }
+.assist-list > li { display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-4); border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); }
+.assist-list p { margin: 0; }
+.assist-head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--s-3); flex-wrap: wrap; }
+.assist-head small { display: block; color: var(--text-tertiary); font-size: 13px; line-height: 18px; }
+.arabic-count { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.arabic-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-4); padding: var(--s-3) 0; border-block-start: 1px solid var(--border); }
+.arabic-row.is-stale { border-inline-start: 3px solid var(--warning-700); padding-inline-start: var(--s-3); }
+.arabic-en p { margin: 2px 0 0; font-size: 14px; line-height: 21px; }
+.arabic-ar { display: flex; flex-direction: column; gap: var(--s-2); }
+.arabic-ar .input { font-size: 16px; line-height: 26px; font-family: 'IBM Plex Sans Arabic', 'Noto Sans Arabic', 'Segoe UI', Tahoma, sans-serif; }
+@media (max-width: 640px) { .arabic-row { grid-template-columns: 1fr; gap: var(--s-2); } }
+.brief-text { display: flex; flex-direction: column; gap: var(--s-3); max-width: 70ch; }
+.brief-text p { margin: 0; font-size: 15px; line-height: 24px; }
+.lp-msg { display: block; margin-block-start: 4px; font-size: 14px; line-height: 21px; opacity: .92; }
+.lp-ar { font-family: 'IBM Plex Sans Arabic', 'Noto Sans Arabic', 'Segoe UI', Tahoma, sans-serif; unicode-bidi: isolate; }

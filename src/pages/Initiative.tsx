@@ -1,6 +1,7 @@
 // An initiative is its flow. Opening one goes to the step that needs attention next; the summary
 // shows where the whole design stands. Each step shows its status, what is still needed, and its editor.
 import { Link, Navigate, useParams } from 'react-router-dom';
+import { BriefCard } from '../components/Assist.tsx';
 import { Icon } from '../components/Icon.tsx';
 import { Blockers, StageBar, StepTag } from '../components/Progress.tsx';
 import { Ready } from '../components/Layout.tsx';
@@ -27,7 +28,7 @@ export function InitiativeOverview() {
   return <Ready><Overview /></Ready>;
 }
 function Overview() {
-  const v = useView();
+  const { view: v, update } = useInit();
   const tax = useTaxonomy(v?.row.data);
   if (!v) return <Missing />;
   const i = v.row.data, cur = v.progress.current;
@@ -80,6 +81,7 @@ function Overview() {
               );
             })}
           </ol>
+          <BriefCard init={i} update={update} solution={v.solution} />
         </div>
 
         <aside className="stack">

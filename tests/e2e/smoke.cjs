@@ -505,6 +505,80 @@ const ok = (cond, label) => { if (!cond) throw new Error(`FAILED: ${label}`); co
     ok(await page.getByText('The design was approved, and has changed since').isVisible(), 'the handoff page warns that the approval does not cover the changes');
     ok(await page.getByText(/The design has changed since it was approved: 0 added, 1 changed, 0 removed/).first().isVisible(), 'and the package carries the caveat');
 
+    // ---- Rafeeq's further drafts, with AI off: every one works from the studio's rules or says why not ----
+    const G = `${BASE}/i/demo-permit-licensing`;
+    await page.goto(`${G}/steps/8`, { waitUntil: 'networkidle' });
+    await page.locator('.rec').first().click();
+    const od = page.getByRole('dialog');
+    await od.getByRole('button', { name: 'Draft a scenario with Rafeeq' }).click();
+    await od.getByLabel('The situation').waitFor();
+    ok(await od.getByText("Drafted from the studio's rules").isVisible() && await od.getByText('Suggestion, not a decision').isVisible(), 'a scenario draft says where it came from');
+    ok((await od.getByLabel('The situation').inputValue()).startsWith('You are a '), 'the scenario is built from the task');
+    ok(await od.locator('.assist-list li').count() === 0, 'nothing is added until the draft is accepted');
+    await od.getByRole('button', { name: 'Accept and add' }).click();
+    ok(await od.locator('.assist-list li').count() === 1 && await od.getByText(/accepted by a person/).isVisible(), 'an accepted scenario is kept with the objective');
+    await page.keyboard.press('Escape');
+    ok(await page.getByText('1 scenario').first().isVisible(), 'the objective shows it has a scenario');
+
+    await page.goto(`${G}/review`, { waitUntil: 'networkidle' });
+    const second = page.locator('section[aria-labelledby="rv-second"]');
+    ok(await second.getByText('Advice only: it never blocks approval').isVisible(), 'the second reading says it never blocks approval');
+    ok(await second.getByText(/AI is off: no AI key has been set on the server, so only the studio's rules have read the design/).isVisible(), 'with AI off the second reading says only the rules have read the design');
+    if (await second.getByRole('button', { name: /Add to the decision note/ }).count()) {
+      await second.getByRole('button', { name: /Add to the decision note/ }).first().click();
+      ok((await page.getByLabel('Note').inputValue()).includes('Suggested:'), 'a note from the second reading can be added to the decision note');
+    }
+
+    await page.goto(`${G}/journeys/j-officer`, { waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: /^Arabic/ }).click();
+    const ad = page.getByRole('dialog');
+    ok(await ad.getByRole('button', { name: /lines? with Rafeeq/ }).isDisabled() && await ad.getByText(/Arabic can still be typed in below/).isVisible(), 'with AI off Arabic cannot be drafted and can still be typed');
+    await ad.locator('input[lang=ar]').first().fill('رحلة موظف التراخيص');
+    ok(await ad.getByText('Draft, not confirmed').first().isVisible(), 'typed Arabic is a draft until confirmed');
+    await ad.getByRole('button', { name: /^Confirm/ }).first().click();
+    await ad.getByText('1 confirmed').waitFor();
+    await page.keyboard.press('Escape');
+    await page.getByText('Saved', { exact: true }).waitFor();
+    const man = await (await page.request.get(`${BASE}/api/initiatives`)).json();
+    const jr = man.items.find(r => r.id === 'demo-permit-licensing').data.journeys.find(j => j.id === 'j-officer');
+    ok(jr.arabic.title.confirmed === true && jr.arabic.title.source === 'person', 'confirmed Arabic is saved with the journey');
+    await page.goto(`${G}/journeys/j-officer/manifest`, { waitUntil: 'networkidle' });
+    ok(await page.getByText('رحلة موظف التراخيص').first().isVisible(), 'the manifest carries the confirmed Arabic');
+    await page.goto(`${G}/journeys/j-officer/preview`, { waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: /Show Arabic/ }).click();
+    ok(await page.locator('h1 [lang=ar]').getByText('رحلة موظف التراخيص').isVisible(), 'the learner preview can show the confirmed Arabic');
+
+    await page.goto(`${G}/journeys/j-officer`, { waitUntil: 'networkidle' });
+    if (!(await page.getByRole('button', { name: /Edit track/ }).count())) await page.getByRole('button', { name: /Start from the usual support/ }).first().click();
+    await page.getByRole('button', { name: /Edit track/ }).first().click();
+    const td = page.getByRole('dialog');
+    const wb = td.getByRole('button', { name: 'Draft the wording with Rafeeq' }).first();
+    if (await wb.isDisabled()) ok(await td.getByText(/Rafeeq does not draft wording for/).first().isVisible(), 'wording is not drafted for a persona that is not recorded, and the reason is given');
+    else {
+      await wb.click();
+      await td.getByLabel('Suggested wording').waitFor();
+      ok(/does not change what you need to complete/.test(await td.getByLabel('Suggested wording').inputValue()), 'a support message is drafted from the rules and says it changes nothing in the path');
+      await td.getByRole('button', { name: 'Accept', exact: true }).click();
+      ok((await td.getByLabel('Message to the learner').first().inputValue()).length > 20, 'an accepted message is put in the support');
+    }
+    await page.keyboard.press('Escape');
+
+    await page.goto(`${G}/summary`, { waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: 'Draft the summary with Rafeeq' }).click();
+    await page.getByLabel('Suggested summary').waitFor();
+    ok(/does not report that anyone is ready/.test(await page.getByLabel('Suggested summary').inputValue()), 'the leadership summary reports no results');
+    await page.getByRole('button', { name: 'Accept as a draft' }).click();
+    ok(await page.locator('.brief').getByText('Draft, not confirmed').isVisible(), 'an accepted summary is a draft until confirmed');
+    await page.getByRole('button', { name: 'Confirm the summary' }).click();
+    ok(await page.locator('.brief').getByText('Confirmed by a person').isVisible(), 'a person confirms the summary');
+    await page.getByText('Saved', { exact: true }).waitFor();
+    await page.goto(`${G}/document`, { waitUntil: 'networkidle' });
+    ok(await page.getByRole('heading', { name: 'Summary for leadership' }).isVisible() && await page.getByRole('heading', { name: 'Practice scenarios' }).isVisible(), 'the design document carries the summary and the scenarios');
+    const off = await page.request.post(`${BASE}/api/rafeeq/arabic`, { headers: { 'x-momah-request': '1' }, data: { initiativeId: 'demo-permit-licensing', journeyId: 'j-officer' } });
+    ok(off.status() === 409 && (await off.json()).error === 'ai_off', 'the server refuses to draft Arabic when AI is off');
+    const crit = await (await page.request.post(`${BASE}/api/rafeeq/critique`, { headers: { 'x-momah-request': '1' }, data: { initiativeId: 'demo-permit-licensing' } })).json();
+    ok(crit.source === 'rules' && Array.isArray(crit.rules) && crit.notes.length === 0, 'with AI off the server returns only the rules\' reading');
+
     const phone = await browser.newPage({ viewport: { width: 390, height: 800 } });
     for (const p of ['/personas', '/i/demo-permit-licensing/steps/7', '/i/demo-permit-licensing/journeys/j-officer', '/home', '/dashboard', '/initiatives', '/i/demo-permit-licensing/summary', '/i/demo-permit-licensing/steps/2', '/i/demo-permit-licensing/steps/3', '/i/demo-permit-licensing/steps/5', '/i/demo-permit-licensing/steps/6', '/i/demo-permit-licensing/steps/8', '/i/demo-permit-licensing/steps/4', '/framework', '/i/demo-permit-licensing/document', '/i/demo-permit-licensing/journeys', '/i/demo-permit-licensing/journeys/j-officer', '/i/demo-permit-licensing/journeys/j-officer/preview', '/i/demo-permit-licensing/journeys/j-officer/manifest', '/i/demo-permit-licensing/dap', '/i/demo-permit-licensing/steps/5', '/i/demo-permit-licensing/steps/8', '/i/demo-permit-licensing/review', '/i/demo-permit-licensing/handoff', '/i/demo-permit-licensing/document', '/packages', '/solutions', '/settings', '/help']) {
       await phone.goto(BASE + p, { waitUntil: 'networkidle' });

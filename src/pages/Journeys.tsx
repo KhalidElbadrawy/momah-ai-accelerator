@@ -9,6 +9,7 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { DraftJourney, MediaMaker, NarrationTools } from '../components/Rafeeq.tsx';
 import { Reorder, useDragControls } from 'motion/react';
+import { ArabicPanel } from '../components/Assist.tsx';
 import { Icon, type IconName } from '../components/Icon.tsx';
 import { Ready } from '../components/Layout.tsx';
 import { Crumbs, FlowFoot, InitTabs, Missing, useInit } from '../components/InitFrame.tsx';
@@ -209,6 +210,7 @@ function Builder() {
           </div>
           <div className="row">
             <button className="btn btn-outline" type="button" onClick={() => setSel({ type: 'journey', id: journey.id })}><Icon name="settings" /> Journey settings</button>
+            <ArabicPanel init={init} journey={journey} change={fn => change(j => fn(j))} />
             <Link className="btn btn-outline" to={`/i/${init.id}/journeys/${journey.id}/manifest`}><Icon name="file" /> Manifest</Link>
             <Link className="btn btn-primary" to={`/i/${init.id}/journeys/${journey.id}/preview`}><Icon name="eye" /> Preview as learner</Link>
           </div>
@@ -226,7 +228,7 @@ function Builder() {
           )}
         </section>
         <Coverage init={init} journey={journey} taxonomy={taxonomy} />
-        <Tracks journey={journey} model={adoption} share={s => roleMix(init, journey.roleId)?.[s] ?? null} change={fn => change(j => fn(j))} />
+        <Tracks init={init} journey={journey} model={adoption} share={s => roleMix(init, journey.roleId)?.[s] ?? null} change={fn => change(j => fn(j))} />
       </div>
 
       <p className="sr-only" role="status" aria-live="polite">{said}</p>

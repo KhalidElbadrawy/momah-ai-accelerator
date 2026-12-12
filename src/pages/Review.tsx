@@ -2,6 +2,7 @@
 // the decision log. A decision names the record version it applies to.
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { SecondReviewer } from '../components/Assist.tsx';
 import { Icon } from '../components/Icon.tsx';
 import { Ready } from '../components/Layout.tsx';
 import { Text } from '../components/Form.tsx';
@@ -92,6 +93,8 @@ function Review() {
               <ul className="checklist">{openSteps.map(s => <li key={s.step.n}><Icon name="warn" /><span><Link to={`/i/${init.id}/steps/${s.step.n}`}>Step {s.step.n}: {s.step.title}</Link><br /><span className="muted">{s.missing[0]}</span></span></li>)}</ul>
             </section>
           )}
+
+          <SecondReviewer init={init} onAdd={t => setNote(n => n.trim() ? `${n.trim()}\n${t}` : t)} />
 
           <section className="card stack-sm" aria-labelledby="rv-review">
             <div className="row" style={{ justifyContent: 'space-between' }}>

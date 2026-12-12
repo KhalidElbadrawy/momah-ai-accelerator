@@ -105,18 +105,18 @@ export function Drawer({ open, title, kicker, onClose, children, footer }: { ope
       {open && (
         <>
           <motion.div className="drawer-scrim" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} />
-          <motion.aside className="drawer" role="dialog" aria-modal="false" aria-labelledby={id} tabIndex={-1} ref={panel}
+          <motion.div className="drawer" role="dialog" aria-modal="false" aria-labelledby={id} tabIndex={-1} ref={panel}
             initial={reduce ? { opacity: 0 } : { opacity: 0, transform: 'translateX(40px)' }}
             animate={{ opacity: 1, transform: 'translateX(0px)' }}
             exit={reduce ? { opacity: 0 } : { opacity: 0, transform: 'translateX(40px)' }}
             transition={{ duration: 0.28, ease: [0.32, 0.72, 0, 1] }}>
-            <header className="drawer-head">
+            <div className="drawer-head">
               <div>{kicker && <span className="caption faint">{kicker}</span>}<h2 className="heading-sm" id={id}>{title}</h2></div>
               <button className="btn btn-ghost btn-sm icon-btn" type="button" onClick={onClose} aria-label="Close panel"><Icon name="x" /></button>
-            </header>
+            </div>
             <div className="drawer-body">{children}</div>
-            {footer && <footer className="drawer-foot">{footer}</footer>}
-          </motion.aside>
+            {footer && <div className="drawer-foot">{footer}</div>}
+          </motion.div>
         </>
       )}
     </AnimatePresence>,

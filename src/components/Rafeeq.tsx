@@ -47,7 +47,7 @@ export function Provenance({ s }: { s: Answer<unknown> }) {
   );
 }
 
-function Working({ label }: { label: string }) {
+export function Working({ label }: { label: string }) {
   return <div className="sg-working" role="status"><span className="sg-dots" aria-hidden="true"><i /><i /><i /></span><span>{label}</span></div>;
 }
 

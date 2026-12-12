@@ -6,11 +6,12 @@ import { Icon } from './Icon.tsx';
 import { ConfirmDelete, Drawer, Select, Text } from './Form.tsx';
 import { personaImage } from './Adoption.tsx';
 import { newId } from '../view.ts';
-import { SEGMENT_IDS, type Journey, type SegmentId, type SupportTrack } from '../../shared/model.ts';
+import { MessageTool } from './Assist.tsx';
+import { SEGMENT_IDS, type Initiative, type Journey, type SegmentId, type SupportTrack } from '../../shared/model.ts';
 import { TIMING_NAMES, timingName, trackOf, usualTrack, type AdoptionModel } from '../../shared/adoption.ts';
 
-export function Tracks({ journey, model, share, change }: {
-  journey: Journey; model: AdoptionModel; share: (s: SegmentId) => number | null;
+export function Tracks({ init, journey, model, share, change }: {
+  init: Initiative; journey: Journey; model: AdoptionModel; share: (s: SegmentId) => number | null;
   change: (fn: (j: Journey) => void) => void;
 }) {
   const [open, setOpen] = useState<SegmentId | null>(null);
@@ -74,6 +75,8 @@ export function Tracks({ journey, model, share, change }: {
                 <Text label="Format" value={x.format} onChange={v => edit(open, t => { t.supports[i].format = v; })} hint="For example: peer session, clinic, buddy, briefing." />
                 <Select label="When" value={timings.some(o => o[0] === x.timing) ? x.timing : 'during'} options={timings} onChange={v => edit(open, t => { t.supports[i].timing = v; })} />
                 <Text label="Note" value={x.note} onChange={v => edit(open, t => { t.supports[i].note = v; })} />
+                <Text label="Message to the learner" multiline rows={3} value={x.message ?? ''} onChange={v => edit(open, t => { t.supports[i].message = v; })} hint="The wording a learner sees when this support is offered. It never says which group they were placed in." />
+                <MessageTool init={init} journey={journey} segment={open} support={x} model={model} onAccept={v => edit(open, t => { t.supports[i].message = v; })} />
                 <button className="btn btn-ghost btn-sm" type="button" onClick={() => edit(open, t => { t.supports.splice(i, 1); })}><Icon name="trash" /> Remove support {i + 1}</button>
               </fieldset>
             ))}

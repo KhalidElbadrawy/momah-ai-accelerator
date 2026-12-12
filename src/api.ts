@@ -47,7 +47,7 @@ export const api = {
     if (!res.ok) throw new ApiError(res.status, json.error || 'unavailable');
     return json as T;
   },
-  rafeeq: <T>(action: 'journey' | 'narration' | 'voice' | 'scene' | 'picture' | 'clip', body: unknown) => call<T>('POST', `/api/rafeeq/${action}`, body),
+  rafeeq: <T>(action: 'journey' | 'narration' | 'voice' | 'scene' | 'picture' | 'clip' | 'scenario' | 'critique' | 'arabic' | 'message' | 'summary', body: unknown) => call<T>('POST', `/api/rafeeq/${action}`, body),
   mediaJob: <T>(job: string) => call<T>('GET', `/api/rafeeq/media/${job}`),
   restore: <T>(col: string, id: string) => call<{ item: Row<T> }>('POST', `/api/${col}/${id}/restore`).then(r => r.item)
 };

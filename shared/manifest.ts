@@ -4,6 +4,7 @@
 import type { Initiative, Journey, Solution, Taxonomy } from './model.ts';
 import { dapReadiness, DAP_STATE_NAMES } from './rules/dap.ts';
 import { journeyDuration, validateJourney } from './rules/graph.ts';
+import { arabicCount, confirmedArabic } from './assist.ts';
 import { domainName, levelName } from './taxonomy.ts';
 import { architectureData } from './rules/architecture.ts';
 import { DEFAULT_ADOPTION, assignmentStatements, timingName, type AdoptionModel } from './adoption.ts';
@@ -58,8 +59,15 @@ export function journeyManifest(init: Initiative, journey: Journey, taxonomy: Ta
     // Support added for each adoption persona. The core path above is the same for everyone.
     supportTracks: (journey.tracks ?? []).filter(t => t.supports.length > 0).map(t => ({
       persona: adoption.personas[t.segment].name, personaId: t.segment, focus: t.focus,
-      supports: t.supports.map(s => ({ id: s.id, title: s.title, format: s.format, timing: timingName(journey, s.timing), note: s.note || null }))
+      supports: t.supports.map(s => ({ id: s.id, title: s.title, format: s.format, timing: timingName(journey, s.timing), note: s.note || null, message: s.message?.trim() || null }))
     })),
+    // Arabic for the text a learner reads. Only lines a person confirmed, for the English as it is
+    // now. Keys: title, outcomes, welcome; m:<milestone id>:title|outcome|narration; d:<module id>:title;
+    // n:<item id>:title; s:<support id>:title|message.
+    arabic: (() => { const c = arabicCount(journey); return { confirmed: c.confirmed, of: c.total, complete: c.total > 0 && c.confirmed === c.total, texts: confirmedArabic(journey) }; })(),
+    // Practice scenarios for the objectives this journey serves.
+    practiceScenarios: (init.scenarios ?? []).filter(s => { const o = init.objectives.find(x => x.id === s.objectiveId); return o?.roleId === journey.roleId; })
+      .map(s => ({ id: s.id, objectiveId: s.objectiveId, title: s.title, situation: s.situation, questions: s.questions.map(q => ({ prompt: q.prompt, lookFor: q.lookFor })) })),
     assignmentRule: assignmentStatements(init, adoption),
     pulseSurvey: { version: adoption.version, questions: adoption.survey.questions, cutoffs: adoption.survey.cutoffs },
     links: journey.edges.map(e => ({ id: e.id, from: e.from, to: e.to, kind: e.kind, condition: e.condition })),

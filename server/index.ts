@@ -17,10 +17,10 @@ import { pathToFileURL } from 'node:url';
 import { ConflictError, ID_RE, memoryStore, postgresStore, type Collection, type Store } from './store.ts';
 import { PERMIT_SOLUTION, permitLicensingInitiative } from '../shared/seed/permitLicensing.ts';
 import { randomUUID } from 'node:crypto';
-import { ADOPTION_ID, adoptionProblem, type AdoptionRecord } from '../shared/adoption.ts';
+import { ADOPTION_ID, adoptionProblem, currentAdoption, startingAdoption, type AdoptionRecord } from '../shared/adoption.ts';
 import { TAXONOMY_ID, startingRecord, taxonomyAt, taxonomyProblem, type TaxonomyRecord } from '../shared/taxonomy.ts';
-import type { Initiative, Solution } from '../shared/model.ts';
-import { MAX_SPEECH_CHARS, draftJourney, rafeeqStatus, readDocument, speak, suggestScene, writeNarration } from './rafeeq.ts';
+import { SEGMENT_IDS, type Initiative, type Solution } from '../shared/model.ts';
+import { MAX_SPEECH_CHARS, aiError, critiqueDesign, draftBrief, draftJourney, draftMessage, draftScenario, translateArabic, rafeeqStatus, readDocument, speak, suggestScene, writeNarration } from './rafeeq.ts';
 import { MAX_DOCUMENT_BYTES, MAX_PDF_PAGES, READ_BY_RAFEEQ, fileKind, pdfPages } from '../shared/files.ts';
 import type { ImportKind } from '../shared/import.ts';
 import { MAX_SCENE_CHARS, mediaStudio } from './media.ts';
@@ -202,6 +202,30 @@ export function createApp({ store, staticDir = path.resolve('dist'), writeLimit 
       if (action === 'narration') {
         const s = await writeNarration(init, String(body.journeyId), typeof body.milestoneId === 'string' ? body.milestoneId : null);
         return s ? sendJson(res, 200, s) : sendJson(res, 404, { error: 'not_found' });
+      }
+      if (action === 'scenario' || action === 'critique' || action === 'summary') {
+        const solution = (await store.solutions.list()).find(s => s.id === init.solutionId)?.data as unknown as Solution | undefined;
+        const tax = (await store.settings.list()).find(r => r.id === TAXONOMY_ID)?.data as unknown as TaxonomyRecord | undefined;
+        const taxonomy = taxonomyAt(tax ?? startingRecord(), init.taxonomyVersion);
+        if (action === 'critique') return sendJson(res, 200, await critiqueDesign(init, taxonomy, solution));
+        if (action === 'summary') return sendJson(res, 200, await draftBrief(init, solution));
+        const s = await draftScenario(init, String(body.objectiveId), taxonomy);
+        return s ? sendJson(res, 200, s) : sendJson(res, 404, { error: 'not_found' });
+      }
+      if (action === 'message') {
+        if (!(SEGMENT_IDS as readonly string[]).includes(body.segment)) return sendJson(res, 400, { error: 'bad_request' });
+        const ado = (await store.settings.list()).find(r => r.id === ADOPTION_ID)?.data as unknown as AdoptionRecord | undefined;
+        const s = await draftMessage(init, String(body.journeyId), body.segment, String(body.supportId), currentAdoption(ado ?? startingAdoption()));
+        return s ? sendJson(res, 200, s) : sendJson(res, 404, { error: 'not_found' });
+      }
+      if (action === 'arabic') {
+        // No rule-based Arabic exists: with AI off a person types it in the panel.
+        if (!rafeeqStatus().ai) return sendJson(res, 409, { error: 'ai_off' });
+        const keys = Array.isArray(body.keys) && body.keys.every((k: unknown) => typeof k === 'string') ? (body.keys as string[]).slice(0, 200) : null;
+        try {
+          const r = await translateArabic(init, String(body.journeyId), keys);
+          return r ? sendJson(res, 200, r) : sendJson(res, 404, { error: 'not_found' });
+        } catch (e) { console.error('rafeeq arabic:', (e as Error).message); return sendJson(res, 502, { error: aiError(e) }); }
       }
       return sendJson(res, 404, { error: 'not_found' });
     } catch (e: any) {
