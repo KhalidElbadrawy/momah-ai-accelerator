@@ -8,6 +8,7 @@ import { Ready } from '../components/Layout.tsx';
 import { useApp } from '../state.tsx';
 import { formatDate, newId, viewOf } from '../view.ts';
 import { newInitiative } from '../../shared/model.ts';
+import { copyInitiative, copySummary } from '../../shared/rules/copy.ts';
 
 export function Initiatives() {
   const { initiatives, solutions, deleted, deleteInitiative, restoreInitiative, taxonomyRecord } = useApp();
@@ -89,13 +90,15 @@ export function NewInitiative() {
   const [reuse, setReuse] = useState(true);
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const [solutionId, setSolutionId] = useState(params.get('solution') ?? '');
+  const [fromId, setFromId] = useState(params.get('from') ?? '');
+  const from = initiatives.find(r => r.id === fromId);
+  const [solutionId, setSolutionId] = useState(params.get('solution') ?? from?.data.solutionId ?? '');
   const [name, setName] = useState('');
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const chosen = solutions.find(s => s.id === solutionId) ?? (solutions.length === 1 ? solutions[0] : undefined);
   // The newest approved design on the same solution: its roles and target levels can be the start.
-  const earlier = chosen && initiatives.filter(r => r.data.solutionId === chosen.id && isApproved(r.data) && r.data.targets.length > 0)[0];
+  const earlier = !from && chosen && initiatives.filter(r => r.data.solutionId === chosen.id && isApproved(r.data) && r.data.targets.length > 0)[0];
   const finalName = name.trim() || (chosen ? `${chosen.data.name}: capability and adoption design` : '');
 
   async function submit(e: FormEvent) {
@@ -103,8 +106,9 @@ export function NewInitiative() {
     setTried(true);
     if (!chosen || !finalName) return;
     setBusy(true);
-    const init = newInitiative(newId('init'), finalName, chosen.id, taxonomy.version);
-    if (earlier && reuse) startFromArchitecture(init, earlier.data, newId);
+    // A copy keeps the taxonomy version its levels were written against.
+    const init = from ? copyInitiative(from.data, newId('init'), finalName, chosen.data, from.data.taxonomyVersion) : newInitiative(newId('init'), finalName, chosen.id, taxonomy.version);
+    if (!from && earlier && reuse) startFromArchitecture(init, earlier.data, newId);
     const ok = await saveInitiative(init, null);
     setBusy(false);
     if (ok) navigate(`/i/${init.id}`);
@@ -137,6 +141,22 @@ export function NewInitiative() {
               <input className="input" id="name" value={name} onChange={e => setName(e.target.value)} maxLength={160} placeholder={chosen ? `${chosen.data.name}: capability and adoption design` : ''} aria-describedby="name-hint" />
               <span className="hint" id="name-hint">Leave it empty to use the suggested name.</span>
             </div>
+            {initiatives.length > 0 && (
+              <div className="field">
+                <label htmlFor="from">Start from</label>
+                <select className="input" id="from" value={from ? fromId : ''} onChange={e => { setFromId(e.target.value); const src = initiatives.find(r => r.id === e.target.value); if (src && !solutionId) setSolutionId(src.data.solutionId); }} aria-describedby="from-hint">
+                  <option value="">An empty design</option>
+                  {initiatives.map(r => <option key={r.id} value={r.id}>A copy of: {r.data.name}</option>)}
+                </select>
+                <span className="hint" id="from-hint">A copy brings the design and leaves behind what was found out about people.</span>
+                {from && (() => { const s = copySummary(from.data); return (
+                  <div className="copy-note" role="status">
+                    <div><b><Icon name="copy" /> Copied</b><p className="body-sm">{s.copied.length ? s.copied.join(' · ') : 'That design is empty.'}</p></div>
+                    <div><b><Icon name="x" /> Not copied</b><p className="body-sm">{s.left.join(' · ')}</p></div>
+                  </div>
+                ); })()}
+              </div>
+            )}
             {earlier && (
               <label className="choice">
                 <input type="checkbox" checked={reuse} onChange={e => setReuse(e.target.checked)} />

@@ -7,7 +7,8 @@ import { Ready } from '../components/Layout.tsx';
 import { Text } from '../components/Form.tsx';
 import { Crumbs, FlowFoot, InitTabs, Missing, useInit } from '../components/InitFrame.tsx';
 import { newId, formatDate } from '../view.ts';
-import { useApp } from '../state.tsx';
+import { useApp, useTaxonomy } from '../state.tsx';
+import { CHANGE_KIND_NAMES, changePath, changesSince, snapshotOf, standingApproval, type Change } from '../../shared/rules/changes.ts';
 import { taxonomyNeedsReview } from '../../shared/taxonomy.ts';
 import type { Decision } from '../../shared/model.ts';
 import { validateJourney, dapBlocked } from '../../shared/rules/graph.ts';
@@ -23,6 +24,7 @@ function Review() {
   const [by, setBy] = useState('');
   const [note, setNote] = useState('');
   const { taxonomy: currentTax } = useApp();
+  const tax = useTaxonomy(init);
   if (!view || !init) return <Missing />;
   const flags = needsReview(init);
   const labels = new Map([...entries(init)].map(([k, e]) => [k, e.label]));
@@ -38,10 +40,20 @@ function Review() {
   ].filter(Boolean) as string[];
   const last = init.decisions.filter(d => d.kind !== 'exception').at(-1);
   const decide = (kind: Decision['kind']) => {
-    update(d => { d.decisions.push({ id: newId('dec'), at: new Date().toISOString(), by: by.trim(), kind, note: note.trim(), snapshotVersion: view.row.version + 1 }); });
+    update(d => { d.decisions.push({ id: newId('dec'), at: new Date().toISOString(), by: by.trim(), kind, note: note.trim(), snapshotVersion: view.row.version + 1, ...(kind === 'approved' ? { snapshot: snapshotOf(d, tax) } : {}) }); });
     setNote('');
   };
   const who = by.trim().length > 0;
+  const standing = standingApproval(init);
+  const diff = standing?.snapshot ? changesSince(init, standing.snapshot, tax) : null;
+  const group = (title: string, icon: 'plus' | 'edit' | 'trash', list: Change[]) => list.length > 0 && (
+    <div>
+      <h3 className="label"><Icon name={icon} /> {title} ({list.length})</h3>
+      <ul className="change-list">{list.map(c => (
+        <li key={c.key}><span><b>{CHANGE_KIND_NAMES[c.kind]}:</b> {icon === 'trash' ? c.label : <Link to={changePath(init, c)}>{c.label}</Link>}</span>{c.detail && <span className="body-sm muted">{c.detail}</span>}</li>
+      ))}</ul>
+    </div>
+  );
   return (
     <div className="wrap page">
       <Crumbs init={init} trail={[{ label: 'Review' }]} />
@@ -57,8 +69,22 @@ function Review() {
             <div className="row"><span className="verdict-icon"><Icon name={stops.length ? 'warn' : 'check'} /></span>
               <div><h2 className="heading-sm" id="rv-h">{stops.length ? 'Not ready to approve' : 'Ready for a decision'}</h2>
                 <p className="body-sm muted">{stops.length ? `${stops.join(', ')}.` : 'Steps 1 to 13 are complete, nothing is waiting for review and the journeys have no critical problems.'}</p></div></div>
-            {last && <p className="body-sm"><span className={KIND[last.kind].cls}><Icon name={KIND[last.kind].icon} /> {KIND[last.kind].name}</span> at version {last.snapshotVersion}{view.row.version > (last.snapshotVersion ?? 0) && last.kind === 'approved' ? `. The record is now at version ${view.row.version}; if the design itself has changed since, ask for review again.` : '.'}</p>}
+            {last && <p className="body-sm"><span className={KIND[last.kind].cls}><Icon name={KIND[last.kind].icon} /> {KIND[last.kind].name}</span> at version {last.snapshotVersion}{last.kind === 'approved' && diff ? diff.total ? `. ${diff.total} change${diff.total === 1 ? '' : 's'} since then, listed below.` : '. Nothing in the design has changed since.' : view.row.version > (last.snapshotVersion ?? 0) && last.kind === 'approved' ? `. The record is now at version ${view.row.version}; if the design itself has changed since, ask for review again.` : '.'}</p>}
           </section>
+
+          {standing && (
+            <section className="card stack-sm" aria-labelledby="rv-ch" id="changes">
+              <h2 className="heading-sm" id="rv-ch">Changed since approval (version {standing.snapshotVersion})</h2>
+              {!diff ? <p className="body-sm faint">This approval was recorded before the studio kept a record of the approved design, so changes cannot be listed. Approve again to start keeping one.</p>
+                : diff.total === 0 ? <p className="body-sm"><span className="tag"><Icon name="check" /> Nothing has changed</span> The approval by {standing.by || 'the reviewer'} covers the design as it is now.</p>
+                  : <>
+                    <p className="body-sm muted">The approval by {standing.by || 'the reviewer'} does not cover these. Re-read them, then approve again or return the design.</p>
+                    {group('Added', 'plus', diff.added)}
+                    {group('Changed', 'edit', diff.changed)}
+                    {group('Removed', 'trash', diff.removed)}
+                  </>}
+            </section>
+          )}
 
           {openSteps.length > 0 && (
             <section className="card stack-sm" aria-labelledby="rv-steps">

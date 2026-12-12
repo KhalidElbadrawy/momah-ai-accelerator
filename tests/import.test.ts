@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { strToU8, zipSync } from 'fflate';
 import {
-  CHANGE_FILE_EXAMPLE, IMPORTS, parseCsv, planChangeFile, planImport, planSolution, readInstruction, readSchema, tableToRows, templateCsv, tidyRead,
+  CHANGE_FILE_EXAMPLE, IMPORTS, exportCsv, parseCsv, planChangeFile, planImport, planSolution, readInstruction, readSchema, tableToRows, templateCsv, tidyRead,
   type ImportContext, type ImportKind, type Row
 } from '../shared/import.ts';
 import { docxText, fileKind, pdfPages, pptxText, xlsxTable } from '../shared/files.ts';
@@ -81,11 +81,26 @@ describe('placing imported rows', () => {
     const init = fresh();
     const { plan, d } = applyAll(init, 'tasks', [{ name: 'Archive the decision', process: 'Licensing' }, { name: 'Review a permit application' }, { name: 'archive the decision' }, { process: 'x' }]);
     expect(plan.proposals).toHaveLength(1);
-    expect(plan.rejected.map(r => r.reason)).toEqual([expect.stringMatching(/already recorded/), expect.stringMatching(/appears earlier/), 'The row has no task name.']);
+    expect(plan.rejected.map(r => r.reason)).toEqual(['Already recorded and unchanged.', expect.stringMatching(/appears earlier/), 'The row has no task name.']);
     const t = d.tasks.at(-1)!;
     expect(t.origin).toMatchObject({ kind: 'file', name: 'sheet.csv', where: 'row 2' });
     expect(t.provenance.validation).toBe('provisional');
     expect(needsReview(d)).toEqual([]);
+  });
+  it('a row for an item that exists updates only the columns the file had', () => {
+    const init = fresh();
+    const before = init.tasks[0];
+    const table = [['Task', 'Human checkpoint'], [before.name, 'A second officer signs off']];
+    const { rows } = tableToRows('tasks', table);
+    const plan = planImport('tasks', rows, init, ctx);
+    expect(plan.proposals[0]).toMatchObject({ mode: 'update', detail: ['Changes: Human checkpoint'] });
+    const d = structuredClone(init);
+    confirmBasis(d, new Set(plan.proposals.flatMap(p => p.apply(d, makeId))));
+    expect(d.tasks[0].humanCheckpoint).toBe('A second officer signs off');
+    // The columns the file did not have are untouched, and the item keeps where it came from.
+    expect(d.tasks[0].futureState).toBe(before.futureState);
+    expect(d.tasks[0].origin).toEqual(before.origin);
+    expect(needsReview(d).length).toBeGreaterThan(0);
   });
   it('places an impact only on a task that exists', () => {
     const { plan } = applyAll(fresh(), 'impacts', [
@@ -110,7 +125,7 @@ describe('placing imported rows', () => {
     expect(r.name).toBe('Records Clerk');
     expect(r.taskLinks).toHaveLength(2);
     expect(r.userTypeId).toBe(type?.id ?? null);
-    expect(plan.rejected.map(x => x.reason)).toEqual([expect.stringMatching(/link was left out/), expect.stringMatching(/adds no new task/)]);
+    expect(plan.rejected.map(x => x.reason)).toEqual([expect.stringMatching(/link was left out/), expect.stringMatching(/changes nothing about it/)]);
     // No capability target is set by the import: levels are decided in the architecture.
     expect(d.targets.filter(t => t.roleId === r.id)).toEqual([]);
   });
@@ -167,6 +182,53 @@ describe('placing imported rows', () => {
     expect(b.assetUrl).toBe('');
     expect(plan.proposals[1].notes[0]).toMatch(/does not start with https/);
     expect(plan.rejected).toHaveLength(2);
+  });
+});
+
+describe('exporting a list', () => {
+  const KINDS = ['tasks', 'impacts', 'roles', 'evidence', 'cohorts', 'activities'] as const;
+  it('writes the template\'s columns, and reading it back changes nothing', () => {
+    const init = fresh();
+    for (const kind of KINDS) {
+      const table = parseCsv(exportCsv(kind, init, DEFAULT_TAXONOMY, PERMIT_SOLUTION));
+      expect(table[0]).toEqual(IMPORTS[kind].columns.map(c => c.label));
+      const { rows, problem } = tableToRows(kind, table);
+      expect(problem, kind).toBeNull();
+      const plan = planImport(kind, rows, init, ctx);
+      expect(plan.proposals.map(p => `${kind}: ${p.title} ${p.detail.join(' ')}`), kind).toEqual([]);
+    }
+  });
+  it('rebuilds the same lists in an empty design', () => {
+    const src = fresh();
+    let d: Initiative = { ...structuredClone(src), tasks: [], impacts: [], roles: [], evidence: [], cohorts: [], activities: [] };
+    // Roles before impacts: an impact names the role it affects.
+    for (const kind of ['tasks', 'roles', 'impacts', 'evidence', 'cohorts', 'activities'] as const) {
+      const { rows } = tableToRows(kind, parseCsv(exportCsv(kind, src, DEFAULT_TAXONOMY, PERMIT_SOLUTION)));
+      const plan = planImport(kind, rows, d, ctx);
+      // An Unknown level with no evidence is not a record: there is nothing to add.
+      expect(plan.rejected.map(r => r.reason).filter(r => !/nothing to add/.test(r)), kind).toEqual([]);
+      const next = structuredClone(d);
+      for (const p of plan.proposals) p.apply(next, makeId);
+      d = next;
+    }
+    expect([d.tasks.length, d.impacts.length, d.roles.length, d.evidence.length, d.cohorts.length, d.activities.length])
+      .toEqual([src.tasks.length, src.impacts.length, src.roles.length, src.evidence.filter(e => e.current !== 'unknown').length, src.cohorts.length, src.activities.length]);
+    expect(d.roles.map(r => r.taskLinks.length)).toEqual(src.roles.map(r => r.taskLinks.length));
+    expect(d.cohorts.map(c => c.mix)).toEqual(src.cohorts.map(c => c.mix));
+    expect(d.evidence.map(e => e.current).sort()).toEqual(src.evidence.map(e => e.current).filter(c => c !== 'unknown').sort());
+  });
+  it('keeps a cell that starts like a formula from running, and reads it back as written', () => {
+    const init = fresh(); init.tasks[0].exception = '=HYPERLINK("http://x")';
+    const csv = exportCsv('tasks', init, DEFAULT_TAXONOMY);
+    expect(csv).toContain(`"'=HYPERLINK(""http://x"")"`);
+    expect(parseCsv(csv)[1][6]).toBe('=HYPERLINK("http://x")');
+  });
+  it('exports the solution profile as Field and Value rows that fill the form again', () => {
+    const { rows } = tableToRows('solution', parseCsv(exportCsv('solution', fresh(), DEFAULT_TAXONOMY, PERMIT_SOLUTION)));
+    const { patch, rejected } = planSolution(rows, makeId);
+    expect(rejected).toEqual([]);
+    expect(patch).toMatchObject({ name: PERMIT_SOLUTION.name, sector: PERMIT_SOLUTION.sector, status: PERMIT_SOLUTION.status });
+    expect(patch.roles?.map(r => r.name)).toEqual((PERMIT_SOLUTION.roles ?? []).map(r => r.name));
   });
 });
 
@@ -260,5 +322,85 @@ describe('what Rafeeq is asked for', () => {
     const plan = planImport('evidence', read.rows.map((r, n) => ({ n, ...r })), init, { ...ctx, origin: { kind: 'document', name: 'deck.pptx', at: '' } });
     expect(plan.proposals).toEqual([]);
     expect(plan.rejected[0].reason).toMatch(/stays Unknown/);
+  });
+});
+
+import { copyInitiative, copySummary } from '../shared/rules/copy.ts';
+import { changePath, changesSince, snapshotOf, standingApproval } from '../shared/rules/changes.ts';
+import { packageCaveats } from '../shared/package.ts';
+import { progress } from '../shared/rules/gates.ts';
+
+describe('starting from an existing design', () => {
+  const src = () => { const i = fresh(); i.decisions.push({ id: 'd1', at: '2026-12-01T00:00:00Z', by: 'A reviewer', kind: 'approved', note: '', snapshotVersion: 3 }); i.packages.push({ id: 'p1', at: '', snapshotVersion: 3, recipient: '', caveats: [] }); return i; };
+  it('copies the design and leaves behind what was found out about people', () => {
+    const s = src();
+    const d = copyInitiative(s, 'new-1', 'Second design', PERMIT_SOLUTION, s.taxonomyVersion, new Date('2026-12-12T00:00:00Z'));
+    expect(d).toMatchObject({ id: 'new-1', name: 'Second design', copiedFrom: { id: s.id, name: s.name }, decisions: [], packages: [], evidence: [] });
+    expect([d.tasks.length, d.roles.length, d.targets.length, d.objectives.length, d.activities.length, d.journeys.length]).toEqual([s.tasks.length, s.roles.length, s.targets.length, s.objectives.length, s.activities.length, s.journeys.length]);
+    expect(d.targets.every(t => !t.confirmed)).toBe(true);
+    expect(d.cohorts.every(c => c.segment === 'unassessed' && !c.mix && !c.evidence && c.confidence === null)).toBe(true);
+    expect(d.cohorts.map(c => c.name)).toEqual(s.cohorts.map(c => c.name));
+    expect(d.dap.every(x => x.state === 'notAssessed' && !x.validationEvidence && !x.accessApproved)).toBe(true);
+    expect(d.journeys.every(j => j.status === 'draft' && j.version === 1)).toBe(true);
+    expect(d.tasks.every(t => t.provenance.validation === 'provisional')).toBe(true);
+    expect(d.changeSource).toBeUndefined();
+    // Nothing is flagged as stale; the steps that need a person's confirmation are simply open again.
+    expect(needsReview(d)).toEqual([]);
+    const open = progress(d, PERMIT_SOLUTION).steps.filter(x => x.state !== 'complete').map(x => x.step.n);
+    expect(open).toEqual(expect.arrayContaining([5, 6]));
+    // The source is untouched.
+    expect(s.decisions).toHaveLength(1);
+    expect(s.evidence.length).toBeGreaterThan(0);
+  });
+  it('drops a user type the new solution does not have', () => {
+    const s = src();
+    const other = { ...PERMIT_SOLUTION, id: 'sol-2', userTypes: [], roles: [] };
+    const d = copyInitiative(s, 'new-2', 'x', other, 1);
+    expect(d.solutionId).toBe('sol-2');
+    expect(d.roles.every(r => !r.userTypeId)).toBe(true);
+  });
+  it('says in words what a copy brings and what it leaves', () => {
+    const c = copySummary(src());
+    expect(c.copied.join(' ')).toMatch(/target levels, to confirm/);
+    expect(c.left).toContain('Current capability levels');
+  });
+});
+
+describe('what changed since approval', () => {
+  const approved = () => { const i = fresh(); i.decisions.push({ id: 'd1', at: '2026-12-01T00:00:00Z', by: 'Sara', kind: 'approved', note: '', snapshotVersion: 3, snapshot: snapshotOf(i, DEFAULT_TAXONOMY) }); return i; };
+  it('reports nothing when the design is as it was approved', () => {
+    const i = approved();
+    expect(changesSince(i, standingApproval(i)!.snapshot!, DEFAULT_TAXONOMY).total).toBe(0);
+    expect(packageCaveats(i, PERMIT_SOLUTION, DEFAULT_TAXONOMY).some(c => /changed since it was approved/.test(c))).toBe(false);
+  });
+  it('lists what was added, changed and removed, with what it was', () => {
+    const i = approved();
+    const t = i.targets.find(x => x.level === 'application')!;
+    t.level = 'mastery';
+    i.activities.push({ ...structuredClone(i.activities[0]), id: 'a-extra', title: 'An extra clinic' });
+    const gone = i.impacts.pop()!;
+    i.journeys[0].milestones[0].title = 'Renamed milestone';
+    const c = changesSince(i, standingApproval(i)!.snapshot!, DEFAULT_TAXONOMY);
+    expect(c.added.map(x => x.label)).toEqual(['An extra clinic']);
+    expect(c.removed.map(x => x.label)).toEqual([gone.description.slice(0, 120)]);
+    expect(c.changed.find(x => x.kind === 'target')).toMatchObject({ detail: 'Was Application, now Mastery' });
+    expect(c.changed.find(x => x.kind === 'target')!.label).toMatch(/^Licensing (Officer|Manager) · /);
+    expect(c.changed.find(x => x.kind === 'journey')).toMatchObject({ detail: 'Details edited' });
+    expect(changePath(i, c.changed.find(x => x.kind === 'target')!)).toBe(`/i/${i.id}/steps/5`);
+    expect(changePath(i, c.changed.find(x => x.kind === 'journey')!)).toBe(`/i/${i.id}/journeys/${i.journeys[0].id}`);
+    expect(packageCaveats(i, PERMIT_SOLUTION, DEFAULT_TAXONOMY)).toContain(`The design has changed since it was approved: 1 added, ${c.changed.length} changed, 1 removed. The approval does not cover these changes.`);
+  });
+  it('confirming an item, or importing where it came from, is not a change to the design', () => {
+    const i = approved();
+    confirmBasis(i);
+    i.tasks[0].origin = { kind: 'file', name: 'x.csv', at: '' };
+    expect(changesSince(i, standingApproval(i)!.snapshot!, DEFAULT_TAXONOMY).total).toBe(0);
+  });
+  it('a return for changes after an approval leaves nothing approved', () => {
+    const i = approved();
+    i.decisions.push({ id: 'd2', at: '', by: 'Sara', kind: 'returned', note: 'x', snapshotVersion: 4 });
+    expect(standingApproval(i)).toBeNull();
+    i.decisions.push({ id: 'd3', at: '', by: 'Sara', kind: 'exception', note: 'x', snapshotVersion: 5 });
+    expect(standingApproval(i)).toBeNull();
   });
 });

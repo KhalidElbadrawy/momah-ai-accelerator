@@ -26,6 +26,9 @@ any other tool. All content in it is synthetic demonstration data, not approved 
 | Capability architecture: every role on every domain, gap heat-map, role pentagons, coverage in the journey builder, spreadsheet, picture, data and PDF page | Built, unit tested |
 | Import from files on steps 1, 2, 3, 4, 6, 7 and 10: CSV and Excel are read in the browser (works with AI off); PDF, Word, PowerPoint and pictures are read by Rafeeq (up to 10 MB, 50 PDF pages; needs `ANTHROPIC_API_KEY`). One rule set places every row; the person accepts, edits or dismisses each item; rows that do not fit are listed with the reason; each item shows its source | Built, unit tested. Reading documents with a live AI key is not yet tested |
 | Change Management Studio assessment as a file with a fixed shape, version and date: a snapshot, not a live connection. A newer file updates matching items and marks what was built on them Needs review | Built, unit tested |
+| Start a new initiative from an existing one: the design is copied, evidence about people and approvals are not; target levels arrive to confirm, journeys as drafts | Built |
+| Changes since approval: each approval keeps a record of the design; the review page lists what was added, changed or removed, the summary counts it, the handoff page and package warn. Approvals recorded before this cannot be compared | Built |
+| Export each list (tasks, impacts, roles, current capability, cohorts, activities, solution profile) as a spreadsheet in the import columns; importing it back updates matching items, touching only the columns in the file | Built |
 | Settings: versioned capability taxonomy. Help | Built |
 | Accessibility: an automated WCAG 2.1 A/AA scan (axe) of every screen at desktop and phone width reports no violations; keyboard use, visible focus and reduced motion are covered by the browser suite. A manual screen-reader pass has not been done |  Checked |
 | Sign-in and roles | Deferred by decision |
@@ -56,6 +59,8 @@ keep real personal or sensitive data out until hosting, privacy and AI-model con
 | `shared/taxonomy.ts` | Starting capability domains, proficiency levels and behaviours, and taxonomy versions |
 | `shared/rules/architecture.ts` | The capability architecture, user-type defaults, journey coverage and its exports |
 | `shared/import.ts` | Import templates, the rules that place each imported row, the Change Management Studio file shape, and what Rafeeq is asked for when it reads a document |
+| `shared/rules/copy.ts` | What a new initiative takes from an existing one, and what it leaves |
+| `shared/rules/changes.ts` | The record kept with an approval and the comparison with the design as it is now |
 | `shared/files.ts` | Reading Excel, Word and PowerPoint files, file-kind checks and size limits |
 | `shared/rafeeq.ts` | Rafeeq's rule-based drafts and the checks applied to every draft |
 | `server/rafeeq.ts` | Calls to Claude and ElevenLabs |

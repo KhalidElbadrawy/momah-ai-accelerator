@@ -4,7 +4,7 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon.tsx';
-import { ImportButton, OriginTag } from '../components/Import.tsx';
+import { ExportButton, ImportButton, OriginTag } from '../components/Import.tsx';
 import { Check, Drawer, Select, Text } from '../components/Form.tsx';
 import { Pentagon, Stairs, savePng } from '../components/Architecture.tsx';
 import { newId } from '../view.ts';
@@ -108,7 +108,7 @@ export function ArchitectureStep({ ctx, mode }: { ctx: Ctx; mode: 'target' | 'cu
       {mode === 'current' && init.roles.length > 0 && (
         <div className="imp-bar">
           <p className="body-sm muted">Diagnostic or assessment results can be imported. A level is taken only when the row gives how it was established and the date; otherwise it stays Unknown.</p>
-          <ImportButton ctx={ctx} kind="evidence" />
+          <div className="rec-tools"><ImportButton ctx={ctx} kind="evidence" /><ExportButton ctx={ctx} kind="evidence" /></div>
         </div>
       )}
 

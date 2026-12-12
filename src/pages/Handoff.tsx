@@ -2,6 +2,7 @@
 // The JSON package is the product; the document is a reading copy of the same snapshot.
 import { useState } from 'react';
 import { originLabel } from '../../shared/import.ts';
+import { changesSince, standingApproval } from '../../shared/rules/changes.ts';
 import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon.tsx';
 import { Ready } from '../components/Layout.tsx';
@@ -32,8 +33,10 @@ function Handoff() {
   const [recipient, setRecipient] = useState('');
   const { adoption } = useApp();
   if (!view || !init) return <Missing />;
-  const caveats = packageCaveats(init, view.solution);
-  const approved = init.decisions.filter(d => d.kind !== 'exception').at(-1)?.kind === 'approved';
+  const caveats = packageCaveats(init, view.solution, taxonomy);
+  const standing = standingApproval(init);
+  const approved = !!standing;
+  const drift = standing?.snapshot ? changesSince(init, standing.snapshot, taxonomy).total : 0;
   const file = (rec: PackageRecord) => download(`${slug(init.name)}-package-v${rec.snapshotVersion}.json`, JSON.stringify(handoffPackage(init, taxonomy, rec, { solution: view.solution, adoption }), null, 2), 'application/json');
   const generate = () => {
     const rec: PackageRecord = { id: newId('pkg'), at: new Date().toISOString(), snapshotVersion: view.row.version + 1, recipient: recipient.trim(), caveats };
@@ -54,7 +57,7 @@ function Handoff() {
         <div className="stack">
           <section className="card stack-sm" aria-labelledby="ho-g">
             <h2 className="heading-sm" id="ho-g">Generate a package</h2>
-            <div className={`alert ${approved ? 'ok' : 'warn'}`} role="status"><Icon name={approved ? 'check' : 'warn'} /><div><b>{approved ? 'The design is approved' : 'The design is not approved yet'}</b>{approved ? 'The package records the approval in its decision log.' : <>A package can still be generated for discussion. It is labelled as a draft. <Link to={`/i/${init.id}/review`}>Open the design review</Link>.</>}</div></div>
+            <div className={`alert ${approved && !drift ? 'ok' : 'warn'}`} role="status"><Icon name={approved && !drift ? 'check' : 'warn'} /><div><b>{approved ? (drift ? 'The design was approved, and has changed since' : 'The design is approved') : 'The design is not approved yet'}</b>{approved ? drift ? <>{drift} change{drift === 1 ? '' : 's'} since approval {drift === 1 ? 'is' : 'are'} not covered by it. The package says so in its caveats. <Link to={`/i/${init.id}/review#changes`}>See what changed</Link>.</> : 'The package records the approval in its decision log.' : <>A package can still be generated for discussion. It is labelled as a draft. <Link to={`/i/${init.id}/review`}>Open the design review</Link>.</>}</div></div>
             <div>
               <h3 className="label">Caveats written into the package</h3>
               {caveats.length === 0 ? <p className="body-sm faint">None.</p> : <ul className="checklist">{caveats.map(c => <li key={c}><Icon name="info" /><span>{c}</span></li>)}</ul>}
@@ -155,7 +158,7 @@ function Doc() {
   const role = (id: string | null) => init.roles.find(r => r.id === id)?.name ?? 'Not chosen';
   const task = (id: string) => init.tasks.find(t => t.id === id)?.name ?? 'Not chosen';
   const obj = (id: string) => init.objectives.find(o => o.id === id)?.action ?? 'Not chosen';
-  const caveats = packageCaveats(init, view.solution);
+  const caveats = packageCaveats(init, view.solution, taxonomy);
   const none = <p className="faint">Nothing recorded.</p>;
   return (
     <div className="wrap page doc">

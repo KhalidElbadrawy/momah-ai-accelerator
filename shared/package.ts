@@ -10,16 +10,21 @@ import { DEFAULT_ADOPTION, assignmentStatements, type AdoptionModel } from './ad
 import { dapReadiness, usesDap } from './rules/dap.ts';
 import { dapBlocked } from './rules/graph.ts';
 import { needsReview } from './rules/review.ts';
+import { changesSince } from './rules/changes.ts';
 import { stepStatuses } from './rules/gates.ts';
 
 export const PACKAGE_VERSION = 1;
 
 // What a reader of the package must know before relying on it. Worked out by rule, never typed in.
-export function packageCaveats(init: Initiative, solution: Solution | undefined): string[] {
+export function packageCaveats(init: Initiative, solution: Solution | undefined, taxonomy?: Taxonomy): string[] {
   const out: string[] = [];
   if (init.synthetic) out.push('Synthetic demonstration data. Not approved MoMAH content.');
   const last = init.decisions.filter(d => d.kind !== 'exception').at(-1);
   if (last?.kind !== 'approved') out.push('Draft: the design has not been approved in a design review.');
+  if (last?.kind === 'approved' && last.snapshot && taxonomy) {
+    const c = changesSince(init, last.snapshot, taxonomy);
+    if (c.total) out.push(`The design has changed since it was approved: ${c.added.length} added, ${c.changed.length} changed, ${c.removed.length} removed. The approval does not cover these changes.`);
+  }
   const open = stepStatuses(init, solution).filter(s => s.step.n < 14 && s.state !== 'complete');
   if (open.length) out.push(`${open.length} step${open.length === 1 ? ' is' : 's are'} incomplete: ${open.map(s => s.step.n).join(', ')}.`);
   const review = needsReview(init).length;
@@ -71,6 +76,6 @@ export function handoffPackage(init: Initiative, taxonomy: Taxonomy, record: Pac
     journeys: init.journeys.map(j => journeyManifest(init, j, taxonomy, { solution: opts.solution, recordVersion: record.snapshotVersion, now, adoption })),
     reinforcementPlan: init.reinforcement,
     readinessEvidenceDesign: init.evidenceDesign,
-    decisionLog: init.decisions
+    decisionLog: init.decisions.map(({ snapshot: _s, ...d }) => d)
   };
 }

@@ -7,7 +7,7 @@ import { AdoptionStep } from './AdoptionStep.tsx';
 import { ArchitectureStep, Looks } from './ArchitectureStep.tsx';
 import { ArchStrip } from '../components/Architecture.tsx';
 import { STARTER_USER_TYPES, applyUserType, draftObjective } from '../../shared/rules/architecture.ts';
-import { ChangeStudio, ImportButton, OriginTag, SolutionImport } from '../components/Import.tsx';
+import { ChangeStudio, ExportButton, ImportButton, OriginTag, SolutionImport } from '../components/Import.tsx';
 import { originLabel } from '../../shared/import.ts';
 import { Icon, type IconName } from '../components/Icon.tsx';
 import { Check, ConfirmDelete, Drawer, Multi, Num, Select, Text } from '../components/Form.tsx';
@@ -179,7 +179,7 @@ export function SolutionForm({ start, version, onSaved }: { start: Solution; ver
   };
   return (
     <form className="stack-sm" onSubmit={e => { e.preventDefault(); if (valid) save(); }}>
-      <SolutionImport onFill={patch => { setS(x => ({ ...x, ...patch })); if (patch.expectedUsers) setUsers(patch.expectedUsers.join(', ')); }} />
+      <SolutionImport current={s} onFill={patch => { setS(x => ({ ...x, ...patch })); if (patch.expectedUsers) setUsers(patch.expectedUsers.join(', ')); }} />
       <Text label="Solution name" required value={s.name} onChange={v => set('name', v)} />
       <div className="grid-2">
         <Text label="Sector" required value={s.sector} onChange={v => set('sector', v)} />
@@ -286,7 +286,7 @@ export function StepEditor({ n, init, view, update }: { n: number; init: Initiat
     case 1: return <SolutionStep ctx={ctx} />;
 
     case 2: return (
-      <Records<Task> ctx={ctx} kind="task" list="tasks" noun="task" icon="route" tools={<ImportButton ctx={ctx} kind="tasks" />}
+      <Records<Task> ctx={ctx} kind="task" list="tasks" noun="task" icon="route" tools={<><ImportButton ctx={ctx} kind="tasks" /><ExportButton ctx={ctx} kind="tasks" /></>}
         empty="Add each task the AI solution changes: how it is done today, how it will be done, where the AI acts and where a person must check."
         make={() => ({ id: newId('t'), process: '', name: '', currentState: '', futureState: '', aiTouchpoint: '', humanCheckpoint: '', exception: '', expectedOutcome: '', provenance: { source: '', validation: 'provisional' } })}
         card={t => ({ title: or(t.name, 'Unnamed task'), sub: [t.process, t.aiTouchpoint && `AI: ${short(t.aiTouchpoint, 60)}`].filter(Boolean).join(' · '), tags: provTag(t.provenance) })}
@@ -304,7 +304,7 @@ export function StepEditor({ n, init, view, update }: { n: number; init: Initiat
     );
 
     case 3: return (
-      <Records<ChangeImpact> ctx={ctx} kind="impact" list="impacts" noun="change impact" icon="warn" above={<ChangeStudio ctx={ctx} />} tools={init.tasks.length > 0 && <ImportButton ctx={ctx} kind="impacts" />}
+      <Records<ChangeImpact> ctx={ctx} kind="impact" list="impacts" noun="change impact" icon="warn" above={<ChangeStudio ctx={ctx} />} tools={init.tasks.length > 0 && <><ImportButton ctx={ctx} kind="impacts" /><ExportButton ctx={ctx} kind="impacts" /></>}
         blocked={need(init.tasks.length > 0, 'Add a task in “Business process and value” first: every change impact belongs to a task.')}
         empty="Record what changes for people on each task, how severe it is, and what might get in the way."
         make={() => ({ id: newId('ci'), taskId: init.tasks[0].id, roleId: null, description: '', severity: 'medium', barrier: '', provenance: { source: '', validation: 'provisional' } })}
@@ -334,7 +334,7 @@ export function StepEditor({ n, init, view, update }: { n: number; init: Initiat
         setSaid(ut ? `${sr.name} added as ${ut.name}. Its default levels are in the capability architecture, to confirm.` : `${sr.name} added.`);
       };
       return (
-        <Records<Role> ctx={ctx} kind="role" list="roles" noun="role" icon="people" tools={<ImportButton ctx={ctx} kind="roles" />}
+        <Records<Role> ctx={ctx} kind="role" list="roles" noun="role" icon="people" tools={<><ImportButton ctx={ctx} kind="roles" /><ExportButton ctx={ctx} kind="roles" /></>}
           empty="Add each role whose work changes, and link it to the tasks it performs."
           make={() => ({ id: newId('r'), name: '', function: '', cohort: '', taskLinks: [], userTypeId: null })}
           extra={add => <>
@@ -469,7 +469,7 @@ export function StepEditor({ n, init, view, update }: { n: number; init: Initiat
     );
 
     case 10: return (
-      <Records<Activity> ctx={ctx} kind="activity" list="activities" noun="activity" icon="book" tools={<ImportButton ctx={ctx} kind="activities" />} intro={<ArchStrip init={init} taxonomy={taxonomy} />}
+      <Records<Activity> ctx={ctx} kind="activity" list="activities" noun="activity" icon="book" tools={<><ImportButton ctx={ctx} kind="activities" /><ExportButton ctx={ctx} kind="activities" /></>} intro={<ArchStrip init={init} taxonomy={taxonomy} />}
         empty="Add the learning activities that deliver the chosen modes. Each activity names the objectives it serves."
         make={() => ({ id: newId('a'), title: '', type: 'elearning', level: 'awareness', roleIds: [], objectiveIds: [], durationMin: 15, assetUrl: '', language: 'English', owner: '', status: 'draft' })}
         card={a => ({ title: or(a.title, 'Untitled activity'), sub: `${MODALITY_NAMES[a.type]} · ${levelName(taxonomy, a.level)} · ${minutes(a.durationMin)}`, tags: <><span className={`tag ${a.status === 'ready' ? '' : 'neutral'}`}>{a.status === 'ready' ? 'Ready' : 'Draft'}</span>{a.objectiveIds.length === 0 ? <span className="tag warn"><Icon name="warn" /> No objective</span> : <span className="tag neutral">{a.objectiveIds.length} objective{a.objectiveIds.length === 1 ? '' : 's'}</span>}</> })}

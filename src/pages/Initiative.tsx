@@ -8,6 +8,8 @@ import { StepEditor } from './StepEditors.tsx';
 import { Crumbs, FlowFoot, InitTabs, Missing, useInit } from '../components/InitFrame.tsx';
 import { KIND_NAMES, needsReview } from '../../shared/rules/review.ts';
 import { stepPath } from '../../shared/model.ts';
+import { useTaxonomy } from '../state.tsx';
+import { changesSince, standingApproval } from '../../shared/rules/changes.ts';
 
 const useView = () => useInit().view;
 
@@ -26,9 +28,12 @@ export function InitiativeOverview() {
 }
 function Overview() {
   const v = useView();
+  const tax = useTaxonomy(v?.row.data);
   if (!v) return <Missing />;
   const i = v.row.data, cur = v.progress.current;
   const review = needsReview(i);
+  const standing = standingApproval(i);
+  const drift = standing?.snapshot ? changesSince(i, standing.snapshot, tax).total : 0;
   const counts: [number, string][] = [[i.tasks.length, 'Tasks changed'], [i.roles.length, 'Affected roles'], [i.objectives.length, 'Objectives'], [i.activities.length, 'Activities'], [i.journeys.length, 'Journeys']];
   return (
     <div className="wrap page">
@@ -40,11 +45,19 @@ function Overview() {
             <span className="tag neutral">{v.solution?.name ?? 'No solution chosen'}</span>
             {i.synthetic && <span className="tag info"><Icon name="info" /> Synthetic data</span>}
             <span className="tag neutral">Version {v.row.version}</span>
+            {drift > 0 && <Link className="tag warn" to={`/i/${i.id}/review#changes`}><Icon name="warn" /> {drift} change{drift === 1 ? '' : 's'} since approval</Link>}
+            {standing && drift === 0 && <span className="tag"><Icon name="check" /> Approved</span>}
           </div>
         </div>
-        {cur && <Link className="btn btn-primary" to={stepPath(i.id, cur.step.n)}>Continue: {cur.step.title} <Icon name="arrow" flip /></Link>}
+        <div className="row">
+          <Link className="btn btn-outline" to={`/initiatives/new?from=${i.id}`}><Icon name="copy" /> Start a new design from this one</Link>
+          {cur && <Link className="btn btn-primary" to={stepPath(i.id, cur.step.n)}>Continue: {cur.step.title} <Icon name="arrow" flip /></Link>}
+        </div>
       </div>
       <InitTabs view={v} />
+      {i.copiedFrom && i.decisions.length === 0 && (
+        <div className="alert info" role="note" style={{ marginBlockEnd: 24 }}><Icon name="copy" /><div><b>Started from “{i.copiedFrom.name}”</b>The design was copied; what was known about people was not. Target levels are to confirm, current capability is empty, cohorts are not assessed and on-screen guidance is not validated. Check each step before the design review.</div></div>
+      )}
 
       <div className="two-col">
         <div className="stack">

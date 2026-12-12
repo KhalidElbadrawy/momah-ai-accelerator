@@ -13,7 +13,7 @@ import type { Ctx } from '../pages/StepEditors.tsx';
 import type { Origin, Solution } from '../../shared/model.ts';
 import { confirmBasis } from '../../shared/rules/review.ts';
 import {
-  CHANGE_FILE_EXAMPLE, IMPORTS, originLabel, parseCsv, planChangeFile, planImport, planSolution, rejectedText, tableToRows, templateCsv,
+  CHANGE_FILE_EXAMPLE, IMPORTS, exportCsv, originLabel, parseCsv, planChangeFile, planImport, planSolution, rejectedText, solutionCsv, tableToRows, templateCsv,
   type ChangePlan, type ImportKind, type Plan, type Proposal, type ReadResult, type Rejected, type Row
 } from '../../shared/import.ts';
 import { MAX_DOCUMENT_BYTES, MAX_PDF_PAGES, READ_BY_RAFEEQ, fileKind, xlsxTable } from '../../shared/files.ts';
@@ -74,6 +74,7 @@ function Picker({ kind, busy, error, onFile, extra }: { kind: ImportKind; busy: 
       {error && <div className="alert error" role="alert"><Icon name="error" /><div><b>The file was not imported</b>{error}</div></div>}
       <ul className="imp-facts">
         <li><Icon name="grid" /><span><b>Spreadsheets are read on this device.</b> A CSV or Excel file never leaves the browser, and this works with AI off.</span></li>
+        <li><Icon name="edit" /><span><b>A row that names an item already here updates it.</b> Only the columns in the file are touched; an empty cell empties that field. Every update is shown before anything changes.</span></li>
         <li><Icon name="sparkle" /><span>{aiOn
           ? <><b>Documents are sent to the AI model.</b> A PDF, Word, PowerPoint or picture file is sent to Claude so Rafeeq can read it. It is used for this request and not kept by the studio. A PDF can have up to {MAX_PDF_PAGES} pages.</>
           : <><b>Documents cannot be read right now.</b> Reading a PDF, Word, PowerPoint or picture file needs Rafeeq, and no AI key is set on the server. Use a spreadsheet, or type the items in.</>}</span></li>
@@ -106,6 +107,14 @@ function RowEditor({ kind, row, onChange, onClose }: { kind: ImportKind; row: Ro
     </div>
   );
 }
+
+// One sentence for what a file holds: new items, updates to what is recorded, and rows that do not fit.
+const found = (plan: Plan): string => {
+  const adds = plan.proposals.filter(p => p.mode === 'add').length, ups = plan.proposals.length - adds;
+  const can = [adds || !ups ? `${count(adds, 'item', 'items')} can be added` : '', ups ? `${count(ups, 'item', 'items')} can be updated` : ''].filter(Boolean).join(', ');
+  return `${can}${plan.rejected.length ? ` and ${count(plan.rejected.length, 'row does', 'rows do')} not fit` : ''}.`;
+};
+const verb = (ps: Proposal[]) => ps.length > 0 && ps.every(p => p.mode === 'update') ? 'Update' : ps.some(p => p.mode === 'update') ? 'Add or update' : 'Add';
 
 // The list a person reviews: what each row would become, the rows that do not fit and why.
 function PlanList({ plan, off, toggle, heading, edit }: {
@@ -200,7 +209,8 @@ export function ImportButton({ ctx, kind }: { ctx: Ctx; kind: Exclude<ImportKind
   const apply = () => {
     const n = accepted.length;
     ctx.update(d => { const keys = accepted.flatMap(p => p.apply(d, newId)); confirmBasis(d, new Set(keys)); });
-    setDone(`${count(n, def.noun, def.plural)} added from ${data?.name}.`);
+    const ups = accepted.filter(p => p.mode === 'update').length;
+    setDone(`${count(n, def.noun, def.plural)} ${ups === n ? 'updated' : ups ? 'added or updated' : 'added'} from ${data?.name}.`);
     close();
   };
   const toggle = (id: string) => setOff(s => { const t = new Set(s); if (t.has(id)) t.delete(id); else t.add(id); return t; });
@@ -211,7 +221,7 @@ export function ImportButton({ ctx, kind }: { ctx: Ctx; kind: Exclude<ImportKind
       {done && <p className="body-sm imp-done" role="status"><Icon name="check" /> {done}</p>}
       <Drawer open={open} kicker="Import" title={data ? `Review what was found in ${data.name}` : `Import ${def.plural} from a file`} onClose={close}
         footer={data && plan ? <>
-          <button className="btn btn-primary" type="button" disabled={accepted.length === 0} onClick={apply}><Icon name="check" /> Add {count(accepted.length, def.noun, def.plural)}</button>
+          <button className="btn btn-primary" type="button" disabled={accepted.length === 0} onClick={apply}><Icon name="check" /> {verb(accepted)} {count(accepted.length, def.noun, def.plural)}</button>
           <button className="btn btn-outline" type="button" onClick={reset}>Choose another file</button>
         </> : <button className="btn btn-outline" type="button" onClick={close}>Close</button>}>
         {!data || !plan ? <Picker kind={kind} busy={busy} error={error} onFile={onFile} /> : (
@@ -220,7 +230,7 @@ export function ImportButton({ ctx, kind }: { ctx: Ctx; kind: Exclude<ImportKind
               <Icon name={data.source === 'document' ? 'sparkle' : 'check'} />
               <div>
                 <b>{data.source === 'document' ? 'Rafeeq read this document' : 'Read on this device'}</b>
-                {count(plan.proposals.length, 'item', 'items')} can be added{plan.rejected.length ? ` and ${count(plan.rejected.length, 'row does', 'rows do')} not fit` : ''}.
+                {found(plan)}
                 {data.source === 'document' && ' These are proposals from an AI model: check each one against the document before accepting it.'}
                 {data.model && <span className="caption faint" style={{ display: 'block' }}>Model: {data.model}</span>}
               </div>
@@ -233,6 +243,24 @@ export function ImportButton({ ctx, kind }: { ctx: Ctx; kind: Exclude<ImportKind
           </div>
         )}
       </Drawer>
+    </>
+  );
+}
+
+// "Export" beside a list: the same columns the import reads, so the list can be edited in a
+// spreadsheet and imported back. Rows that match an existing item update it; nothing is replaced unseen.
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'design';
+export function ExportButton({ ctx, kind }: { ctx: Ctx; kind: Exclude<ImportKind, 'solution'> }) {
+  const def = IMPORTS[kind];
+  const list = { tasks: ctx.init.tasks, impacts: ctx.init.impacts, roles: ctx.init.roles, evidence: ctx.init.evidence, cohorts: ctx.init.cohorts, activities: ctx.init.activities }[kind];
+  const [said, setSaid] = useState('');
+  if (list.length === 0) return null;
+  return (
+    <>
+      <button className="btn btn-outline" type="button" title="Downloads a spreadsheet in the same columns the import reads. Edit it and import it back to update these items."
+        onClick={() => { download(`${slug(ctx.init.name)}-${kind}.csv`, exportCsv(kind, ctx.init, ctx.taxonomy, ctx.view.solution), 'text/csv'); setSaid(`${def.plural.charAt(0).toUpperCase()}${def.plural.slice(1)} downloaded as a spreadsheet.`); }}>
+        <Icon name="download" /> Export {def.plural}</button>
+      <span className="sr-only" role="status">{said}</span>
     </>
   );
 }
@@ -326,7 +354,7 @@ export function ChangeStudio({ ctx }: { ctx: Ctx }) {
 }
 
 // Fills the solution form from a profile file. Nothing is saved until the form is saved.
-export function SolutionImport({ onFill }: { onFill: (patch: Partial<Solution>) => void }) {
+export function SolutionImport({ onFill, current }: { onFill: (patch: Partial<Solution>) => void; current?: Solution }) {
   const { status } = useApp();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -344,6 +372,7 @@ export function SolutionImport({ onFill }: { onFill: (patch: Partial<Solution>) 
   return (
     <div className="imp-inline">
       <button className="btn btn-outline btn-sm" type="button" onClick={() => { setDone(''); setOpen(true); }}><Icon name="file" /> Import a solution profile</button>
+      {current?.name.trim() && <button className="btn btn-outline btn-sm" type="button" onClick={() => download(`${slug(current.name)}-profile.csv`, solutionCsv(current), 'text/csv')}><Icon name="download" /> Export this profile</button>}
       {done && <span className="body-sm imp-done" role="status"><Icon name="check" /> {done}</span>}
       <Drawer open={open} kicker="Import" title={data ? `Found in ${data.name}` : 'Import a solution profile'} onClose={close}
         footer={data && plan ? <>

@@ -7,9 +7,9 @@
 //   - A persona mix must add up to 100% and carry its evidence.
 //   - Nothing is matched to a role, task or domain that does not exist by name.
 //   - Every imported item records the file it came from and where in it.
-import { MODALITIES, SEGMENT_IDS, type Activity, type AdoptionCohort, type Id, type Initiative, type LevelId, type Modality, type Origin, type Severity, type Solution, type SolutionStatus, type Taxonomy } from './model.ts';
+import { MODALITIES, SEGMENT_IDS, newInitiative, type Activity, type AdoptionCohort, type Id, type Initiative, type LevelId, type Modality, type Origin, type Severity, type Solution, type SolutionStatus, type Taxonomy } from './model.ts';
 import { MODALITY_NAMES } from './names.ts';
-import { mixProblem } from './adoption.ts';
+import { mixProblem, mixTotal } from './adoption.ts';
 import type { Kind } from './rules/review.ts';
 
 export type ImportKind = 'tasks' | 'impacts' | 'roles' | 'evidence' | 'cohorts' | 'activities' | 'solution';
@@ -127,14 +127,17 @@ export function parseCsv(text: string): string[][] {
     else cell += c;
   }
   if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
-  return rows.filter(r => r.some(c => c.trim() !== ''));
+  // A cell this studio wrote with a leading apostrophe (so a spreadsheet would not run it) reads back without it.
+  return rows.filter(r => r.some(c => c.trim() !== '')).map(r => r.map(c => /^'[=+\-@]/.test(c) ? c.slice(1) : c));
 }
 // A formula-safe CSV cell: spreadsheets run a cell that starts with = + - or @.
 const csvCell = (s: string) => { const v = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s; return /[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
 export const templateCsv = (kind: ImportKind): string =>
   '﻿' + [IMPORTS[kind].columns.map(c => c.label), ...IMPORTS[kind].example].map(r => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
 
-export interface Row { n: number; where: string; values: Record<string, string> }
+// cols: the columns the file actually had. An update touches only those, so a file with two
+// columns never blanks the rest of an item.
+export interface Row { n: number; where: string; values: Record<string, string>; cols?: string[] }
 export const MAX_ROWS = 500;
 export function tableToRows(kind: ImportKind, table: string[][]): { rows: Row[]; ignored: string[]; problem: string | null } {
   const cols = IMPORTS[kind].columns;
@@ -145,7 +148,8 @@ export function tableToRows(kind: ImportKind, table: string[][]): { rows: Row[];
   const missing = cols.filter(c => c.required && !head.includes(c.key));
   if (missing.length) return { rows: [], ignored, problem: `The first row must name the columns. Missing: ${missing.map(c => `“${c.label}”`).join(', ')}. Download the template to see the layout.` };
   if (table.length - 1 > MAX_ROWS) return { rows: [], ignored, problem: `The file has ${table.length - 1} rows. Import up to ${MAX_ROWS} at a time.` };
-  const rows = table.slice(1).map((r, i) => ({ n: i, where: `row ${i + 2}`, values: Object.fromEntries(cols.map(c => [c.key, (r[head.indexOf(c.key)] ?? '').trim().slice(0, 2000)])) }));
+  const present = head.filter((k): k is string => !!k);
+  const rows = table.slice(1).map((r, i) => ({ n: i, where: `row ${i + 2}`, cols: present, values: Object.fromEntries(cols.map(c => [c.key, (r[head.indexOf(c.key)] ?? '').trim().slice(0, 2000)])) }));
   return { rows, ignored, problem: rows.length ? null : 'The file has column names but no rows under them.' };
 }
 
@@ -185,14 +189,32 @@ export function planImport(kind: Exclude<ImportKind, 'solution'>, rows: Row[], i
   const domains = ctx.taxonomy.domains.filter(d => !d.retired);
   const domain = (name: string) => domains.find(d => norm(d.name) === norm(name) || norm(d.id) === norm(name));
   const level = (name: string): LevelId | undefined => ctx.taxonomy.levels.find(l => norm(l.name) === norm(name) || l.id === norm(name))?.id;
+  // Which of an existing item's fields a row would change. A column the file did not have is left alone.
+  const given = (row: Row, k: string) => row.cols ? row.cols.includes(k) : row.values[k] !== '';
+  const label = (k: string) => IMPORTS[kind].columns.find(c => c.key === k)?.label ?? k;
+  const diff = (row: Row, pairs: [key: string, was: string, now: string][]) => pairs.filter(([k, was, now]) => given(row, k) && was !== now).map(([k]) => k);
+  const same = 'Already recorded and unchanged.';
+  // An empty cell in a column the file has empties that field, and the proposal says so.
+  const changes = (keys: string[], row: Row) => {
+    const set = keys.filter(k => row.values[k] !== ''), cleared = keys.filter(k => row.values[k] === '');
+    return [set.length ? `Changes: ${set.map(label).join(', ')}` : '', cleared.length ? `Empties: ${cleared.map(label).join(', ')}` : ''].filter(Boolean).join(' · ');
+  };
   const seen = new Set<string>();
   const once = (row: Row, key: string) => { if (seen.has(key)) { no(row, 'The same item appears earlier in this file.'); return false; } seen.add(key); return true; };
 
   if (kind === 'tasks') for (const row of rows) {
     const v = row.values;
     if (!v.name) { no(row, 'The row has no task name.'); continue; }
-    if (task(v.name)) { no(row, `A task named “${v.name}” is already recorded.`); continue; }
     if (!once(row, norm(v.name))) continue;
+    const prev = task(v.name);
+    const FIELDS = ['process', 'currentState', 'futureState', 'aiTouchpoint', 'humanCheckpoint', 'exception', 'expectedOutcome'] as const;
+    if (prev) {
+      const keys = diff(row, FIELDS.map(f => [f, prev[f], v[f]]));
+      if (!keys.length) { no(row, same); continue; }
+      proposals.push({ row, kind: 'task', mode: 'update', title: prev.name, detail: [changes(keys, row)], notes: ['What was built on this task will be marked Needs review.'],
+        apply: d => { const cur = d.tasks.find(t => t.id === prev.id); if (!cur) return []; for (const f of keys as (typeof FIELDS)[number][]) cur[f] = v[f]; return [`task:${cur.id}`]; } });
+      continue;
+    }
     proposals.push({ row, kind: 'task', mode: 'add', title: v.name, detail: [v.process, v.futureState || v.currentState].filter(Boolean), notes: [],
       apply: (d, makeId) => { const id = makeId('t'); d.tasks.push({ id, process: v.process, name: v.name, currentState: v.currentState, futureState: v.futureState, aiTouchpoint: v.aiTouchpoint, humanCheckpoint: v.humanCheckpoint, exception: v.exception, expectedOutcome: v.expectedOutcome, provenance: { source: source(row), validation: 'provisional' }, origin: origin(row) }); return [`task:${id}`]; } });
   }
@@ -206,14 +228,13 @@ export function planImport(kind: Exclude<ImportKind, 'solution'>, rows: Row[], i
     if (v.role && !r) { no(row, `No role named “${v.role}” is recorded. Add the role first, or leave the role empty.`); continue; }
     const sev = (v.severity ? SEVERITIES.find(s => s === norm(v.severity)) : 'medium');
     if (!sev) { no(row, `“${v.severity}” is not a severity. Use Low, Medium or High.`); continue; }
-    const same = (x: { taskId: Id; roleId: Id | null; description: string; severity: Severity; barrier: string }) => x.taskId === t.id && x.roleId === (r?.id ?? null) && x.description === v.description && x.severity === sev && x.barrier === v.barrier;
-    const prev = v.ref ? init.impacts.find(x => x.origin?.ref === v.ref && x.origin.kind === ctx.origin.kind) : undefined;
-    if (prev && same(prev)) { no(row, 'Already imported and unchanged.'); continue; }
-    if (!prev && init.impacts.some(x => x.taskId === t.id && norm(x.description) === norm(v.description))) { no(row, 'The same impact is already recorded for this task.'); continue; }
+    const unchanged = (x: { taskId: Id; roleId: Id | null; description: string; severity: Severity; barrier: string }) => x.taskId === t.id && x.roleId === (r?.id ?? null) && x.description === v.description && x.severity === sev && x.barrier === v.barrier;
+    const prev = (v.ref ? init.impacts.find(x => x.origin?.ref === v.ref && x.origin.kind === ctx.origin.kind) : undefined) ?? init.impacts.find(x => x.taskId === t.id && norm(x.description) === norm(v.description));
+    if (prev && unchanged(prev)) { no(row, ctx.origin.kind === 'changeStudio' ? 'Already imported and unchanged.' : same); continue; }
     if (!once(row, v.ref ? `ref:${v.ref}` : `${t.id}:${norm(v.description)}`)) continue;
-    const fill = (x: Initiative['impacts'][number]) => { x.taskId = t.id; x.roleId = r?.id ?? null; x.description = v.description; x.severity = sev; x.barrier = v.barrier; x.provenance = { ...x.provenance, source: source(row) }; x.origin = origin(row); };
+    const fill = (x: Initiative['impacts'][number]) => { x.taskId = t.id; x.roleId = r?.id ?? null; x.description = v.description; x.severity = sev; x.barrier = v.barrier; if (!x.origin || ctx.origin.kind === 'changeStudio') { x.provenance = { ...x.provenance, source: source(row) }; x.origin = origin(row); } };
     proposals.push({ row, kind: 'impact', mode: prev ? 'update' : 'add', title: v.description, detail: [t.name, r?.name ?? 'All roles', `Severity: ${sev}`, v.barrier && `Barrier: ${v.barrier}`].filter(Boolean) as string[],
-      notes: prev ? ['Changed since the last import. What was built on it will be marked Needs review.'] : [],
+      notes: prev ? [ctx.origin.kind === 'changeStudio' ? 'Changed since the last import. What was built on it will be marked Needs review.' : 'Updates the impact already recorded. What was built on it will be marked Needs review.'] : [],
       apply: (d, makeId) => {
         const cur = prev && d.impacts.find(x => x.id === prev.id);
         if (cur) { fill(cur); return [`impact:${cur.id}`]; }
@@ -241,13 +262,21 @@ export function planImport(kind: Exclude<ImportKind, 'solution'>, rows: Row[], i
         if (existing?.taskLinks.some(l => l.taskId === t.id) || links.some(l => l.taskId === t.id)) continue;
         links.push({ taskId: t.id, frequency: r.values.frequency, decisionRights: r.values.decisionRights, name: t.name });
       }
-      if (existing && links.length === 0) { no(first, `A role named “${v.name}” is already recorded, and the file adds no new task to it.`); continue; }
+      const utId = ut?.id ?? null;
+      const keys = existing ? diff(first, [['function', existing.function, v.function], ['cohort', existing.cohort, v.cohort], ...(v.userType && ut ? [['userType', existing.userTypeId ?? '', utId ?? ''] as [string, string, string]] : [])]) : [];
+      if (existing && links.length === 0 && keys.length === 0) { no(first, `A role named “${v.name}” is already recorded, and the file changes nothing about it.`); continue; }
       proposals.push({ row: first, kind: 'role', mode: existing ? 'update' : 'add', title: v.name,
-        detail: [existing ? 'Adds tasks to the role already recorded' : [ut?.name, v.function, v.cohort].filter(Boolean).join(' · '), links.length ? `Tasks: ${links.map(l => l.name).join('; ')}` : 'No task linked'].filter(Boolean), notes,
+        detail: [existing ? [keys.length ? changes(keys, first) : '', links.length ? 'Adds tasks to the role already recorded' : ''].filter(Boolean).join(' · ') : [ut?.name, v.function, v.cohort].filter(Boolean).join(' · '), links.length ? `Tasks: ${links.map(l => l.name).join('; ')}` : 'No task linked'].filter(Boolean), notes,
         apply: (d, makeId) => {
           const add = links.map(({ name: _n, ...l }) => l);
           const cur = existing && d.roles.find(x => x.id === existing.id);
-          if (cur) { cur.taskLinks.push(...add.filter(l => !cur.taskLinks.some(x => x.taskId === l.taskId))); return [`role:${cur.id}`]; }
+          if (cur) {
+            cur.taskLinks.push(...add.filter(l => !cur.taskLinks.some(x => x.taskId === l.taskId)));
+            if (keys.includes('function')) cur.function = v.function;
+            if (keys.includes('cohort')) cur.cohort = v.cohort;
+            if (keys.includes('userType')) cur.userTypeId = utId;
+            return [`role:${cur.id}`];
+          }
           const id = makeId('r');
           d.roles.push({ id, name: v.name, function: v.function, cohort: v.cohort, taskLinks: add, userTypeId: ut?.id ?? null, origin: origin(first) });
           return [`role:${id}`];
@@ -306,7 +335,7 @@ export function planImport(kind: Exclude<ImportKind, 'solution'>, rows: Row[], i
       if (has) { c.mix = mix; c.segment = largest; c.mixSource = ctx.origin.kind === 'changeStudio' ? 'changeStudio' : 'studio'; c.assessedOn = assessedOn; c.sourceVersion = ctx.origin.version; }
       if (v.evidence) c.evidence = v.evidence;
       if (v.supportNeed) c.supportNeed = v.supportNeed;
-      c.origin = origin(row);
+      if (!c.origin || ctx.origin.kind === 'changeStudio') c.origin = origin(row);
     };
     proposals.push({ row, kind: 'cohort', mode: prev ? 'update' : 'add', title: v.name,
       detail: [r.name, has ? SEGMENT_IDS.filter(s => mix[s]! > 0).map(s => `${mix[s]}% ${IMPORTS.cohorts.columns.find(c => c.key === s)!.label.replace(' %', '')}`).join(', ') : 'Not assessed', v.evidence && `Evidence: ${v.evidence}`].filter(Boolean) as string[],
@@ -328,13 +357,25 @@ export function planImport(kind: Exclude<ImportKind, 'solution'>, rows: Row[], i
     if (!lv) { no(row, v.level ? `“${v.level}” is not a level in the framework.` : 'The row gives no level.'); continue; }
     const mins = v.durationMin === '' ? 0 : Number(v.durationMin.replace(/\s*(min|minutes|m)$/i, ''));
     if (!Number.isInteger(mins) || mins < 0 || mins > 100000) { no(row, `“${v.durationMin}” is not a number of minutes.`); continue; }
-    if (init.activities.some(a => norm(a.title) === norm(v.title))) { no(row, `An activity named “${v.title}” is already in the catalogue.`); continue; }
     if (!once(row, norm(v.title))) continue;
+    const prev = init.activities.find(a => norm(a.title) === norm(v.title));
     const notes: string[] = [];
     const names = v.roles.split(/[;\n]/).map(s => s.trim()).filter(Boolean);
     const roleIds = names.flatMap(n => { const r = role(n); if (!r) notes.push(`No role named “${n}” is recorded, so it was left off.`); return r ? [r.id] : []; });
     const url = /^https:\/\/\S+$/i.test(v.assetUrl) ? v.assetUrl : '';
     if (v.assetUrl && !url) notes.push('The link does not start with https, so it was left off.');
+    if (prev) {
+      const keys = diff(row, [['type', prev.type, type], ['level', prev.level, lv], ['durationMin', String(prev.durationMin), String(mins)], ['roles', [...prev.roleIds].sort().join(), [...roleIds].sort().join()], ['language', prev.language, v.language], ['owner', prev.owner, v.owner], ['assetUrl', prev.assetUrl, url]]);
+      if (!keys.length) { no(row, same); continue; }
+      proposals.push({ row, kind: 'activity', mode: 'update', title: prev.title, detail: [changes(keys, row)], notes: [...notes, 'Journey items that use this activity will be marked Needs review.'],
+        apply: d => {
+          const cur = d.activities.find(a => a.id === prev.id); if (!cur) return [];
+          if (keys.includes('type')) cur.type = type; if (keys.includes('level')) cur.level = lv; if (keys.includes('durationMin')) cur.durationMin = mins;
+          if (keys.includes('roles')) cur.roleIds = roleIds; if (keys.includes('language')) cur.language = v.language; if (keys.includes('owner')) cur.owner = v.owner; if (keys.includes('assetUrl')) cur.assetUrl = url;
+          return [`activity:${cur.id}`];
+        } });
+      continue;
+    }
     proposals.push({ row, kind: 'activity', mode: 'add', title: v.title, detail: [`${MODALITY_NAMES[type]} · ${ctx.taxonomy.levels.find(l => l.id === lv)!.name}${mins ? ` · ${mins} min` : ''}`, roleIds.length ? `For: ${roleIds.map(id => init.roles.find(r => r.id === id)!.name).join('; ')}` : ''].filter(Boolean), notes,
       apply: (d, makeId) => {
         const a: Activity = { id: makeId('a'), title: v.title, type, level: lv, roleIds, objectiveIds: [], durationMin: mins, assetUrl: url, language: v.language, owner: v.owner, status: 'draft', origin: origin(row) };
@@ -344,6 +385,31 @@ export function planImport(kind: Exclude<ImportKind, 'solution'>, rows: Row[], i
   return { proposals, rejected };
 }
 export const rejectedText = rowText;
+
+// ---- Writing a list out again, in the template's columns ----
+// The same columns the import reads, so a list can be edited in a spreadsheet and brought back.
+export function exportTable(kind: ImportKind, init: Initiative, taxonomy: Taxonomy, solution?: Solution): string[][] {
+  const role = (id: Id | null) => init.roles.find(r => r.id === id)?.name ?? '';
+  const taskName = (id: Id) => init.tasks.find(t => t.id === id)?.name ?? '';
+  const level = (id: string) => id === 'unknown' ? 'Unknown' : taxonomy.levels.find(l => l.id === id)?.name ?? '';
+  const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
+  const rows: string[][] =
+    kind === 'tasks' ? init.tasks.map(t => [t.process, t.name, t.currentState, t.futureState, t.aiTouchpoint, t.humanCheckpoint, t.exception, t.expectedOutcome])
+    : kind === 'impacts' ? init.impacts.map(x => [x.origin?.ref ?? '', taskName(x.taskId), role(x.roleId), x.description, cap(x.severity), x.barrier])
+    : kind === 'roles' ? init.roles.flatMap(r => { const base = [r.name, r.function, r.cohort, solution?.userTypes?.find(u => u.id === r.userTypeId)?.name ?? '']; return r.taskLinks.length ? r.taskLinks.map(l => [...base, taskName(l.taskId), l.frequency, l.decisionRights]) : [[...base, '', '', '']]; })
+    : kind === 'evidence' ? init.evidence.map(e => [role(e.roleId), taxonomy.domains.find(d => d.id === e.domainId)?.name ?? '', level(e.current), e.method, e.evidenceDate])
+    : kind === 'cohorts' ? init.cohorts.map(c => [c.origin?.ref ?? '', c.name, role(c.roleId), ...SEGMENT_IDS.map(s => mixTotal(c.mix) > 0 ? String(c.mix?.[s] ?? 0) : ''), c.evidence, c.assessedOn ?? '', c.supportNeed])
+    : kind === 'activities' ? init.activities.map(a => [a.title, MODALITY_NAMES[a.type], level(a.level), String(a.durationMin), a.roleIds.map(role).filter(Boolean).join('; '), a.language, a.owner, a.assetUrl])
+    : solution ? [['Name', solution.name], ['Sector', solution.sector], ['Owner', solution.owner], ['Purpose', solution.purpose], ['Status', cap(solution.status)], ['Rollout date', solution.rolloutDate], ['Planning note', solution.planningNote],
+        ...solution.expectedUsers.map(u => ['Expected user', u]), ...(solution.userTypes ?? []).map(u => ['User type', u.name]),
+        ...(solution.roles ?? []).map(r => ['Role', [r.name, r.function, solution.userTypes?.find(u => u.id === r.userTypeId)?.name ?? ''].join(' | ')])].filter(r => r[1])
+    : [];
+  return [IMPORTS[kind].columns.map(c => c.label), ...rows];
+}
+const toCsv = (table: string[][]) => '\uFEFF' + table.map(r => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
+export const solutionCsv = (solution: Solution): string => toCsv(exportTable('solution', newInitiative('x', 'x', solution.id, 1), { version: 1, levels: [], domains: [] }, solution));
+export const exportCsv = (kind: ImportKind, init: Initiative, taxonomy: Taxonomy, solution?: Solution): string =>
+  '\uFEFF' + exportTable(kind, init, taxonomy, solution).map(r => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
 
 // ---- The AI solution profile ----
 const STATUS: Record<string, SolutionStatus> = { unknown: 'unknown', planned: 'planned', pilot: 'pilot', live: 'live' };

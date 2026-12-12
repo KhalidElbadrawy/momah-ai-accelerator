@@ -254,7 +254,8 @@ export interface Edge { id: Id; from: Id; to: Id; kind: 'prerequisite' | 'branch
 // A support track: what a persona gets beside the core journey. It adds support only; it never
 // changes the path, the mandatory items or an assessment. timing is 'start', 'during', 'end' or a
 // milestone id (after that milestone).
-export interface TrackSupport { id: Id; title: string; format: string; timing: string; note: string }
+// message: the wording a learner in this persona receives. Written or confirmed by a person.
+export interface TrackSupport { id: Id; title: string; format: string; timing: string; note: string; message?: string }
 export interface SupportTrack { segment: SegmentId; focus: string; supports: TrackSupport[] }
 export type JourneyStatus = 'draft' | 'inReview' | 'approved';
 export interface Journey {
@@ -273,7 +274,11 @@ export interface Journey {
   nodes: JourneyNode[];
   edges: Edge[];
   tracks?: SupportTrack[];
+  // Arabic for the text a learner reads, keyed by where it belongs (see shared/arabic.ts). Each
+  // entry keeps the English it was written for, so a later change to the English is noticed.
+  arabic?: Record<string, ArabicText>;
 }
+export interface ArabicText { ar: string; en: string; confirmed: boolean; source: 'ai' | 'person' }
 
 export interface Reinforcement extends Reviewable {
   id: Id;
@@ -300,7 +305,14 @@ export interface EvidenceDesign extends Reviewable {
   collector: string;
 }
 
-export interface Decision { id: Id; at: string; by: string; kind: 'approved' | 'returned' | 'exception'; note: string; snapshotVersion: number | null }
+// snapshot: what the design held when it was approved, so later changes can be listed.
+export type Snapshot = Record<string, [label: string, fingerprint: string, facts: string]>;
+export interface Decision { id: Id; at: string; by: string; kind: 'approved' | 'returned' | 'exception'; note: string; snapshotVersion: number | null; snapshot?: Snapshot }
+
+// A practice scenario for one objective: a situation from the task, and questions that test what a
+// person must check. "lookFor" says what a good answer shows; it is not a pass mark.
+export interface ScenarioQuestion { id: Id; prompt: string; lookFor: string }
+export interface Scenario { id: Id; objectiveId: Id; title: string; situation: string; questions: ScenarioQuestion[]; source: 'ai' | 'rules' | 'person' }
 export interface PackageRecord { id: Id; at: string; snapshotVersion: number; recipient: string; caveats: string[] }
 
 // ---- Initiative ----
@@ -335,6 +347,12 @@ export interface Initiative {
   packages: PackageRecord[];
   // How the learning platform is to place each learner. A requirement, not a placement.
   assignment?: { personaMethod: string; reassess: string; owner: string };
+  // The design this one was started from. Everything copied arrived to be confirmed.
+  copiedFrom?: { id: Id; name: string; at: string };
+  // A one-page summary for leadership. A draft until a person confirms it.
+  brief?: { text: string; source: 'ai' | 'rules'; at: string; confirmed: boolean };
+  // Practice scenarios and questions for the people who build the learning content.
+  scenarios?: Scenario[];
   // The Change Management Studio assessment last imported: a snapshot with its version and date.
   changeSource?: { name: string; version: string; assessedOn: string; importedAt: string };
 }

@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon.tsx';
 import { Select, Text } from '../components/Form.tsx';
 import { MixBar, MixEditor, sourceLine } from '../components/Adoption.tsx';
-import { ChangeStudio, ImportButton } from '../components/Import.tsx';
+import { ChangeStudio, ExportButton, ImportButton } from '../components/Import.tsx';
 import { useApp } from '../state.tsx';
 import { newId } from '../view.ts';
 import { CONFIDENCE, Records, type Ctx, type Opt } from './StepEditors.tsx';
@@ -22,7 +22,7 @@ export function AdoptionStep({ ctx }: { ctx: Ctx }) {
   const setA = (k: keyof typeof a, v: string) => update(d => { d.assignment = { ...DEFAULT_ASSIGNMENT, ...d.assignment, [k]: v }; });
   return (
     <>
-      <Records<AdoptionCohort> ctx={ctx} kind="cohort" list="cohorts" noun="adoption cohort" icon="people" above={<ChangeStudio ctx={ctx} />} tools={init.roles.length > 0 && <ImportButton ctx={ctx} kind="cohorts" />}
+      <Records<AdoptionCohort> ctx={ctx} kind="cohort" list="cohorts" noun="adoption cohort" icon="people" above={<ChangeStudio ctx={ctx} />} tools={init.roles.length > 0 && <><ImportButton ctx={ctx} kind="cohorts" /><ExportButton ctx={ctx} kind="cohorts" /></>}
         blocked={init.roles.length > 0 ? undefined : 'Add a role in “Affected roles” first.'}
         intro={<div className="alert info" role="note"><Icon name="info" /><div><b>Adoption needs are kept apart from capability</b>A persona describes the support people need to adopt the solution. The mix of personas in a cohort comes from the change team's evidence, never from a job title, and it never changes a capability target. Not assessed is a valid answer. <Link to="/personas">Meet the four personas</Link>.</div></div>}
         empty="Record one adoption cohort for each role. If the cohort has not been assessed yet, leave the mix empty."

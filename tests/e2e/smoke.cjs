@@ -366,9 +366,14 @@ const ok = (cond, label) => { if (!cond) throw new Error(`FAILED: ${label}`); co
     ok(await drawer.getByText('Documents cannot be read right now.').isVisible(), 'with AI off the panel says why documents cannot be read');
     const [tpl] = await Promise.all([page.waitForEvent('download'), drawer.getByRole('button', { name: 'Download the template' }).click()]);
     ok(tpl.suggestedFilename() === 'template-tasks.csv', 'the template downloads');
-    await give('steps.csv', 'Process,Task,Future state\nLicensing,File the decision record,The agent files it\nLicensing,Review a permit application,again\nLicensing,,nameless\n');
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: /Edit task: Review a permit application/ }).click();
+    const futureNow = JSON.stringify(await page.getByRole('dialog').getByLabel("How it will be done").inputValue()).replace(/\\"/g, '""');
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Import process steps' }).click();
+    await give('steps.csv', 'Task,Future state\nFile the decision record,The agent files it\nReview a permit application,' + futureNow + '\n,nameless\n');
     await drawer.getByText('1 item can be added and 2 rows do not fit.').waitFor();
-    ok(await drawer.getByText(/A task named “Review a permit application” is already recorded/).isVisible(), 'a row that does not fit is listed with the reason');
+    ok(await drawer.getByText('Already recorded and unchanged.').isVisible(), 'a row that changes nothing is listed with the reason');
     ok(await drawer.getByText('Source: row 2').isVisible(), 'each proposal shows the row it came from');
     await drawer.getByRole('button', { name: /^Dismiss/ }).click();
     ok(await drawer.getByRole('button', { name: /^Add 0 process steps/ }).isDisabled(), 'a dismissed proposal is not added');
@@ -391,6 +396,22 @@ const ok = (cond, label) => { if (!cond) throw new Error(`FAILED: ${label}`); co
     ok(refused[0] === 409 && refused[1] === 'ai_off', 'the server refuses to read a document when AI is off');
     const bare = (await page.request.post(`${BASE}/api/rafeeq/read/tasks`, { data: 'x' })).status();
     ok(bare === 403, 'the document endpoint refuses a request that does not come from the site');
+
+    // Export, edit in a spreadsheet, import back: only the edited item is offered, as an update.
+    const [exp] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export process steps' }).click()]);
+    ok(/-tasks\.csv$/.test(exp.suggestedFilename()), 'a list exports as a spreadsheet');
+    const sheet = require('fs').readFileSync(await exp.path(), 'utf8');
+    ok(sheet.includes('Review a permit application') && sheet.includes('File the decision record'), 'the export holds the items on the page');
+    const lines = sheet.split('\r\n'); const head = lines[0].replace('\uFEFF', '').split(',');
+    const fi = head.indexOf('Future state');
+    const edited = lines.map((l, i) => { if (!l.includes('File the decision record')) return l; const c = l.split(','); c[fi] = 'The agent files it and a person signs'; return c.join(','); }).join('\r\n');
+    await page.getByRole('button', { name: 'Import process steps' }).click();
+    await give('edited.csv', edited);
+    await drawer.getByText(/1 item can be updated and \d+ rows? do(es)? not fit\./).waitFor();
+    ok(await drawer.getByText('Updates an item').count() === 1 && await drawer.getByText(/Changes: future state/i).isVisible(), 'an exported list imported back offers only what was edited, as an update');
+    await drawer.getByRole('button', { name: /^Update 1 process step/ }).click();
+    await page.getByText('1 process step updated from edited.csv.').waitFor();
+    ok(true, 'the update is applied and said');
 
     await page.goto(D + '6', { waitUntil: 'networkidle' });
     await page.getByRole('button', { name: 'Import current capability' }).click();
@@ -427,6 +448,62 @@ const ok = (cond, label) => { if (!cond) throw new Error(`FAILED: ${label}`); co
     ok(await drawer.getByText(/“Budget” is not a field of the solution profile/).isVisible(), 'a solution profile row that does not fit is listed');
     await drawer.getByRole('button', { name: /^Fill the form with 1 value/ }).click();
     ok(await page.getByLabel('Owner', { exact: true }).inputValue() === 'Licensing Directorate', 'the solution form is filled from the profile and not saved by the import');
+
+    // ---- Start a new design from an existing one ----
+    await page.goto(`${BASE}/i/demo-permit-licensing/summary`, { waitUntil: 'networkidle' });
+    await page.getByRole('link', { name: 'Start a new design from this one' }).click();
+    await page.waitForURL(/initiatives\/new\?from=demo-permit-licensing/);
+    await page.locator('.copy-note').waitFor();
+    ok(await page.locator('.copy-note').getByText(/Current capability levels/).isVisible() && await page.locator('.copy-note').getByText(/target levels, to confirm/).isVisible(), 'the new-design form says what a copy brings and what it leaves');
+    const copyName = `Copy test ${Date.now()}`;
+    await page.getByLabel('Initiative name').fill(copyName);
+    await page.keyboard.press('Enter');
+    await page.waitForURL(/\/i\/init-[^/]+\//);
+    const copyId = page.url().match(/\/i\/(init-[^/]+)/)[1];
+    const C = `${BASE}/i/${copyId}`;
+    await page.goto(`${C}/summary`, { waitUntil: 'networkidle' });
+    ok(await page.getByText(/Started from “/).isVisible(), 'a copied design says where it started');
+    await page.goto(`${C}/steps/2`, { waitUntil: 'networkidle' });
+    ok(await page.getByRole('button', { name: /Edit task: Review a permit application/ }).isVisible(), 'the copy holds the tasks');
+    await page.goto(`${C}/steps/6`, { waitUntil: 'networkidle' });
+    ok(await page.getByText(/diagnostic recommended/).first().isVisible(), 'the copy holds no current levels: they are Unknown');
+    await page.goto(`${C}/review`, { waitUntil: 'networkidle' });
+    await page.getByRole('heading', { name: 'Design review' }).waitFor();
+    ok(await page.locator('.review-list li').count() === 0 && await page.locator('#changes').count() === 0, 'a copy starts with nothing flagged and no approval');
+
+    // ---- What changed since approval ----
+    // The approval is recorded through the same save the page uses, with the record of the design the rules produce.
+    const built = require('esbuild').buildSync({ entryPoints: [require('path').join(__dirname, '../../shared/rules/changes.ts')], bundle: true, format: 'cjs', write: false, platform: 'node' });
+    const mod = { exports: {} }; new Function('module', 'exports', 'require', built.outputFiles[0].text)(mod, mod.exports, require); const rules = mod.exports;
+    const get = async u => (await page.request.get(BASE + u)).json();
+    const rows = await get('/api/initiatives'); const rec = (rows.items || rows).find(r => r.id === copyId);
+    const txr = (await get('/api/settings')).items.find(r => r.data.versions && r.data.versions[0].levels).data.versions;
+    const taxonomy = txr.find(v => v.version === rec.data.taxonomyVersion) || txr[txr.length - 1];
+    rec.data.decisions.push({ id: 'd-e2e', at: new Date().toISOString(), by: 'Sara Reviewer', kind: 'approved', note: '', snapshotVersion: rec.version, snapshot: rules.snapshotOf(rec.data, taxonomy) });
+    const put = await page.request.put(`${BASE}/api/initiatives/${copyId}`, { headers: { 'x-momah-request': '1' }, data: { data: rec.data, baseVersion: rec.version } });
+    ok(put.ok(), 'an approval with its record of the design is saved');
+    await page.goto(`${C}/review`, { waitUntil: 'networkidle' });
+    ok(await page.locator('#changes').getByText('Nothing has changed').isVisible(), 'right after approval the page says nothing has changed');
+    await page.goto(`${C}/summary`, { waitUntil: 'networkidle' });
+    ok(await page.getByText('Approved', { exact: true }).first().isVisible(), 'the summary shows the design as approved');
+    await page.goto(`${C}/steps/2`, { waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: /Edit task: Review a permit application/ }).click();
+    const oc = page.getByRole('dialog').getByLabel('Expected outcome');
+    await oc.fill((await oc.inputValue()) + ' (after approval)');
+    await page.keyboard.press('Escape');
+    await page.getByText('Saved', { exact: true }).waitFor();
+    await page.goto(`${C}/summary`, { waitUntil: 'networkidle' });
+    const chTag = page.getByRole('link', { name: /1 change since approval/ });
+    ok(await chTag.isVisible(), 'the summary counts the changes since approval');
+    await chTag.click();
+    await page.waitForURL(/\/review#changes$/);
+    const chCard = page.locator('#changes');
+    await chCard.getByText('Details edited').waitFor();
+    ok(await chCard.getByRole('heading', { name: 'Changed (1)' }).isVisible() && await chCard.getByRole('link', { name: /Review a permit application/ }).isVisible(), 'the review page lists what changed, linked to the item');
+    ok(await chCard.getByText('Details edited').isVisible(), 'and says how it changed');
+    await page.goto(`${C}/handoff`, { waitUntil: 'networkidle' });
+    ok(await page.getByText('The design was approved, and has changed since').isVisible(), 'the handoff page warns that the approval does not cover the changes');
+    ok(await page.getByText(/The design has changed since it was approved: 0 added, 1 changed, 0 removed/).first().isVisible(), 'and the package carries the caveat');
 
     const phone = await browser.newPage({ viewport: { width: 390, height: 800 } });
     for (const p of ['/personas', '/i/demo-permit-licensing/steps/7', '/i/demo-permit-licensing/journeys/j-officer', '/home', '/dashboard', '/initiatives', '/i/demo-permit-licensing/summary', '/i/demo-permit-licensing/steps/2', '/i/demo-permit-licensing/steps/3', '/i/demo-permit-licensing/steps/5', '/i/demo-permit-licensing/steps/6', '/i/demo-permit-licensing/steps/8', '/i/demo-permit-licensing/steps/4', '/framework', '/i/demo-permit-licensing/document', '/i/demo-permit-licensing/journeys', '/i/demo-permit-licensing/journeys/j-officer', '/i/demo-permit-licensing/journeys/j-officer/preview', '/i/demo-permit-licensing/journeys/j-officer/manifest', '/i/demo-permit-licensing/dap', '/i/demo-permit-licensing/steps/5', '/i/demo-permit-licensing/steps/8', '/i/demo-permit-licensing/review', '/i/demo-permit-licensing/handoff', '/i/demo-permit-licensing/document', '/packages', '/solutions', '/settings', '/help']) {
