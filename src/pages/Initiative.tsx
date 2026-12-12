@@ -4,30 +4,11 @@ import { Link, useParams } from 'react-router-dom';
 import { Icon } from '../components/Icon.tsx';
 import { Blockers, StageBar, StepTag } from '../components/Progress.tsx';
 import { Ready } from '../components/Layout.tsx';
-import { useApp } from '../state.tsx';
-import { viewOf, type InitiativeView } from '../view.ts';
+import { Crumbs, InitTabs, Missing, useInit } from '../components/InitFrame.tsx';
 import { KIND_NAMES, needsReview } from '../../shared/rules/review.ts';
 import { STEPS } from '../../shared/model.ts';
 
-function useView(): InitiativeView | null {
-  const { id } = useParams();
-  const { initiatives, solutions } = useApp();
-  const row = initiatives.find(i => i.id === id);
-  return row ? viewOf(row, solutions) : null;
-}
-
-function Missing() {
-  return (
-    <div className="wrap page">
-      <div className="state" role="alert">
-        <Icon name="search" />
-        <h1 className="heading-sm">This initiative could not be found</h1>
-        <p>It may have been deleted. Deleted initiatives can be restored from the Initiatives screen for 90 days.</p>
-        <Link className="btn btn-primary" to="/initiatives">Go to Initiatives</Link>
-      </div>
-    </div>
-  );
-}
+const useView = () => useInit().view;
 
 export function InitiativeOverview() {
   return <Ready><Overview /></Ready>;
@@ -40,7 +21,7 @@ function Overview() {
   const counts: [number, string][] = [[i.tasks.length, 'Tasks changed'], [i.roles.length, 'Affected roles'], [i.objectives.length, 'Objectives'], [i.activities.length, 'Activities'], [i.journeys.length, 'Journeys']];
   return (
     <div className="wrap page">
-      <nav className="crumbs" aria-label="Breadcrumb"><Link to="/initiatives">Initiatives</Link><span aria-hidden="true">/</span><span>{i.name}</span></nav>
+      <Crumbs init={i} trail={[]} />
       <div className="page-head">
         <div>
           <h1 className="heading-xl">{i.name}</h1>
@@ -52,6 +33,7 @@ function Overview() {
         </div>
         {cur && <Link className="btn btn-primary" to={`/i/${i.id}/steps/${cur.step.n}`}>Continue: step {cur.step.n} <Icon name="arrow" flip /></Link>}
       </div>
+      <InitTabs view={v} />
 
       <div className="two-col">
         <div className="stack">
@@ -113,10 +95,8 @@ function Step() {
   const i = v.row.data;
   return (
     <div className="wrap page">
-      <nav className="crumbs" aria-label="Breadcrumb">
-        <Link to="/initiatives">Initiatives</Link><span aria-hidden="true">/</span>
-        <Link to={`/i/${i.id}`}>{i.name}</Link><span aria-hidden="true">/</span><span>Step {n}</span>
-      </nav>
+      <Crumbs init={i} trail={[{ label: `Step ${n}` }]} />
+      <InitTabs view={v} />
       <div className="step-layout">
         <nav className="rail" aria-label="Steps">
           {v.stages.map(s => (
@@ -147,7 +127,13 @@ function Step() {
             </section>
           )}
 
-          <div className="alert info" role="note"><Icon name="info" /><div><b>The editor for this step is not built yet</b>This build checks each step against its rules and shows what is missing. Entering and changing the data arrives in a later stage of the build.</div></div>
+          {n === 11 ? (
+            <section className="card stack-sm">
+              <h2 className="heading-sm">This step is done in the Journey Builder</h2>
+              <p className="body-sm muted">Arrange milestones, modules and activities, set branches and assessments, then walk the path as a learner would.</p>
+              <div className="row"><Link className="btn btn-primary" to={`/i/${i.id}/journeys`}><Icon name="route" /> Open the journeys</Link><Link className="btn btn-outline" to={`/i/${i.id}/dap`}><Icon name="shield" /> DAP register</Link></div>
+            </section>
+          ) : <div className="alert info" role="note"><Icon name="info" /><div><b>The editor for this step is not built yet</b>This build checks each step against its rules and shows what is missing. Entering and changing the data arrives in a later stage of the build.</div></div>}
 
           <div className="step-foot">
             {n > 1 ? <Link className="btn btn-outline" to={`/i/${i.id}/steps/${n - 1}`}><Icon name="back" flip /> Step {n - 1}: {STEPS[n - 2].title}</Link> : <span />}

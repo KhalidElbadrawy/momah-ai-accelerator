@@ -151,19 +151,20 @@ export function permitLicensingInitiative(): Initiative {
 
   i.journeys = [
     { id: 'j-officer', title: 'Licensing Officer: working with the Permit & Licensing Agent', roleId: 'r-officer', audience: 'Licensing officers',
-      outcomes: 'Review permits with the agent, verify its output, and escalate exceptions.', language: 'English', version: 1, status: 'draft',
+      outcomes: 'Review permits with the agent, verify its output, and escalate exceptions.', language: 'English', version: 1, status: 'draft', cover: 'cover-officer', welcomeAudio: 'welcome',
+      welcome: 'Welcome to your learning journey for working with the Permit and Licensing Agent. Over five milestones, you will learn what the agent does, prepare for the new way of reviewing permits, practise in a safe environment, show what you can do, and build habits that last. Let\'s begin.',
       milestones: [
-        { id: 'ms-understand', title: 'Understand', outcome: 'Knows what the agent does and how to use it responsibly.', modules: [
+        { id: 'ms-understand', title: 'Understand', cover: 'understand', audio: 'understand', narration: 'Milestone one: Understand. Here you learn what the Permit and Licensing Agent can and cannot do, and how to use it responsibly.', outcome: 'Knows what the agent does and how to use it responsibly.', modules: [
           { id: 'mod-start', title: 'Where you are starting from', objectiveIds: ['o-fundamentals'], mandatory: false, nodeIds: ['n-check'] },
           { id: 'mod-foundations', title: 'Foundations', objectiveIds: ['o-fundamentals'], mandatory: false, nodeIds: ['n-fundamentals'] },
           { id: 'mod-responsible', title: 'Responsible use', objectiveIds: ['o-escalate'], mandatory: true, nodeIds: ['n-responsible', 'n-knowledge'] }] },
-        { id: 'ms-prepare', title: 'Prepare', outcome: 'Has seen the workflow and knows each human checkpoint.', modules: [
+        { id: 'ms-prepare', title: 'Prepare', cover: 'prepare', audio: 'prepare', narration: 'Milestone two: Prepare. You will watch the new review workflow, and get a job aid for checking the agent\'s output.', outcome: 'Has seen the workflow and knows each human checkpoint.', modules: [
           { id: 'mod-ready', title: 'Get ready', objectiveIds: ['o-workflow', 'o-verify'], mandatory: true, nodeIds: ['n-demo', 'n-jobaid', 'n-ack'] }] },
-        { id: 'ms-apply', title: 'Apply', outcome: 'Can carry out and verify a review in a safe environment.', modules: [
+        { id: 'ms-apply', title: 'Apply', cover: 'apply', audio: 'apply', narration: 'Milestone three: Apply. Practise reviewing permit applications in a sandbox, and verify what the agent recommends before you decide.', outcome: 'Can carry out and verify a review in a safe environment.', modules: [
           { id: 'mod-practise', title: 'Practise', objectiveIds: ['o-workflow', 'o-verify'], mandatory: true, nodeIds: ['n-lab', 'n-exercise', 'n-walkthrough'] }] },
-        { id: 'ms-demonstrate', title: 'Demonstrate', outcome: 'Shows the capability against a rubric.', modules: [
+        { id: 'ms-demonstrate', title: 'Demonstrate', cover: 'demonstrate', audio: 'demonstrate', narration: 'Milestone four: Demonstrate. Complete an applied permit review, assessed against a clear rubric.', outcome: 'Shows the capability against a rubric.', modules: [
           { id: 'mod-show', title: 'Show readiness', objectiveIds: ['o-verify', 'o-workflow', 'o-escalate'], mandatory: true, nodeIds: ['n-applied', 'n-case'] }] },
-        { id: 'ms-reinforce', title: 'Reinforce', outcome: 'Keeps the practice going on the job.', modules: [
+        { id: 'ms-reinforce', title: 'Reinforce', cover: 'reinforce', audio: 'reinforce', narration: 'Milestone five: Reinforce. Your supervisor, a checklist and a peer clinic help you keep the new practice going on the job.', outcome: 'Keeps the practice going on the job.', modules: [
           { id: 'mod-sustain', title: 'Keep it going', objectiveIds: ['o-verify'], mandatory: false, nodeIds: ['n-coaching', 'n-checklist', 'n-clinic'] }] }
       ],
       nodes: [
@@ -193,11 +194,11 @@ export function permitLicensingInitiative(): Initiative {
         pre('n-applied', 'n-coaching', 'passed')
       ] },
     { id: 'j-manager', title: 'Licensing Manager: overseeing AI-supported reviews', roleId: 'r-manager', audience: 'Licensing managers',
-      outcomes: 'Sample decisions for quality, decide escalations, and coach officers.', language: 'English', version: 1, status: 'draft',
+      outcomes: 'Sample decisions for quality, decide escalations, and coach officers.', language: 'English', version: 1, status: 'draft', cover: 'cover-manager',
       milestones: [
-        { id: 'ms-oversee', title: 'Oversee', outcome: 'Can review quality and decide exceptions.', modules: [
+        { id: 'ms-oversee', title: 'Oversee', cover: 'workshop', outcome: 'Can review quality and decide exceptions.', modules: [
           { id: 'mod-quality', title: 'Quality and exceptions', objectiveIds: ['o-sampling', 'o-decide'], mandatory: true, nodeIds: ['n-sampling', 'n-decisions'] }] },
-        { id: 'ms-lead', title: 'Lead', outcome: 'Supports officers in verifying AI output.', modules: [
+        { id: 'ms-lead', title: 'Lead', cover: 'coaching', outcome: 'Supports officers in verifying AI output.', modules: [
           { id: 'mod-coach', title: 'Coach others', objectiveIds: ['o-coach'], mandatory: false, nodeIds: ['n-coach'] }] }
       ],
       nodes: [

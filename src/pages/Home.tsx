@@ -22,8 +22,8 @@ const STAGES: [string, string][] = [
 ];
 
 const FEATURES: { icon: IconName; title: string; text: string; built: boolean }[] = [
-  { icon: 'route', title: 'An interactive learning journey', text: 'Milestones, modules, activities, prerequisites, branches and assessment gates on one canvas.', built: false },
-  { icon: 'eye', title: 'A learner preview', text: 'Walk the journey as a learner would. Progress and scores are simulated and labelled as such.', built: false },
+  { icon: 'route', title: 'An interactive learning journey', text: 'Milestones, modules, activities, prerequisites, branches and assessment gates on one canvas.', built: true },
+  { icon: 'eye', title: 'A learner preview', text: 'Walk the journey as a learner would. Progress and scores are simulated and labelled as such.', built: true },
   { icon: 'grid', title: 'Capability targets by role', text: 'The role and its tasks set the target. Evidence of current level sets the gap. Unknown stays unknown.', built: true },
   { icon: 'people', title: 'Adoption support, kept separate', text: 'Cohort evidence shapes coaching and reinforcement. It never changes the capability standard.', built: true },
   { icon: 'shield', title: 'DAP dependencies in the open', text: 'A guided walkthrough is shown as blocked, with its alternative, until the overlay is validated for that exact task.', built: true },
@@ -152,7 +152,7 @@ export function Home() {
                 <h3 className="heading-sm">{f.title}</h3>
                 <p>{f.text}</p>
                 {f.built
-                  ? <span className="tag"><Icon name="check" /> In this build, as rules and sample data</span>
+                  ? <span className="tag"><Icon name="check" /> In this build</span>
                   : <span className="tag neutral"><Icon name="progress" /> Not built yet</span>}
               </article>
             ))}

@@ -20,7 +20,7 @@ const MAX_BODY = 1024 * 1024;
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff', '.webp': 'image/webp', '.png': 'image/png',
-  '.mp4': 'video/mp4', '.vtt': 'text/vtt; charset=utf-8', '.json': 'application/json'
+  '.mp4': 'video/mp4', '.mp3': 'audio/mpeg', '.vtt': 'text/vtt; charset=utf-8', '.json': 'application/json'
 };
 // Everything the page loads comes from this server. Nothing is fetched from another site.
 const CSP = ["default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data:", "font-src 'self'",
@@ -144,12 +144,25 @@ export function createApp({ store, staticDir = path.resolve('dist'), writeLimit 
 }
 
 // Adds the synthetic demonstration solution and initiative, once per database.
+// When the demonstration itself gains content (SEED_REVISION), a database seeded with an older
+// revision is brought up to date once, and only if nobody has edited the demonstration there.
+const SEED_REVISION = 'demo_seed_r2';
 export async function seedDemo(store: Store): Promise<boolean> {
-  if (!(await store.claimSeed())) return false;
-  await store.solutions.save(PERMIT_SOLUTION.id, PERMIT_SOLUTION as unknown as Record<string, unknown>, null);
   const init = permitLicensingInitiative();
-  await store.initiatives.save(init.id, init as unknown as Record<string, unknown>, null);
-  return true;
+  if (await store.claimSeed()) {
+    await store.claimSeed(SEED_REVISION);
+    await store.solutions.save(PERMIT_SOLUTION.id, PERMIT_SOLUTION as unknown as Record<string, unknown>, null);
+    await store.initiatives.save(init.id, init as unknown as Record<string, unknown>, null);
+    return true;
+  }
+  if (await store.claimSeed(SEED_REVISION)) {
+    const cur = (await store.initiatives.list()).find(r => r.id === init.id);
+    if (cur && cur.version === 1) {
+      await store.initiatives.save(init.id, init as unknown as Record<string, unknown>, 1);
+      console.log('Synthetic demonstration data brought up to date.');
+    }
+  }
+  return false;
 }
 
 // With DATABASE_URL set, the server starts only once the database answers, so it never silently

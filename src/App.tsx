@@ -7,6 +7,10 @@ import { Dashboard } from './pages/Dashboard.tsx';
 import { Solutions } from './pages/Solutions.tsx';
 import { Initiatives, NewInitiative } from './pages/Initiatives.tsx';
 import { InitiativeOverview, StepPage } from './pages/Initiative.tsx';
+import { JourneyBuilderPage, JourneysPage } from './pages/Journeys.tsx';
+import { PreviewPage } from './pages/Preview.tsx';
+import { ManifestPage } from './pages/Manifest.tsx';
+import { DapPage } from './pages/Dap.tsx';
 
 // Rooms in the architecture that this build does not contain yet. Their addresses answer with an
 // explanation, not a broken page.
@@ -50,8 +54,11 @@ export function App() {
             <Route path="/initiatives/new" element={<NewInitiative />} />
             <Route path="/i/:id" element={<InitiativeOverview />} />
             <Route path="/i/:id/steps/:n" element={<StepPage />} />
-            <Route path="/i/:id/journeys/*" element={<Planned title="The Journey Builder" />} />
-            <Route path="/i/:id/dap" element={<Planned title="The DAP register" />} />
+            <Route path="/i/:id/journeys" element={<JourneysPage />} />
+            <Route path="/i/:id/journeys/:jid" element={<JourneyBuilderPage />} />
+            <Route path="/i/:id/journeys/:jid/preview" element={<PreviewPage />} />
+            <Route path="/i/:id/journeys/:jid/manifest" element={<ManifestPage />} />
+            <Route path="/i/:id/dap" element={<DapPage />} />
             <Route path="/i/:id/review" element={<Planned title="Design review" />} />
             <Route path="/packages" element={<Planned title="Packages" />} />
             <Route path="/settings" element={<Planned title="Settings" />} />

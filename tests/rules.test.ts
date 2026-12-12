@@ -142,3 +142,57 @@ describe('demonstration scenario', () => {
     expect(p.blockers).toEqual([]);
   });
 });
+
+// ---- Learner preview and manifest ----
+import { simulate, emptySim } from '../shared/rules/preview.ts';
+import { journeyManifest } from '../shared/manifest.ts';
+import { DEFAULT_TAXONOMY as TAX } from '../shared/taxonomy.ts';
+import { permitLicensingInitiative as seedInit } from '../shared/seed/permitLicensing.ts';
+
+describe('learner preview (simulated)', () => {
+  const i = seedInit(); const j = i.journeys[0];
+  it('starts with only the first item open', () => {
+    const p = simulate(j, i.dap, emptySim());
+    expect(p.views.get('n-check')!.status).toBe('available');
+    expect(p.views.get('n-fundamentals')!.status).toBe('locked');
+    expect(p.next).toBe('n-check');
+  });
+  it('shows a DAP-blocked item as blocked, with its alternative', () => {
+    const v = simulate(j, i.dap, emptySim()).views.get('n-walkthrough')!;
+    expect(v.status).toBe('blocked');
+    expect(v.fallbackId).toBe('n-lab');
+    expect(v.reason).toMatch(/planned/i);
+  });
+  it('a fast track opens the mandatory scenario and makes the optional module skippable, never the mandatory one', () => {
+    const p = simulate(j, i.dap, { done: ['n-check'], failed: [], meets: ['ai-fundamentals'] });
+    expect(p.views.get('n-responsible')!.status).toBe('available');
+    expect(p.views.get('n-responsible')!.viaBranch).toBe(true);
+    expect(p.views.get('n-fundamentals')!.status).toBe('bypassed');
+    expect(p.views.get('n-knowledge')!.status).toBe('locked');
+  });
+  it('without the fast track the same learner must take the foundations first', () => {
+    const p = simulate(j, i.dap, { done: ['n-check'], failed: [], meets: [] });
+    expect(p.views.get('n-responsible')!.status).toBe('locked');
+  });
+  it('is complete when every deliverable mandatory item is done', () => {
+    const all = j.nodes.filter(n => n.mandatory).map(n => n.id);
+    expect(simulate(j, i.dap, { done: all, failed: [], meets: [] }).complete).toBe(true);
+    expect(simulate(j, i.dap, { done: all.slice(1), failed: [], meets: [] }).complete).toBe(false);
+  });
+});
+
+describe('journey manifest', () => {
+  const i = seedInit(); const m = journeyManifest(i, i.journeys[0], TAX, { recordVersion: 3, now: new Date('2026-01-01') });
+  it('is versioned, labelled synthetic and says it is design only', () => {
+    expect(m.manifestVersion).toBe(1); expect(m.synthetic).toBe(true); expect(m.notice).toMatch(/Design only/);
+    expect(m.initiative.recordVersion).toBe(3);
+  });
+  it('traces every item to its objectives and reports DAP readiness with the alternative', () => {
+    const items = m.milestones.flatMap(x => x.modules.flatMap(y => y.items));
+    expect(items).toHaveLength(15);
+    const w = items.find(x => x.id === 'n-walkthrough')!;
+    expect(w.dap).toMatchObject({ deliveryReady: false, fallbackItemId: 'n-lab' });
+    expect(items.find(x => x.id === 'n-applied')!.objectives.map(o => o.id)).toEqual(['o-verify', 'o-workflow']);
+    expect(m.validation.ok).toBe(true);
+  });
+});

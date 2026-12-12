@@ -26,7 +26,7 @@ export interface Store {
   initiatives: Collection;
   solutions: Collection;
   // True the first time only, so demonstration data is seeded once and never re-created after deletion.
-  claimSeed(): Promise<boolean>;
+  claimSeed(key?: string): Promise<boolean>;
   health(): Promise<boolean>;
   close(): Promise<void>;
 }
@@ -66,10 +66,10 @@ function memoryCollection(): Collection {
 }
 
 export function memoryStore(): Store {
-  let seeded = false;
+  const seeded = new Set<string>();
   return {
     kind: 'memory', initiatives: memoryCollection(), solutions: memoryCollection(),
-    async claimSeed() { if (seeded) return false; seeded = true; return true; },
+    async claimSeed(key = 'demo_seeded') { if (seeded.has(key)) return false; seeded.add(key); return true; },
     async health() { return true; },
     async close() {}
   };
@@ -161,7 +161,7 @@ export async function postgresStore(url: string, env: NodeJS.ProcessEnv = proces
 
   return {
     kind: 'postgres', initiatives: pgCollection(pool, 'initiatives'), solutions: pgCollection(pool, 'solutions'),
-    async claimSeed() { return ((await pool.query(`INSERT INTO app_meta (key, value) VALUES ('demo_seeded', 'yes') ON CONFLICT (key) DO NOTHING`)).rowCount ?? 0) > 0; },
+    async claimSeed(key = 'demo_seeded') { return ((await pool.query(`INSERT INTO app_meta (key, value) VALUES ($1, 'yes') ON CONFLICT (key) DO NOTHING`, [key])).rowCount ?? 0) > 0; },
     async health() { await pool.query('SELECT 1'); return true; },
     async close() { clearInterval(timer); await pool.end(); }
   };

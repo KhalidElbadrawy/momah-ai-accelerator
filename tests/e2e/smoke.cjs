@@ -62,13 +62,68 @@ const ok = (cond, label) => { if (!cond) throw new Error(`FAILED: ${label}`); co
     errors.length = 0;   // the refused save above logs a 409 in the browser, as intended
     await page.evaluate(id => fetch(`/api/initiatives/${id}`, { method: 'DELETE', headers: { 'x-momah-request': '1' } }), stale.id);
 
+    // The acceptance scenario for the interface: resume, edit a journey, preview a branch, and find
+    // the DAP-blocked activity and its alternative, all without any export.
+    const J = `${BASE}/i/demo-permit-licensing/journeys`;
+    await page.goto(`${BASE}/i/demo-permit-licensing/steps/11`, { waitUntil: 'networkidle' });
+    await page.getByRole('link', { name: /Open the journeys/ }).click();
+    await page.getByRole('heading', { name: 'Journeys', exact: true }).waitFor();
+    ok(await page.getByText('1 DAP-blocked').isVisible(), 'the journey list flags the DAP-blocked journey');
+    await page.getByRole('link', { name: /Open builder/ }).first().click();
+    await page.getByRole('list', { name: 'Milestones' }).waitFor();
+    ok(await page.getByText('Journey checks pass').isVisible(), 'the builder shows the journey checks');
+    ok(await page.locator('.node.is-blocked').getByText(/Blocked by DAP/).isVisible(), 'the builder marks the blocked item');
+    ok(await page.locator('.node.is-blocked').getByText('Sandbox review lab').first().isVisible(), 'the builder names the alternative');
+
+    const order = () => page.locator('.lane').nth(1).locator('.node-text b').allTextContents();
+    const before = await order();
+    await page.getByRole('button', { name: 'Move Workflow demonstration down' }).focus();
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(t => document.querySelectorAll('.lane')[1].querySelectorAll('.node-text b')[0].textContent !== t, before[0]);
+    ok((await order())[1] === before[0], 'an item is reordered from the keyboard');
+    await page.getByRole('button', { name: 'Move Workflow demonstration up' }).click();
+    await page.waitForFunction(t => document.querySelectorAll('.lane')[1].querySelectorAll('.node-text b')[0].textContent === t, before[0]);
+
+    await page.getByRole('button', { name: 'Edit Verification job aid' }).click();
+    const title = page.getByRole('dialog').getByLabel('Title');
+    await title.fill('Verification job aid (edited)');
+    await page.keyboard.press('Escape');
+    ok(await page.getByRole('button', { name: 'Edit Verification job aid (edited)' }).isVisible(), 'an item is edited in the side panel');
+    await page.waitForTimeout(1200);
+    await page.reload({ waitUntil: 'networkidle' });
+    ok(await page.getByRole('button', { name: 'Edit Verification job aid (edited)' }).isVisible(), 'the edit is saved and survives a reload');
+    await page.getByRole('button', { name: 'Edit Verification job aid (edited)' }).click();
+    await page.getByRole('dialog').getByLabel('Title').fill('Verification job aid');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(1200);
+
+    await page.getByRole('link', { name: /Preview as learner/ }).click();
+    await page.getByText('Learner preview.').waitFor();
+    ok(await page.getByText(/are simulated/).isVisible(), 'the preview says progress is simulated');
+    const side = page.getByRole('complementary', { name: 'Your path' });
+    ok(await side.locator('.lp-item.s-locked', { hasText: 'Responsible use scenario' }).count() === 1, 'an item waits for its prerequisite');
+    await page.getByLabel(/Simulate a fast track/).check();
+    await side.getByRole('button', { name: /Prior proficiency check/ }).click();
+    await page.getByRole('button', { name: 'Simulate a pass' }).click();
+    ok(await side.locator('.lp-item.s-locked', { hasText: 'Responsible use scenario' }).count() === 0, 'the fast-track branch opens the next mandatory item');
+    ok(await side.locator('.lp-item.s-bypassed').count() > 0, 'the branch marks what it lets the learner skip');
+    await side.getByRole('button', { name: /Guided walkthrough in the live workflow/ }).click();
+    await page.locator('.lp-fallback').waitFor();
+    ok(await page.getByText('Not available yet').first().isVisible(), 'the preview shows the blocked DAP activity');
+    ok(await page.getByText('Your alternative').isVisible() && await page.locator('.lp-fallback').getByText('Sandbox review lab').first().isVisible(), 'the preview offers the alternative');
+
+    await page.goto(`${J}/j-officer/manifest`, { waitUntil: 'networkidle' });
+    ok(await page.getByText('"momah.journey-manifest"').isVisible(), 'the journey manifest is shown as JSON');
+    await page.goto(`${BASE}/i/demo-permit-licensing/dap`, { waitUntil: 'networkidle' });
+    ok(await page.getByText('Not delivery-ready').isVisible(), 'the DAP register says why the record is not delivery-ready');
+
     await page.goto(`${BASE}/i/does-not-exist`, { waitUntil: 'networkidle' });
     ok(await page.getByText('This initiative could not be found').isVisible(), 'a missing initiative explains itself');
     await page.goto(`${BASE}/packages`, { waitUntil: 'networkidle' });
     ok(await page.getByText('Packages is not built yet').isVisible(), 'a planned room explains that it is not built');
 
     const phone = await browser.newPage({ viewport: { width: 390, height: 800 } });
-    for (const p of ['/home', '/dashboard', '/initiatives', '/i/demo-permit-licensing', '/i/demo-permit-licensing/steps/11']) {
+    for (const p of ['/home', '/dashboard', '/initiatives', '/i/demo-permit-licensing', '/i/demo-permit-licensing/steps/11', '/i/demo-permit-licensing/journeys', '/i/demo-permit-licensing/journeys/j-officer', '/i/demo-permit-licensing/journeys/j-officer/preview', '/i/demo-permit-licensing/journeys/j-officer/manifest', '/i/demo-permit-licensing/dap']) {
       await phone.goto(BASE + p, { waitUntil: 'networkidle' });
       ok(await phone.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `no sideways scrolling on a phone: ${p}`);
     }

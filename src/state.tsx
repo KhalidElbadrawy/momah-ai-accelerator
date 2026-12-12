@@ -18,6 +18,9 @@ interface AppState {
   taxonomy: typeof DEFAULT_TAXONOMY;
   reload: () => Promise<void>;
   saveInitiative: (data: Initiative, baseVersion: number | null) => Promise<boolean>;
+  // Change an initiative in place. The screen updates at once; the save follows shortly after and
+  // changes made while a save is in flight are sent in the next one.
+  updateInitiative: (id: string, change: (draft: Initiative) => void) => void;
   deleteInitiative: (id: string) => Promise<boolean>;
   restoreInitiative: (id: string) => Promise<boolean>;
 }
@@ -34,7 +37,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [status, setStatus] = useState<Status | null>(null);
   const [solutions, setSolutions] = useState<Row<Solution>[]>([]);
-  const [initiatives, setInitiatives] = useState<Row<Initiative>[]>([]);
+  const [initiatives, setInitiativesState] = useState<Row<Initiative>[]>([]);
+  // A mirror of the list that is current the moment it changes, so queued saves read the latest data.
+  const rows = useRef<Row<Initiative>[]>([]);
+  const setInitiatives = useCallback((next: Row<Initiative>[] | ((list: Row<Initiative>[]) => Row<Initiative>[])) => {
+    rows.current = typeof next === 'function' ? next(rows.current) : next;
+    setInitiativesState(rows.current);
+  }, []);
+  const flushing = useRef(new Set<string>());
+  const timers = useRef(new Map<string, number>());
   const [deleted, setDeleted] = useState<DeletedRow[]>([]);
   const [save, setSave] = useState<SaveState>({ kind: 'idle' });
   const savedTimer = useRef<number | undefined>(undefined);
@@ -47,7 +58,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     } catch (e) {
       setLoadError(errorMessage(e));
     } finally { setLoading(false); }
-  }, []);
+  }, [setInitiatives]);
   useEffect(() => { reload(); }, [reload]);
 
   // Every write goes through here so the header can show Saving, Saved or Not saved.
@@ -71,24 +82,56 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const { version } = await api.save('initiatives', data.id, data, baseVersion);
     const row: Row<Initiative> = { id: data.id, version, data, updatedAt: new Date().toISOString() };
     setInitiatives(list => [row, ...list.filter(x => x.id !== data.id)]);
-  }), [run]);
+  }), [run, setInitiatives]);
+
+  const flush = useCallback(async (id: string) => {
+    if (flushing.current.has(id)) return;
+    flushing.current.add(id);
+    window.clearTimeout(savedTimer.current);
+    setSave({ kind: 'saving' });
+    try {
+      for (;;) {
+        const row = rows.current.find(r => r.id === id);
+        if (!row) break;
+        const sent = row.data;
+        const { version } = await api.save('initiatives', id, sent, row.version);
+        setInitiatives(list => list.map(r => r.id === id ? { ...r, version, updatedAt: new Date().toISOString() } : r));
+        if (rows.current.find(r => r.id === id)?.data === sent) break;
+      }
+      setSave({ kind: 'saved' });
+      savedTimer.current = window.setTimeout(() => setSave({ kind: 'idle' }), 4000);
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'conflict') await reload();
+      setSave({ kind: 'error', message: errorMessage(e) });
+    } finally { flushing.current.delete(id); }
+  }, [reload, setInitiatives]);
+
+  const updateInitiative = useCallback((id: string, change: (draft: Initiative) => void) => {
+    const row = rows.current.find(r => r.id === id);
+    if (!row) return;
+    const draft = structuredClone(row.data);
+    change(draft);
+    setInitiatives(list => list.map(r => r.id === id ? { ...r, data: draft } : r));
+    window.clearTimeout(timers.current.get(id));
+    timers.current.set(id, window.setTimeout(() => flush(id), 500));
+  }, [flush, setInitiatives]);
 
   const deleteInitiative = useCallback((id: string) => run(async () => {
     await api.remove('initiatives', id);
     setInitiatives(list => list.filter(x => x.id !== id));
     setDeleted(await api.deleted('initiatives'));
-  }), [run]);
+  }), [run, setInitiatives]);
 
   const restoreInitiative = useCallback((id: string) => run(async () => {
     const item = await api.restore<Initiative>('initiatives', id);
     setInitiatives(list => [item, ...list.filter(x => x.id !== id)]);
     setDeleted(list => list.filter(x => x.id !== id));
-  }), [run]);
+  }), [run, setInitiatives]);
 
   const value = useMemo<AppState>(() => ({
     loading, loadError, status, solutions, initiatives, deleted, save, taxonomy: DEFAULT_TAXONOMY,
-    reload, saveInitiative, deleteInitiative, restoreInitiative
-  }), [loading, loadError, status, solutions, initiatives, deleted, save, reload, saveInitiative, deleteInitiative, restoreInitiative]);
+    reload, saveInitiative, updateInitiative, deleteInitiative, restoreInitiative
+  }), [updateInitiative, loading, loadError, status, solutions, initiatives, deleted, save, reload, saveInitiative, deleteInitiative, restoreInitiative]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
