@@ -355,8 +355,81 @@ const ok = (cond, label) => { if (!cond) throw new Error(`FAILED: ${label}`); co
     await page.goto(`${BASE}/personas#survey`, { waitUntil: 'networkidle' });
     ok(await page.getByText('Adoption pulse survey · version 2').isVisible() && await page.getByText('Open and using, advocacy 4.2 or more').isVisible(), 'a changed cut-off is saved as a new version and used by the survey');
 
+    // ---- Importing from files ----
+    const D = `${BASE}/i/demo-permit-licensing/steps/`;
+    const drawer = page.locator('.drawer');
+    const give = async (name, text, mimeType = 'text/csv') => { await drawer.locator('input[type=file]').setInputFiles({ name, mimeType, buffer: Buffer.from(text) }); await page.waitForTimeout(400); };
+    await page.goto(D + '2', { waitUntil: 'networkidle' });
+    ok(await page.getByText('Entered in this studio').first().isVisible(), 'an item typed in says it was entered in this studio');
+    await page.getByRole('button', { name: 'Import process steps' }).click();
+    ok(await drawer.getByText('Spreadsheets are read on this device.').isVisible(), 'the import panel says spreadsheets are read on the device');
+    ok(await drawer.getByText('Documents cannot be read right now.').isVisible(), 'with AI off the panel says why documents cannot be read');
+    const [tpl] = await Promise.all([page.waitForEvent('download'), drawer.getByRole('button', { name: 'Download the template' }).click()]);
+    ok(tpl.suggestedFilename() === 'template-tasks.csv', 'the template downloads');
+    await give('steps.csv', 'Process,Task,Future state\nLicensing,File the decision record,The agent files it\nLicensing,Review a permit application,again\nLicensing,,nameless\n');
+    await drawer.getByText('1 item can be added and 2 rows do not fit.').waitFor();
+    ok(await drawer.getByText(/A task named “Review a permit application” is already recorded/).isVisible(), 'a row that does not fit is listed with the reason');
+    ok(await drawer.getByText('Source: row 2').isVisible(), 'each proposal shows the row it came from');
+    await drawer.getByRole('button', { name: /^Dismiss/ }).click();
+    ok(await drawer.getByRole('button', { name: /^Add 0 process steps/ }).isDisabled(), 'a dismissed proposal is not added');
+    await drawer.getByRole('button', { name: /^Accept/ }).click();
+    await drawer.getByRole('button', { name: 'Fix this row' }).last().click();
+    await drawer.getByLabel('Task (required)').fill('Notify the applicant');
+    await drawer.getByText('2 items can be added and 1 row does not fit.').waitFor();
+    ok(true, 'a row that did not fit can be fixed in the panel and is placed by the same rules');
+    await drawer.getByRole('button', { name: /^Add 2 process steps/ }).click();
+    await page.getByText('2 process steps added from steps.csv.').waitFor();
+    ok(await page.getByText('Imported from steps.csv').first().isVisible(), 'an imported item shows the file it came from');
+    await page.getByRole('button', { name: 'Import process steps' }).click();
+    await give('scan.pdf', '%PDF-1.7 /Type /Page', 'application/pdf');
+    ok(await drawer.getByText(/Rafeeq cannot read documents: no AI key has been set/).isVisible(), 'a document dropped with AI off is refused with the reason');
+    await give('notes.rtf', 'hello', 'application/rtf');
+    ok(await drawer.getByText(/That kind of file cannot be read/).isVisible(), 'an unknown kind of file is refused');
+    await page.keyboard.press('Escape');
+    const r1 = await page.request.post(`${BASE}/api/rafeeq/read/tasks`, { headers: { 'x-momah-request': '1', 'content-type': 'application/octet-stream', 'x-file-name': 'a.pdf' }, data: Buffer.from('%PDF-1.7') });
+    const refused = [r1.status(), (await r1.json()).error];
+    ok(refused[0] === 409 && refused[1] === 'ai_off', 'the server refuses to read a document when AI is off');
+    const bare = (await page.request.post(`${BASE}/api/rafeeq/read/tasks`, { data: 'x' })).status();
+    ok(bare === 403, 'the document endpoint refuses a request that does not come from the site');
+
+    await page.goto(D + '6', { waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: 'Import current capability' }).click();
+    await give('levels.csv', 'Role,Domain,Current level,Evidence method,Evidence date\nLicensing Manager,AI Leadership,Mastery,,\n');
+    ok(await drawer.getByText(/Without both, the level stays Unknown/).isVisible(), 'a level without evidence is not taken: it stays Unknown');
+    await page.keyboard.press('Escape');
+
+    await page.goto(D + '3', { waitUntil: 'networkidle' });
+    ok(await page.getByText('No assessment from the Change Management Studio yet').isVisible(), 'the change step says no assessment has been imported');
+    const cms = v => JSON.stringify({ kind: 'momah.change-impact-assessment', version: v.version, assessedOn: v.on, impacts: [{ ref: 'CI-001', task: 'Review a permit application', role: 'Licensing Officer', description: 'Officers verify an AI draft', severity: v.sev, barrier: 'Trust in the draft is low' }], personaMix: [{ ref: 'PM-01', cohort: 'Licensing officers, Riyadh', role: 'Licensing Officer', skeptics: 60, learners: 30, practitioners: 0, roleModels: 10, evidence: 'Pulse survey, 42 of 60 answered' }] });
+    await page.getByRole('button', { name: 'Import an assessment file' }).click();
+    ok(await drawer.getByText('No live connection.').isVisible(), 'the panel says there is no live connection to the Change Management Studio');
+    await give('wrong.json', '{"kind":"other"}', 'application/json');
+    ok(await drawer.getByText(/This is not a Change Management Studio assessment file/).isVisible(), 'a file of another kind is refused');
+    await give('cms-v1.json', cms({ version: '1', on: '2026-12-01', sev: 'high' }), 'application/json');
+    await drawer.getByRole('button', { name: /^Take 2 items/ }).click();
+    await page.getByText('Change Management Studio assessment, version 1').waitFor();
+    ok(await page.getByText(/This is a snapshot, not a live feed/).isVisible(), 'the source is shown as a snapshot with its version and date');
+    ok(await page.getByText('From the Change Management Studio').first().isVisible(), 'an item from the assessment is marked with its source');
+    await page.getByRole('button', { name: 'Import a newer assessment' }).click();
+    await give('cms-v2.json', cms({ version: '2', on: '2027-01-10', sev: 'medium' }), 'application/json');
+    ok(await drawer.getByText('Updates an item').isVisible(), 'a newer assessment updates the item it changed');
+    ok(await drawer.getByText('Already recorded and unchanged.').isVisible(), 'an unchanged entry is not imported twice');
+    await drawer.getByRole('button', { name: 'Choose another file' }).click();
+    await give('cms-old.json', cms({ version: '0', on: '2026-01-01', sev: 'low' }), 'application/json');
+    ok(await drawer.getByText('This file is older than the one already imported').isVisible(), 'an older assessment is flagged before it is taken');
+    await page.keyboard.press('Escape');
+    await page.goto(D + '7', { waitUntil: 'networkidle' });
+    ok(await page.getByRole('button', { name: /Licensing officers, Riyadh/ }).isVisible(), 'the persona mix from the assessment is on the adoption step');
+
+    await page.goto(D + '1', { waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: 'Import a solution profile' }).click();
+    await give('profile.csv', 'Field,Value\nOwner,Licensing Directorate\nBudget,10\n');
+    ok(await drawer.getByText(/“Budget” is not a field of the solution profile/).isVisible(), 'a solution profile row that does not fit is listed');
+    await drawer.getByRole('button', { name: /^Fill the form with 1 value/ }).click();
+    ok(await page.getByLabel('Owner', { exact: true }).inputValue() === 'Licensing Directorate', 'the solution form is filled from the profile and not saved by the import');
+
     const phone = await browser.newPage({ viewport: { width: 390, height: 800 } });
-    for (const p of ['/personas', '/i/demo-permit-licensing/steps/7', '/i/demo-permit-licensing/journeys/j-officer', '/home', '/dashboard', '/initiatives', '/i/demo-permit-licensing/summary', '/i/demo-permit-licensing/steps/5', '/i/demo-permit-licensing/steps/6', '/i/demo-permit-licensing/steps/8', '/i/demo-permit-licensing/steps/4', '/framework', '/i/demo-permit-licensing/document', '/i/demo-permit-licensing/journeys', '/i/demo-permit-licensing/journeys/j-officer', '/i/demo-permit-licensing/journeys/j-officer/preview', '/i/demo-permit-licensing/journeys/j-officer/manifest', '/i/demo-permit-licensing/dap', '/i/demo-permit-licensing/steps/5', '/i/demo-permit-licensing/steps/8', '/i/demo-permit-licensing/review', '/i/demo-permit-licensing/handoff', '/i/demo-permit-licensing/document', '/packages', '/solutions', '/settings', '/help']) {
+    for (const p of ['/personas', '/i/demo-permit-licensing/steps/7', '/i/demo-permit-licensing/journeys/j-officer', '/home', '/dashboard', '/initiatives', '/i/demo-permit-licensing/summary', '/i/demo-permit-licensing/steps/2', '/i/demo-permit-licensing/steps/3', '/i/demo-permit-licensing/steps/5', '/i/demo-permit-licensing/steps/6', '/i/demo-permit-licensing/steps/8', '/i/demo-permit-licensing/steps/4', '/framework', '/i/demo-permit-licensing/document', '/i/demo-permit-licensing/journeys', '/i/demo-permit-licensing/journeys/j-officer', '/i/demo-permit-licensing/journeys/j-officer/preview', '/i/demo-permit-licensing/journeys/j-officer/manifest', '/i/demo-permit-licensing/dap', '/i/demo-permit-licensing/steps/5', '/i/demo-permit-licensing/steps/8', '/i/demo-permit-licensing/review', '/i/demo-permit-licensing/handoff', '/i/demo-permit-licensing/document', '/packages', '/solutions', '/settings', '/help']) {
       await phone.goto(BASE + p, { waitUntil: 'networkidle' });
       ok(await phone.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `no sideways scrolling on a phone: ${p}`);
     }

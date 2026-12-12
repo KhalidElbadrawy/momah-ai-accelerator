@@ -7,13 +7,15 @@ import { AdoptionStep } from './AdoptionStep.tsx';
 import { ArchitectureStep, Looks } from './ArchitectureStep.tsx';
 import { ArchStrip } from '../components/Architecture.tsx';
 import { STARTER_USER_TYPES, applyUserType, draftObjective } from '../../shared/rules/architecture.ts';
+import { ChangeStudio, ImportButton, OriginTag, SolutionImport } from '../components/Import.tsx';
+import { originLabel } from '../../shared/import.ts';
 import { Icon, type IconName } from '../components/Icon.tsx';
 import { Check, ConfirmDelete, Drawer, Multi, Num, Select, Text } from '../components/Form.tsx';
 import { useApp, useTaxonomy } from '../state.tsx';
 import { newId, type InitiativeView } from '../view.ts';
 import {
   DAP_MODALITIES, MODALITIES, type Activity, type ChangeImpact, type Confidence, type EvidenceDesign,
-  type Initiative, type Intervention, type LevelId, type Modality, type Objective, type Provenance, type Reinforcement,
+  type Initiative, type Intervention, type LevelId, type Modality, type Objective, type Origin, type Provenance, type Reinforcement,
   type Role, type Solution, type SolutionRole, type Task, type Taxonomy, type UserType
 } from '../../shared/model.ts';
 import { MODALITY_NAMES, PRIORITY_NAMES, SEVERITY_NAMES, minutes } from '../../shared/names.ts';
@@ -69,13 +71,15 @@ export function ReviewNote({ ctx, flag }: { ctx: Ctx; flag: ReviewFlag }) {
 }
 
 interface Card { title: string; sub?: string; tags?: ReactNode }
-export function Records<T extends { id: string }>({ ctx, kind, list, noun, icon, intro, empty, make, blocked, card, form, extra, filter, filterNote }: {
+export function Records<T extends { id: string }>({ ctx, kind, list, noun, icon, intro, empty, make, blocked, card, form, extra, filter, filterNote, tools, above }: {
   ctx: Ctx; kind: Kind; list: keyof Initiative; noun: string; icon: IconName; intro?: ReactNode; empty: string;
   make: () => T; blocked?: string; card: (item: T) => Card;
   form: (item: T, set: (change: (item: T) => void) => void) => ReactNode;
   extra?: (open: (item: T) => void) => ReactNode;
   // Shows only some of the items, with a line that says so and how to see them all.
   filter?: (item: T) => boolean; filterNote?: ReactNode;
+  // Other ways to add items, shown beside the Add button. A list that has them shows where each item came from.
+  tools?: ReactNode; above?: ReactNode;
 }) {
   const every = ctx.init[list] as unknown as T[];
   const items = filter ? every.filter(filter) : every;
@@ -89,6 +93,7 @@ export function Records<T extends { id: string }>({ ctx, kind, list, noun, icon,
   return (
     <section className="stack-sm" aria-label={`${noun} list`}>
       {intro}
+      {above}
       {extra?.(add)}
       {filter && filterNote}
       {items.length === 0 ? (
@@ -104,7 +109,7 @@ export function Records<T extends { id: string }>({ ctx, kind, list, noun, icon,
                   <span className="rec-text">
                     <b>{c.title}</b>
                     {c.sub && <small>{c.sub}</small>}
-                    <span className="node-tags">{f && <span className="tag warn"><Icon name="warn" /> Needs review</span>}{c.tags}</span>
+                    <span className="node-tags">{f && <span className="tag warn"><Icon name="warn" /> Needs review</span>}{c.tags}{tools && <OriginTag origin={(item as { origin?: Origin }).origin} />}</span>
                   </span>
                   <Icon name="edit" />
                 </button>
@@ -114,13 +119,17 @@ export function Records<T extends { id: string }>({ ctx, kind, list, noun, icon,
         </ul>
       )}
       <div>
-        <button className="btn btn-primary" type="button" disabled={!!blocked} onClick={() => add(make())}><Icon name="plus" /> Add {noun}</button>
+        <div className="rec-tools">
+          <button className="btn btn-primary" type="button" disabled={!!blocked} onClick={() => add(make())}><Icon name="plus" /> Add {noun}</button>
+          {tools}
+        </div>
         {blocked && <p className="body-sm faint" style={{ marginBlockStart: 8 }}>{blocked}</p>}
       </div>
       <Drawer open={!!cur} kicker={noun.charAt(0).toUpperCase() + noun.slice(1)} title={cur ? card(cur).title : ''} onClose={() => setSel(null)}
         footer={<button className="btn btn-primary" type="button" onClick={() => setSel(null)}>Done</button>}>
         {cur && <>
           {flag && <ReviewNote ctx={ctx} flag={flag} />}
+          {tools && (cur as { origin?: Origin }).origin && <p className="body-sm muted imp-origin"><Icon name="file" /> {originLabel((cur as { origin?: Origin }).origin!)}. Editing it here does not change the file it came from.</p>}
           {form(cur, change => editItem<T>(ctx, kind, list, cur.id, change))}
           <div className="editor-section">
             <ConfirmDelete label={`Delete this ${noun}`} what={`Items built on this ${noun} will be marked Needs review.`}
@@ -170,6 +179,7 @@ export function SolutionForm({ start, version, onSaved }: { start: Solution; ver
   };
   return (
     <form className="stack-sm" onSubmit={e => { e.preventDefault(); if (valid) save(); }}>
+      <SolutionImport onFill={patch => { setS(x => ({ ...x, ...patch })); if (patch.expectedUsers) setUsers(patch.expectedUsers.join(', ')); }} />
       <Text label="Solution name" required value={s.name} onChange={v => set('name', v)} />
       <div className="grid-2">
         <Text label="Sector" required value={s.sector} onChange={v => set('sector', v)} />
@@ -276,7 +286,7 @@ export function StepEditor({ n, init, view, update }: { n: number; init: Initiat
     case 1: return <SolutionStep ctx={ctx} />;
 
     case 2: return (
-      <Records<Task> ctx={ctx} kind="task" list="tasks" noun="task" icon="route"
+      <Records<Task> ctx={ctx} kind="task" list="tasks" noun="task" icon="route" tools={<ImportButton ctx={ctx} kind="tasks" />}
         empty="Add each task the AI solution changes: how it is done today, how it will be done, where the AI acts and where a person must check."
         make={() => ({ id: newId('t'), process: '', name: '', currentState: '', futureState: '', aiTouchpoint: '', humanCheckpoint: '', exception: '', expectedOutcome: '', provenance: { source: '', validation: 'provisional' } })}
         card={t => ({ title: or(t.name, 'Unnamed task'), sub: [t.process, t.aiTouchpoint && `AI: ${short(t.aiTouchpoint, 60)}`].filter(Boolean).join(' · '), tags: provTag(t.provenance) })}
@@ -294,7 +304,7 @@ export function StepEditor({ n, init, view, update }: { n: number; init: Initiat
     );
 
     case 3: return (
-      <Records<ChangeImpact> ctx={ctx} kind="impact" list="impacts" noun="change impact" icon="warn"
+      <Records<ChangeImpact> ctx={ctx} kind="impact" list="impacts" noun="change impact" icon="warn" above={<ChangeStudio ctx={ctx} />} tools={init.tasks.length > 0 && <ImportButton ctx={ctx} kind="impacts" />}
         blocked={need(init.tasks.length > 0, 'Add a task in “Business process and value” first: every change impact belongs to a task.')}
         empty="Record what changes for people on each task, how severe it is, and what might get in the way."
         make={() => ({ id: newId('ci'), taskId: init.tasks[0].id, roleId: null, description: '', severity: 'medium', barrier: '', provenance: { source: '', validation: 'provisional' } })}
@@ -324,7 +334,7 @@ export function StepEditor({ n, init, view, update }: { n: number; init: Initiat
         setSaid(ut ? `${sr.name} added as ${ut.name}. Its default levels are in the capability architecture, to confirm.` : `${sr.name} added.`);
       };
       return (
-        <Records<Role> ctx={ctx} kind="role" list="roles" noun="role" icon="people"
+        <Records<Role> ctx={ctx} kind="role" list="roles" noun="role" icon="people" tools={<ImportButton ctx={ctx} kind="roles" />}
           empty="Add each role whose work changes, and link it to the tasks it performs."
           make={() => ({ id: newId('r'), name: '', function: '', cohort: '', taskLinks: [], userTypeId: null })}
           extra={add => <>
@@ -459,7 +469,7 @@ export function StepEditor({ n, init, view, update }: { n: number; init: Initiat
     );
 
     case 10: return (
-      <Records<Activity> ctx={ctx} kind="activity" list="activities" noun="activity" icon="book" intro={<ArchStrip init={init} taxonomy={taxonomy} />}
+      <Records<Activity> ctx={ctx} kind="activity" list="activities" noun="activity" icon="book" tools={<ImportButton ctx={ctx} kind="activities" />} intro={<ArchStrip init={init} taxonomy={taxonomy} />}
         empty="Add the learning activities that deliver the chosen modes. Each activity names the objectives it serves."
         make={() => ({ id: newId('a'), title: '', type: 'elearning', level: 'awareness', roleIds: [], objectiveIds: [], durationMin: 15, assetUrl: '', language: 'English', owner: '', status: 'draft' })}
         card={a => ({ title: or(a.title, 'Untitled activity'), sub: `${MODALITY_NAMES[a.type]} · ${levelName(taxonomy, a.level)} · ${minutes(a.durationMin)}`, tags: <><span className={`tag ${a.status === 'ready' ? '' : 'neutral'}`}>{a.status === 'ready' ? 'Ready' : 'Draft'}</span>{a.objectiveIds.length === 0 ? <span className="tag warn"><Icon name="warn" /> No objective</span> : <span className="tag neutral">{a.objectiveIds.length} objective{a.objectiveIds.length === 1 ? '' : 's'}</span>}</> })}

@@ -20,7 +20,9 @@ import { randomUUID } from 'node:crypto';
 import { ADOPTION_ID, adoptionProblem, type AdoptionRecord } from '../shared/adoption.ts';
 import { TAXONOMY_ID, startingRecord, taxonomyAt, taxonomyProblem, type TaxonomyRecord } from '../shared/taxonomy.ts';
 import type { Initiative, Solution } from '../shared/model.ts';
-import { MAX_SPEECH_CHARS, draftJourney, rafeeqStatus, speak, suggestScene, writeNarration } from './rafeeq.ts';
+import { MAX_SPEECH_CHARS, draftJourney, rafeeqStatus, readDocument, speak, suggestScene, writeNarration } from './rafeeq.ts';
+import { MAX_DOCUMENT_BYTES, MAX_PDF_PAGES, READ_BY_RAFEEQ, fileKind, pdfPages } from '../shared/files.ts';
+import type { ImportKind } from '../shared/import.ts';
 import { MAX_SCENE_CHARS, mediaStudio } from './media.ts';
 
 const WINDOW_MS = 10 * 60 * 1000;
@@ -136,6 +138,28 @@ export function createApp({ store, staticDir = path.resolve('dist'), writeLimit 
       return state ? sendJson(res, 200, state) : sendJson(res, 404, { error: 'not_found' });
     }
     if (req.method !== 'POST') return sendJson(res, 405, { error: 'method_not_allowed' });
+    const read = /^read\/(tasks|impacts|roles|evidence|cohorts|activities|solution)$/.exec(action);
+    if (read) {
+      // A document for Rafeeq to read. The body is the file itself; it is checked by its first
+      // bytes, kept only for this request, and never stored.
+      if (!sameSite(req)) return sendJson(res, 403, { error: 'forbidden' });
+      if (!rafeeqStatus().ai) return sendJson(res, 409, { error: 'ai_off' });
+      if (aiLimited(clientIp(req))) return sendJson(res, 429, { error: 'rate_limited' });
+      const chunks: Buffer[] = []; let size = 0;
+      for await (const c of req) { size += (c as Buffer).length; if (size <= MAX_DOCUMENT_BYTES) chunks.push(c as Buffer); }
+      if (size > MAX_DOCUMENT_BYTES) return sendJson(res, 413, { error: 'document_too_large' });
+      const data = Buffer.concat(chunks);
+      let name = 'document';
+      try { name = decodeURIComponent(String(req.headers['x-file-name'] || 'document')).replace(/[^\p{L}\p{N} ._()-]/gu, '').slice(0, 120) || 'document'; } catch { /* keep the default */ }
+      const type = fileKind(name, data);
+      if (!type || !READ_BY_RAFEEQ.includes(type)) return sendJson(res, 415, { error: 'bad_document' });
+      if (type === 'pdf' && pdfPages(data) > MAX_PDF_PAGES) return sendJson(res, 413, { error: 'too_many_pages' });
+      try { return sendJson(res, 200, await readDocument(read[1] as ImportKind, name, type, data)); }
+      catch (e: any) {
+        if (e.message === 'too_large' || /^not_/.test(e.message)) return sendJson(res, 415, { error: 'bad_document' });
+        return sendJson(res, 502, { error: typeof e.code === 'string' && /^ai_/.test(e.code) ? e.code : 'ai_unavailable' });
+      }
+    }
     if (!sameSite(req) || !/^application\/json\b/.test(req.headers['content-type'] || '')) return sendJson(res, 403, { error: 'forbidden' });
     if (aiLimited(clientIp(req))) return sendJson(res, 429, { error: 'rate_limited' });
     let body: any;

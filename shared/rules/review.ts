@@ -7,10 +7,10 @@ type Item = Reviewable & { id: string };
 
 function stable(v: unknown): string {
   if (Array.isArray(v)) return `[${v.map(stable).join(',')}]`;
-  if (v && typeof v === 'object') return `{${Object.keys(v).sort().filter(k => k !== 'basis').map(k => `${JSON.stringify(k)}:${stable((v as Record<string, unknown>)[k])}`).join(',')}}`;
+  if (v && typeof v === 'object') return `{${Object.keys(v).sort().filter(k => k !== 'basis' && k !== 'origin').map(k => `${JSON.stringify(k)}:${stable((v as Record<string, unknown>)[k])}`).join(',')}}`;
   return JSON.stringify(v) ?? 'null';
 }
-// FNV-1a over the item's content, ignoring its own basis.
+// FNV-1a over the item's content, ignoring its own basis and where it was imported from.
 export function fingerprint(item: object): string {
   const s = stable(item);
   let h = 0x811c9dc5;

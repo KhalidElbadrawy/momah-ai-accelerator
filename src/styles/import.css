@@ -1,0 +1,52 @@
+/* Importing from a file: the place a file is chosen, and the list a person reviews. */
+.rec-tools { display: flex; flex-wrap: wrap; gap: var(--s-3); align-items: center; }
+.imp-done { display: inline-flex; align-items: center; gap: var(--s-1); color: var(--success-700); margin-block-start: var(--s-2); }
+.imp-done .icon { width: 16px; height: 16px; }
+.imp-origin { display: flex; gap: var(--s-2); align-items: flex-start; }
+.imp-origin .icon { width: 16px; height: 16px; flex: none; margin-block-start: 2px; }
+.imp-inline { display: flex; flex-wrap: wrap; gap: var(--s-3); align-items: center; }
+.imp-bar { display: flex; flex-wrap: wrap; gap: var(--s-3); align-items: center; justify-content: space-between; padding: var(--s-3) var(--s-4); border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); }
+.imp-bar p { flex: 1 1 320px; }
+
+.imp-drop { display: grid; justify-items: center; gap: var(--s-2); text-align: center; padding: var(--s-8) var(--s-6); border: 1.5px dashed var(--primary-200); border-radius: var(--r-lg);
+  background: radial-gradient(420px 180px at 50% 0%, #1b835414, transparent 70%), var(--surface); transition: border-color .18s var(--ease-out), background-color .18s var(--ease-out), transform .18s var(--ease-out); }
+.imp-drop.over { border-color: var(--primary-600); background-color: var(--primary-50); transform: scale(1.01); }
+.imp-drop .btn { margin-block-start: var(--s-2); }
+.imp-drop-icon { display: grid; place-items: center; width: 52px; height: 52px; border-radius: var(--r-full); color: #fff; background: linear-gradient(140deg, var(--momah-teal), var(--primary-600)); box-shadow: 0 8px 20px -8px #026b6899; }
+.imp-drop-icon .icon { width: 24px; height: 24px; }
+.imp-drop.busy .imp-drop-icon .icon { animation: imp-spin .8s linear infinite; }
+@keyframes imp-spin { to { transform: rotate(360deg); } }
+
+.imp-facts { display: grid; gap: var(--s-3); padding: 0; list-style: none; }
+.imp-facts li { display: flex; gap: var(--s-3); font-size: 14px; line-height: 20px; color: var(--text-secondary); }
+.imp-facts .icon { flex: none; width: 18px; height: 18px; margin-block-start: 1px; color: var(--brand-heading); }
+.imp-facts b { color: var(--text-primary); font-weight: 600; }
+.imp-template { display: flex; flex-wrap: wrap; gap: var(--s-3); align-items: center; justify-content: space-between; padding: var(--s-4); border-radius: var(--r-md); background: var(--surface-muted); }
+.imp-template > div { flex: 1 1 240px; }
+.imp-template b { font-weight: 600; }
+
+.imp-list { display: grid; gap: var(--s-3); padding: 0; list-style: none; }
+.imp-item { display: grid; gap: var(--s-1); padding: var(--s-4); border: 1px solid var(--border); border-inline-start: 3px solid var(--primary-600); border-radius: var(--r-md); background: var(--surface); box-shadow: var(--shadow-sm);
+  transition: opacity .25s var(--ease-out), transform .25s var(--ease-out), border-color .18s ease; }
+@starting-style { .imp-item { opacity: 0; transform: translateY(6px); } }
+.imp-item.off { opacity: .62; border-inline-start-color: var(--border-input); box-shadow: none; }
+.imp-item.off b { text-decoration: line-through; text-decoration-color: var(--text-tertiary); }
+.imp-item-head { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; }
+.imp-item-head b { font-weight: 600; overflow-wrap: anywhere; }
+.imp-note { display: flex; gap: var(--s-1); align-items: flex-start; color: var(--info-700); }
+.imp-note .icon { width: 16px; height: 16px; flex: none; margin-block-start: 2px; }
+.imp-actions { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-block-start: var(--s-2); }
+.imp-edit { display: grid; gap: var(--s-3); margin-block-start: var(--s-3); padding: var(--s-4); border-radius: var(--r-md); background: var(--surface-muted); }
+
+.imp-rejected { padding: var(--s-4); border: 1px solid #fedf89; border-radius: var(--r-md); background: var(--warning-50); }
+.imp-rejected h4 { display: flex; gap: var(--s-2); align-items: center; color: var(--warning-700); }
+.imp-rejected h4 .icon { width: 18px; height: 18px; }
+.imp-rejected ul { display: grid; gap: var(--s-3); padding: 0; margin-block-start: var(--s-3); list-style: none; }
+.imp-rejected li { display: grid; gap: 2px; font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
+.imp-rejected li > div { margin-block-start: var(--s-1); }
+
+.imp-source { display: grid; grid-template-columns: auto 1fr auto; gap: var(--s-4); align-items: center; padding: var(--s-4) var(--s-5); border: 1px solid var(--border); border-radius: var(--r-lg); background: linear-gradient(100deg, #026b680d, transparent 55%), var(--surface); box-shadow: var(--shadow-sm); }
+.imp-source b { font-weight: 600; }
+.imp-source-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--r-md); color: #fff; background: linear-gradient(140deg, var(--momah-teal), var(--primary-600)); }
+@media (max-width: 720px) { .imp-source { grid-template-columns: 1fr; } .imp-source-icon { display: none; } }
+@media (prefers-reduced-motion: reduce) { .imp-drop, .imp-item { transition: none; } .imp-drop.over { transform: none; } .imp-drop.busy .imp-drop-icon .icon { animation: none; } }

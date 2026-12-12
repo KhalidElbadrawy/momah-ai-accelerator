@@ -38,6 +38,15 @@ export const api = {
     if (!res.ok) throw new ApiError(res.status, json.error || 'unavailable');
     return json.key as string;
   },
+  // Sends a document for Rafeeq to read. The file goes to the AI model; nothing is stored.
+  read: async <T>(kind: string, file: File): Promise<T> => {
+    let res: Response;
+    try { res = await fetch(`/api/rafeeq/read/${kind}`, { method: 'POST', headers: { 'x-momah-request': '1', 'content-type': 'application/octet-stream', 'x-file-name': encodeURIComponent(file.name) }, body: file }); }
+    catch { throw new ApiError(0, 'offline'); }
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new ApiError(res.status, json.error || 'unavailable');
+    return json as T;
+  },
   rafeeq: <T>(action: 'journey' | 'narration' | 'voice' | 'scene' | 'picture' | 'clip', body: unknown) => call<T>('POST', `/api/rafeeq/${action}`, body),
   mediaJob: <T>(job: string) => call<T>('GET', `/api/rafeeq/media/${job}`),
   restore: <T>(col: string, id: string) => call<{ item: Row<T> }>('POST', `/api/${col}/${id}/restore`).then(r => r.item)
@@ -59,6 +68,14 @@ export function errorMessage(e: unknown): string {
   if (code === 'media_busy') return 'ElevenLabs is busy or out of credits. Try again later.';
   if (code === 'media_limit') return 'This server has reached its daily limit for new pictures and clips. Try again tomorrow, or upload one.';
   if (code === 'media_unavailable') return 'The picture could not be started. Try again.';
+  if (code === 'ai_off') return 'Rafeeq cannot read documents: no AI key has been set on the server. A CSV or Excel file can still be imported, or type the items in.';
+  if (code === 'bad_document') return 'That file cannot be read. Use a PDF, Word or PowerPoint file, or a PNG, JPEG or WebP picture.';
+  if (code === 'document_too_large') return 'The file is larger than 10 MB.';
+  if (code === 'too_many_pages') return 'The PDF has more than 50 pages. Send the pages that matter as a shorter file.';
+  if (code === 'ai_declined') return 'The AI model declined to read this file. Type the items in, or use a spreadsheet.';
+  if (code === 'ai_key_rejected') return 'The AI service did not accept the key set on the server.';
+  if (code === 'ai_busy') return 'The AI service is busy. Try again in a few minutes.';
+  if (code === 'ai_unavailable') return 'Rafeeq could not read the file this time. Try again, or use a spreadsheet.';
   if (code === 'too_long') return 'The script is too long to record. Keep it under 1,200 characters.';
   if (code === 'too_large') return 'This initiative is too large to save.';
   return 'Something went wrong on the server. Try again.';

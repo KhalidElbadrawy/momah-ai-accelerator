@@ -4,6 +4,7 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon.tsx';
+import { ImportButton, OriginTag } from '../components/Import.tsx';
 import { Check, Drawer, Select, Text } from '../components/Form.tsx';
 import { Pentagon, Stairs, savePng } from '../components/Architecture.tsx';
 import { newId } from '../view.ts';
@@ -104,6 +105,12 @@ export function ArchitectureStep({ ctx, mode }: { ctx: Ctx; mode: 'target' | 'cu
             disabled={!init.targets.some(x => !x.confirmed && x.rationale.trim())}><Icon name="check" /> Confirm all that have a reason</button>
         )}
       </div>
+      {mode === 'current' && init.roles.length > 0 && (
+        <div className="imp-bar">
+          <p className="body-sm muted">Diagnostic or assessment results can be imported. A level is taken only when the row gives how it was established and the date; otherwise it stays Unknown.</p>
+          <ImportButton ctx={ctx} kind="evidence" />
+        </div>
+      )}
 
       <div className="table-scroll">
         <table className={`list matrix view-${view}`}>
@@ -197,6 +204,7 @@ export function ArchitectureStep({ ctx, mode }: { ctx: Ctx; mode: 'target' | 'cu
           </> : <>
             <Select label="Current level" hint="Choose Unknown when there is no evidence. Do not guess." value={e?.current ?? ''} options={[['', 'Nothing recorded'], ['unknown', 'Unknown'], ...levels]} onChange={setCurrent} />
             {e && <>
+              <p><OriginTag origin={e.origin} /></p>
               <Text label="How it was established" hint="For example: diagnostic, manager assessment, observed work." value={e.method} onChange={v => editE(x => { x.method = v; })} error={e.current !== 'unknown' && !e.method.trim() ? 'A level needs the evidence behind it. Without evidence, choose Unknown.' : undefined} />
               <Text label="Evidence date" type="date" value={e.evidenceDate} onChange={v => editE(x => { x.evidenceDate = v; })} />
             </>}

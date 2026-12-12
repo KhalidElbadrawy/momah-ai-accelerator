@@ -33,6 +33,18 @@ export interface Provenance { source: string; validation: Validation; confidence
 export type Basis = Record<string, string>;
 export interface Reviewable { basis?: Basis }
 
+// Where an item came from when it was not typed in this studio: a spreadsheet, the Change
+// Management Studio's assessment file, or a document read by Rafeeq. A snapshot, never a live link.
+export interface Origin {
+  kind: 'file' | 'changeStudio' | 'document';
+  name: string;          // the file name
+  at: string;            // when it was imported
+  where?: string;        // row, page or slide
+  version?: string;      // the assessment version, for the Change Management Studio
+  assessedOn?: string;
+  ref?: string;          // the item's own reference in the source, used to match a newer file
+}
+
 // ---- AI solution (shared by many initiatives) ----
 // A user type groups the roles that use the solution in the same way (an operator, a reviewer).
 // It carries a default capability architecture and a default journey outline. Both are starting
@@ -78,6 +90,7 @@ export interface Task extends Reviewable {
   exception: string;
   expectedOutcome: string;
   provenance: Provenance;
+  origin?: Origin;
 }
 
 export type Severity = 'low' | 'medium' | 'high';
@@ -89,6 +102,7 @@ export interface ChangeImpact extends Reviewable {
   severity: Severity;
   barrier: string;
   provenance: Provenance;
+  origin?: Origin;
 }
 
 // ---- Diagnose ----
@@ -101,6 +115,7 @@ export interface Role extends Reviewable {
   taskLinks: RoleTaskLink[];
   // The user type on the solution this role belongs to, if any. It supplies defaults only.
   userTypeId?: Id | null;
+  origin?: Origin;
 }
 
 export interface CapabilityTarget extends Reviewable {
@@ -125,6 +140,7 @@ export interface CapabilityEvidence extends Reviewable {
   current: LevelId | 'unknown';
   method: string;
   evidenceDate: string;
+  origin?: Origin;
 }
 
 export type PersonaMix = Partial<Record<SegmentId, number>>;
@@ -140,6 +156,7 @@ export interface AdoptionCohort extends Reviewable {
   mixSource?: 'studio' | 'changeStudio';
   assessedOn?: string;
   sourceVersion?: string;
+  origin?: Origin;
   evidence: string;
   confidence: Confidence | null;
   supportNeed: string;
@@ -189,6 +206,7 @@ export interface Activity extends Reviewable {
   language: string;
   owner: string;
   status: 'draft' | 'ready';
+  origin?: Origin;
 }
 
 export type DapState = 'notAssessed' | 'unavailable' | 'planned' | 'unvalidated' | 'validated';
@@ -317,6 +335,8 @@ export interface Initiative {
   packages: PackageRecord[];
   // How the learning platform is to place each learner. A requirement, not a placement.
   assignment?: { personaMethod: string; reassess: string; owner: string };
+  // The Change Management Studio assessment last imported: a snapshot with its version and date.
+  changeSource?: { name: string; version: string; assessedOn: string; importedAt: string };
 }
 
 export function newInitiative(id: Id, name: string, solutionId: Id, taxonomyVersion: number, now = new Date()): Initiative {

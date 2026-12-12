@@ -24,6 +24,8 @@ any other tool. All content in it is synthetic demonstration data, not approved 
 | Persona mix per cohort with evidence, source and date; support tracks per persona inside each journey (never changing the core path or an assessment); placement rule for the learning platform in the handoff package and every manifest | Built, unit tested |
 | User types and roles defined once on the AI solution; a role's type supplies default levels and a journey outline, to confirm | Built, unit tested |
 | Capability architecture: every role on every domain, gap heat-map, role pentagons, coverage in the journey builder, spreadsheet, picture, data and PDF page | Built, unit tested |
+| Import from files on steps 1, 2, 3, 4, 6, 7 and 10: CSV and Excel are read in the browser (works with AI off); PDF, Word, PowerPoint and pictures are read by Rafeeq (up to 10 MB, 50 PDF pages; needs `ANTHROPIC_API_KEY`). One rule set places every row; the person accepts, edits or dismisses each item; rows that do not fit are listed with the reason; each item shows its source | Built, unit tested. Reading documents with a live AI key is not yet tested |
+| Change Management Studio assessment as a file with a fixed shape, version and date: a snapshot, not a live connection. A newer file updates matching items and marks what was built on them Needs review | Built, unit tested |
 | Settings: versioned capability taxonomy. Help | Built |
 | Sign-in and roles | Deferred by decision |
 | Publishing to a learning platform, enrolment, real tracking, DAP launch | Out of scope: this is a design studio |
@@ -35,7 +37,7 @@ nothing changes until a person accepts it. The studio works the same with Rafeeq
 
 | Setting | Effect when set | When not set |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | Journey drafts and narration scripts are written by Claude | They come from the studio's rules |
+| `ANTHROPIC_API_KEY` | Journey drafts and narration scripts are written by Claude. Rafeeq can read uploaded PDF, Word, PowerPoint and picture files; the file is sent to Claude for that request and is not stored by the studio | They come from the studio's rules. Documents cannot be read and the import panel says why; CSV and Excel import still works |
 | `ELEVENLABS_API_KEY` | In the journey builder a designer describes a scene and gets a cover picture or a 5-second clip in the house style, without leaving the studio. Narration scripts can be recorded as audio | Both are unavailable and say why. Uploading a picture or clip still works |
 | `MEDIA_DAILY_LIMIT` | Pictures and clips this server may start in 24 hours (they spend ElevenLabs credits) | 60 |
 
@@ -52,6 +54,8 @@ keep real personal or sensitive data out until hosting, privacy and AI-model con
 | `shared/model.ts` | The data model and the fifteen-step workflow |
 | `shared/taxonomy.ts` | Starting capability domains, proficiency levels and behaviours, and taxonomy versions |
 | `shared/rules/architecture.ts` | The capability architecture, user-type defaults, journey coverage and its exports |
+| `shared/import.ts` | Import templates, the rules that place each imported row, the Change Management Studio file shape, and what Rafeeq is asked for when it reads a document |
+| `shared/files.ts` | Reading Excel, Word and PowerPoint files, file-kind checks and size limits |
 | `shared/rafeeq.ts` | Rafeeq's rule-based drafts and the checks applied to every draft |
 | `server/rafeeq.ts` | Calls to Claude and ElevenLabs |
 | `shared/rules/` | Deterministic rules as pure functions, used by the browser and the tests |
