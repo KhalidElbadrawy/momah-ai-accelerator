@@ -2,7 +2,10 @@
 // confirmed against earlier decisions is marked "Needs review" when those decisions change, and its
 // values are kept until a person confirms or edits it.
 import { useMemo, useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import { ArchitectureStep, Looks } from './ArchitectureStep.tsx';
+import { ArchStrip } from '../components/Architecture.tsx';
+import { STARTER_USER_TYPES, applyUserType, draftObjective } from '../../shared/rules/architecture.ts';
 import { Icon, type IconName } from '../components/Icon.tsx';
 import { Check, ConfirmDelete, Drawer, Multi, Num, Select, Text } from '../components/Form.tsx';
 import { useApp, useTaxonomy } from '../state.tsx';
@@ -10,15 +13,15 @@ import { newId, type InitiativeView } from '../view.ts';
 import {
   DAP_MODALITIES, MODALITIES, type Activity, type AdoptionCohort, type ChangeImpact, type Confidence, type EvidenceDesign,
   type Initiative, type Intervention, type LevelId, type Modality, type Objective, type Provenance, type Reinforcement,
-  type Role, type Solution, type Task, type Taxonomy
+  type Role, type Solution, type SolutionRole, type Task, type Taxonomy, type UserType
 } from '../../shared/model.ts';
 import { MODALITY_NAMES, PRIORITY_NAMES, SEVERITY_NAMES, minutes } from '../../shared/names.ts';
-import { SEGMENT_NAMES, domainName, levelName } from '../../shared/taxonomy.ts';
+import { SEGMENT_NAMES, behaviours, domainName, levelName } from '../../shared/taxonomy.ts';
 import { capabilityGap, needsLearning } from '../../shared/rules/gap.ts';
 import { dapReadiness } from '../../shared/rules/dap.ts';
 import { confirmBasis, entries, needsReview, type Kind, type ReviewFlag } from '../../shared/rules/review.ts';
 
-interface Ctx {
+export interface Ctx {
   init: Initiative;
   view: InitiativeView;
   update: (change: (draft: Initiative) => void) => void;
@@ -26,7 +29,7 @@ interface Ctx {
   flags: Map<string, ReviewFlag>;
   labels: Map<string, string>;
 }
-type Opt = readonly [string, string];
+export type Opt = readonly [string, string];
 const NONE: Opt = ['', 'Not chosen'];
 const short = (s: string, n = 70) => s.length > n ? `${s.slice(0, n - 1)}…` : s;
 const or = (s: string, fallback: string) => s.trim() ? s : fallback;
@@ -37,7 +40,7 @@ const modalityOpts: Opt[] = MODALITIES.map(m => [m, MODALITY_NAMES[m]]);
 
 // Changes one item. If it was not waiting for review, it is re-confirmed against what exists now,
 // so later upstream changes are noticed. An item waiting for review stays flagged until confirmed.
-function editItem<T>(ctx: Ctx, kind: Kind, list: keyof Initiative, id: string, change: (item: T) => void) {
+export function editItem<T>(ctx: Ctx, kind: Kind, list: keyof Initiative, id: string, change: (item: T) => void) {
   ctx.update(d => {
     const item = (d[list] as unknown as (T & { id: string })[]).find(x => x.id === id);
     if (!item) return;
@@ -48,7 +51,7 @@ function editItem<T>(ctx: Ctx, kind: Kind, list: keyof Initiative, id: string, c
   });
 }
 
-function ReviewNote({ ctx, flag }: { ctx: Ctx; flag: ReviewFlag }) {
+export function ReviewNote({ ctx, flag }: { ctx: Ctx; flag: ReviewFlag }) {
   return (
     <div className="alert warn" role="status">
       <Icon name="warn" />
@@ -65,15 +68,18 @@ function ReviewNote({ ctx, flag }: { ctx: Ctx; flag: ReviewFlag }) {
 }
 
 interface Card { title: string; sub?: string; tags?: ReactNode }
-function Records<T extends { id: string }>({ ctx, kind, list, noun, icon, intro, empty, make, blocked, card, form, extra }: {
+function Records<T extends { id: string }>({ ctx, kind, list, noun, icon, intro, empty, make, blocked, card, form, extra, filter, filterNote }: {
   ctx: Ctx; kind: Kind; list: keyof Initiative; noun: string; icon: IconName; intro?: ReactNode; empty: string;
   make: () => T; blocked?: string; card: (item: T) => Card;
   form: (item: T, set: (change: (item: T) => void) => void) => ReactNode;
   extra?: (open: (item: T) => void) => ReactNode;
+  // Shows only some of the items, with a line that says so and how to see them all.
+  filter?: (item: T) => boolean; filterNote?: ReactNode;
 }) {
-  const items = ctx.init[list] as unknown as T[];
+  const every = ctx.init[list] as unknown as T[];
+  const items = filter ? every.filter(filter) : every;
   const [sel, setSel] = useState<string | null>(null);
-  const cur = items.find(x => x.id === sel) ?? null;
+  const cur = every.find(x => x.id === sel) ?? null;
   const add = (item: T) => {
     ctx.update(d => { (d[list] as unknown as T[]).push(item); confirmBasis(d, new Set([`${kind}:${item.id}`])); });
     setSel(item.id);
@@ -83,8 +89,9 @@ function Records<T extends { id: string }>({ ctx, kind, list, noun, icon, intro,
     <section className="stack-sm" aria-label={`${noun} list`}>
       {intro}
       {extra?.(add)}
+      {filter && filterNote}
       {items.length === 0 ? (
-        <div className="state"><Icon name={icon} /><h2 className="heading-sm">Nothing recorded yet</h2><p>{empty}</p></div>
+        <div className="state"><Icon name={icon} /><h2 className="heading-sm">{filter && every.length ? 'Nothing here yet' : 'Nothing recorded yet'}</h2><p>{filter && every.length ? `No ${noun} matches what is selected above.` : empty}</p></div>
       ) : (
         <ul className="rec-list">
           {items.map(item => {
@@ -143,14 +150,21 @@ const provTag = (p: Provenance) => p.validation === 'validated'
 // ---- Step 1 ----
 const SOL_STATUS: Opt[] = [['unknown', 'Status unknown'], ['planned', 'Planned'], ['pilot', 'In pilot'], ['live', 'Live']];
 export function SolutionForm({ start, version, onSaved }: { start: Solution; version: number | null; onSaved?: (s: Solution) => void }) {
-  const { saveSolution } = useApp();
+  const { saveSolution, taxonomy } = useApp();
   const [s, setS] = useState(start);
+  const types = s.userTypes ?? [], roles = s.roles ?? [];
+  const domains = taxonomy.domains.filter(d => !d.retired);
+  const levelOpts: Opt[] = [['', 'No default'], ...taxonomy.levels.map(l => [l.id, l.name] as Opt), ['excluded', 'Not required']];
+  const setType = (id: string, change: (u: UserType) => void) => setS(x => ({ ...x, userTypes: (x.userTypes ?? []).map(u => { if (u.id !== id) return u; const c = structuredClone(u); change(c); return c; }) }));
+  const setRole = (id: string, patch: Partial<SolutionRole>) => setS(x => ({ ...x, roles: (x.roles ?? []).map(r => r.id === id ? { ...r, ...patch } : r) }));
   const [users, setUsers] = useState(start.expectedUsers.join(', '));
   const dirty = JSON.stringify(s) !== JSON.stringify(start) || users !== start.expectedUsers.join(', ');
   const valid = !!(s.name.trim() && s.sector.trim() && s.purpose.trim());
   const set = <K extends keyof Solution>(k: K, v: Solution[K]) => setS(x => ({ ...x, [k]: v }));
   const save = async () => {
-    const data = { ...s, expectedUsers: users.split(',').map(x => x.trim()).filter(Boolean) };
+    const data = { ...s, expectedUsers: users.split(',').map(x => x.trim()).filter(Boolean),
+      userTypes: types.filter(u => u.name.trim()).map(u => ({ ...u, name: u.name.trim(), milestones: u.milestones.map(m => m.trim()).filter(Boolean) })),
+      roles: roles.filter(r => r.name.trim()).map(r => ({ ...r, name: r.name.trim() })) };
     if (await saveSolution(data, version)) onSaved?.(data);
   };
   return (
@@ -168,6 +182,39 @@ export function SolutionForm({ start, version, onSaved }: { start: Solution; ver
       </div>
       <Text label="Expected primary users" hint="Separate with commas. These are proposals for “Affected roles”, not confirmed roles." value={users} onChange={setUsers} />
       <Text label="Planning note" hint="A planning assumption only. It never fills in adoption data." multiline value={s.planningNote} onChange={v => set('planningNote', v)} />
+      <fieldset className="editor-section sol-part">
+        <legend className="label">User types</legend>
+        <p className="body-sm muted">The ways people use this solution, such as operating it or reviewing its output. A role is given a type in “Affected roles” and starts from the type's default levels and journey outline; its own tasks still decide. Optional for a small solution.</p>
+        {types.length === 0 && <button className="btn btn-outline btn-sm" type="button" onClick={() => setS(x => ({ ...x, userTypes: STARTER_USER_TYPES.map(u => ({ ...structuredClone(u), id: newId('ut') })) }))}><Icon name="sparkle" /> Start from the five usual types</button>}
+        {types.map(u => (
+          <details className="ut" key={u.id}>
+            <summary><b>{u.name || 'Unnamed type'}</b><small>{domains.filter(d => u.defaults[d.id]).length} of {domains.length} default levels · {roles.filter(r => r.userTypeId === u.id).length} role{roles.filter(r => r.userTypeId === u.id).length === 1 ? '' : 's'}</small></summary>
+            <div className="stack-sm">
+              <Text label="Type name" required value={u.name} onChange={v => setType(u.id, x => { x.name = v; })} />
+              <Text label="How this type uses the solution" multiline rows={2} value={u.description} onChange={v => setType(u.id, x => { x.description = v; })} />
+              <div className="ut-levels">
+                {domains.map(d => <Select key={d.id} label={d.name} value={u.defaults[d.id] ?? ''} options={levelOpts} onChange={v => setType(u.id, x => { if (v) x.defaults[d.id] = v as UserType['defaults'][string]; else delete x.defaults[d.id]; })} />)}
+              </div>
+              <Text label="Journey outline" hint="One milestone on each line. A new journey for a role of this type starts with these." multiline rows={3} value={u.milestones.join('\n')} onChange={v => setType(u.id, x => { x.milestones = v.split('\n').map(m => m.trimStart()).slice(0, 12); })} />
+              <div><button className="btn btn-outline btn-sm" type="button" onClick={() => setS(x => ({ ...x, userTypes: (x.userTypes ?? []).filter(t => t.id !== u.id), roles: (x.roles ?? []).map(r => r.userTypeId === u.id ? { ...r, userTypeId: null } : r) }))}><Icon name="trash" /> Remove this type</button></div>
+            </div>
+          </details>
+        ))}
+        <div><button className="btn btn-outline btn-sm" type="button" onClick={() => setS(x => ({ ...x, userTypes: [...(x.userTypes ?? []), { id: newId('ut'), name: '', description: '', defaults: {}, milestones: [] }] }))}><Icon name="plus" /> Add a user type</button></div>
+      </fieldset>
+      <fieldset className="editor-section sol-part">
+        <legend className="label">Roles that use this solution</legend>
+        <p className="body-sm muted">Defined once here, then brought into each initiative in “Affected roles”, where their tasks are linked.</p>
+        {roles.map((r, i) => (
+          <div className="sol-role" key={r.id}>
+            <Text label={`Role ${i + 1} name`} value={r.name} onChange={v => setRole(r.id, { name: v })} />
+            <Text label="Function" value={r.function} onChange={v => setRole(r.id, { function: v })} />
+            <Select label="User type" value={r.userTypeId ?? ''} options={[['', 'No user type'], ...types.map(u => [u.id, u.name || 'Unnamed type'] as Opt)]} onChange={v => setRole(r.id, { userTypeId: v || null })} />
+            <button className="btn btn-ghost btn-sm icon-btn" type="button" aria-label={`Remove role ${r.name || i + 1}`} onClick={() => setS(x => ({ ...x, roles: (x.roles ?? []).filter(k => k.id !== r.id) }))}><Icon name="trash" /></button>
+          </div>
+        ))}
+        <div><button className="btn btn-outline btn-sm" type="button" onClick={() => setS(x => ({ ...x, roles: [...(x.roles ?? []), { id: newId('sr'), name: '', function: '', userTypeId: null }] }))}><Icon name="plus" /> Add a role</button></div>
+      </fieldset>
       <div className="row">
         <button className="btn btn-primary" type="submit" disabled={!dirty || !valid}><Icon name="check" /> Save solution profile</button>
         {!valid && <span className="body-sm faint">A name, sector and purpose are needed.</span>}
@@ -202,107 +249,6 @@ function SolutionStep({ ctx }: { ctx: Ctx }) {
   );
 }
 
-// ---- Steps 5 and 6: the capability matrix ----
-function Matrix({ ctx, mode }: { ctx: Ctx; mode: 'target' | 'current' }) {
-  const { init, taxonomy } = ctx;
-  const domains = taxonomy.domains.filter(d => !d.retired || init.targets.some(t => t.domainId === d.id));
-  const [cell, setCell] = useState<{ roleId: string; domainId: string } | null>(null);
-  const target = (r: string, d: string) => init.targets.find(t => t.roleId === r && t.domainId === d);
-  const evid = (r: string, d: string) => init.evidence.find(e => e.roleId === r && e.domainId === d);
-  const levels: Opt[] = taxonomy.levels.map(l => [l.id, l.name]);
-  if (init.roles.length === 0) {
-    return <div className="state"><Icon name="people" /><h2 className="heading-sm">No roles yet</h2><p>The matrix has one row for each affected role. Add roles in “Affected roles” first.</p><Link className="btn btn-primary" to={`/i/${init.id}/steps/4`}>Go to “Affected roles”</Link></div>;
-  }
-  const t = cell && target(cell.roleId, cell.domainId), e = cell && evid(cell.roleId, cell.domainId);
-  const role = cell && init.roles.find(r => r.id === cell.roleId);
-  const flag = cell && (mode === 'target' ? t && ctx.flags.get(`target:${t.id}`) : e && ctx.flags.get(`evidence:${e.id}`));
-  const setLevel = (v: string) => {
-    if (!cell) return;
-    ctx.update(d => {
-      const i = d.targets.findIndex(x => x.roleId === cell.roleId && x.domainId === cell.domainId);
-      if (!v) { if (i >= 0) d.targets.splice(i, 1); return; }
-      if (i >= 0) { d.targets[i].level = v as LevelId | 'excluded'; d.targets[i].confirmed = false; }
-      else { const id = newId('tg'); d.targets.push({ id, roleId: cell.roleId, domainId: cell.domainId, level: v as LevelId | 'excluded', rationale: '', source: '', confirmed: false }); confirmBasis(d, new Set([`target:${id}`])); }
-    });
-  };
-  const setCurrent = (v: string) => {
-    if (!cell) return;
-    ctx.update(d => {
-      const i = d.evidence.findIndex(x => x.roleId === cell.roleId && x.domainId === cell.domainId);
-      if (!v) { if (i >= 0) d.evidence.splice(i, 1); return; }
-      if (i >= 0) d.evidence[i].current = v as LevelId | 'unknown';
-      else { const id = newId('ev'); d.evidence.push({ id, roleId: cell.roleId, domainId: cell.domainId, current: v as LevelId | 'unknown', method: '', evidenceDate: '' }); confirmBasis(d, new Set([`evidence:${id}`])); }
-    });
-  };
-  return (
-    <div className="stack-sm">
-      <div className="table-scroll">
-        <table className="list matrix">
-          <caption className="sr-only">{mode === 'target' ? 'Target proficiency by role and capability domain' : 'Current proficiency and gap by role and capability domain'}</caption>
-          <thead><tr><th scope="col">Role</th>{domains.map(d => <th scope="col" key={d.id} title={d.description}>{d.name}</th>)}</tr></thead>
-          <tbody>
-            {init.roles.map(r => (
-              <tr key={r.id}>
-                <th scope="row">{r.name}<small>{r.cohort}</small></th>
-                {domains.map(d => {
-                  const tg = target(r.id, d.id), ev = evid(r.id, d.id);
-                  const fl = mode === 'target' ? tg && ctx.flags.get(`target:${tg.id}`) : ev && ctx.flags.get(`evidence:${ev.id}`);
-                  let body: ReactNode, cls = 'cell';
-                  if (mode === 'target') {
-                    if (!tg) { body = <span className="faint">Not set</span>; cls += ' unset'; }
-                    else if (tg.level === 'excluded') { body = <><b>Not required</b><small>{tg.confirmed ? 'Confirmed' : 'To confirm'}</small></>; cls += ' excluded'; }
-                    else { body = <><b>{levelName(taxonomy, tg.level)}</b><small>{tg.confirmed ? <><Icon name="check" /> Confirmed</> : <><Icon name="progress" /> To confirm</>}</small></>; cls += tg.confirmed ? ' ok' : ' pending'; }
-                  } else {
-                    if (!tg) return <td key={d.id}><span className="faint">No target</span></td>;
-                    if (tg.level === 'excluded') return <td key={d.id}><span className="faint">Not required</span></td>;
-                    const g = capabilityGap(tg, ev);
-                    if (g.kind === 'unknown') { body = <><b>Unknown</b><small><Icon name="search" /> Target {levelName(taxonomy, g.target)} · diagnostic recommended</small></>; cls += ' pending'; }
-                    else if (g.kind === 'gap') { body = <><b>{levelName(taxonomy, g.current)} → {levelName(taxonomy, g.target)}</b><small><Icon name="target" /> Gap of {g.levels} level{g.levels === 1 ? '' : 's'}</small></>; cls += ' gap'; }
-                    else if (g.kind === 'met') { body = <><b>{levelName(taxonomy, g.current)}</b><small><Icon name="check" /> Meets the target</small></>; cls += ' ok'; }
-                    if (!ev) cls += ' unset';
-                  }
-                  return (
-                    <td key={d.id}>
-                      <button type="button" className={cls} onClick={() => setCell({ roleId: r.id, domainId: d.id })} aria-label={`${r.name}, ${d.name}: edit`}>
-                        {body}{fl && <span className="tag warn"><Icon name="warn" /> Needs review</span>}
-                      </button>
-                    </td>
-                  );
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <p className="body-sm faint">{mode === 'target'
-        ? 'The role and its tasks decide the target. A domain can be marked Not required; that is a decision, and it needs confirming too.'
-        : 'Unknown stays unknown: it is never treated as Awareness. Where the current level is unknown, a diagnostic is recommended before learning is assigned.'}</p>
-      <Drawer open={!!cell} kicker={role?.name} title={cell ? domainName(taxonomy, cell.domainId) : ''} onClose={() => setCell(null)}
-        footer={<button className="btn btn-primary" type="button" onClick={() => setCell(null)}>Done</button>}>
-        {cell && <>
-          {flag && <ReviewNote ctx={ctx} flag={flag} />}
-          <p className="body-sm muted">{taxonomy.domains.find(d => d.id === cell.domainId)?.description}</p>
-          {mode === 'target' ? <>
-            <Select label="Target level" value={t?.level ?? ''} options={[['', 'Not set'], ...levels, ['excluded', 'Not required for this role']]} onChange={setLevel} />
-            {t && t.level !== 'excluded' && <p className="body-sm muted">{taxonomy.levels.find(l => l.id === t.level)?.definition}</p>}
-            {t && <>
-              <Text label="Rationale" hint="Which tasks and decisions make this level necessary." multiline value={t.rationale} onChange={v => editItem<typeof t>(ctx, 'target', 'targets', t.id, x => { x.rationale = v; })} />
-              <Text label="Source" value={t.source} onChange={v => editItem<typeof t>(ctx, 'target', 'targets', t.id, x => { x.source = v; })} />
-              <Check label="Confirmed" hint="Changing the level clears this, so the new level is confirmed on purpose." checked={t.confirmed} onChange={v => editItem<typeof t>(ctx, 'target', 'targets', t.id, x => { x.confirmed = v; })} />
-            </>}
-          </> : <>
-            <Select label="Current level" hint="Choose Unknown when there is no evidence. Do not guess." value={e?.current ?? ''} options={[['', 'Nothing recorded'], ['unknown', 'Unknown'], ...levels]} onChange={setCurrent} />
-            {e && <>
-              <Text label="How it was established" hint="For example: diagnostic, manager assessment, observed work." value={e.method} onChange={v => editItem<typeof e>(ctx, 'evidence', 'evidence', e.id, x => { x.method = v; })} />
-              <Text label="Evidence date" type="date" value={e.evidenceDate} onChange={v => editItem<typeof e>(ctx, 'evidence', 'evidence', e.id, x => { x.evidenceDate = v; })} />
-            </>}
-          </>}
-        </>}
-      </Drawer>
-    </div>
-  );
-}
-
 // ---- The step switch ----
 export function StepEditor({ n, init, view, update }: { n: number; init: Initiative; view: InitiativeView; update: (change: (draft: Initiative) => void) => void }) {
   const taxonomy = useTaxonomy(init);
@@ -311,6 +257,11 @@ export function StepEditor({ n, init, view, update }: { n: number; init: Initiat
     flags: new Map(needsReview(init).map(f => [f.key, f])),
     labels: new Map([...entries(init)].map(([k, e]) => [k, short(e.label, 60)]))
   }), [init, view, update, taxonomy]);
+
+  const [params, setParams] = useSearchParams();
+  const [said, setSaid] = useState('');
+  const picked = params.get('role') && params.get('domain') ? { roleId: params.get('role')!, domainId: params.get('domain')! } : null;
+  const types = view.solution?.userTypes ?? [];
 
   const taskOpts: Opt[] = init.tasks.map(t => [t.id, or(t.name, 'Unnamed task')]);
   const roleOpts: Opt[] = init.roles.map(r => [r.id, or(r.name, 'Unnamed role')]);
@@ -358,19 +309,50 @@ export function StepEditor({ n, init, view, update }: { n: number; init: Initiat
     );
 
     case 4: {
-      const proposals = (view.solution?.expectedUsers ?? []).filter(u => !init.roles.some(r => r.name.toLowerCase() === u.toLowerCase()));
+      const has = (n: string) => init.roles.some(r => r.name.trim().toLowerCase() === n.trim().toLowerCase());
+      const fromSolution = (view.solution?.roles ?? []).filter(r => !has(r.name));
+      const proposals = (view.solution?.expectedUsers ?? []).filter(u => !has(u) && !(view.solution?.roles ?? []).some(r => r.name.toLowerCase() === u.toLowerCase()));
+      const typeOf = (id?: string | null) => types.find(u => u.id === id);
+      const bring = (sr: SolutionRole) => {
+        const id = newId('r'), ut = typeOf(sr.userTypeId);
+        ctx.update(d => {
+          d.roles.push({ id, name: sr.name, function: sr.function, cohort: '', taskLinks: [], userTypeId: sr.userTypeId });
+          confirmBasis(d, new Set([`role:${id}`]));
+          if (ut) applyUserType(d, id, ut, taxonomy, () => newId('tg'));
+        });
+        setSaid(ut ? `${sr.name} added as ${ut.name}. Its default levels are in the capability architecture, to confirm.` : `${sr.name} added.`);
+      };
       return (
         <Records<Role> ctx={ctx} kind="role" list="roles" noun="role" icon="people"
           empty="Add each role whose work changes, and link it to the tasks it performs."
-          make={() => ({ id: newId('r'), name: '', function: '', cohort: '', taskLinks: [] })}
-          extra={add => proposals.length > 0 && (
-            <div className="alert info" role="note"><Icon name="info" /><div><b>Expected users recorded on the solution</b>These are proposals, not validated roles.
-              <div className="row" style={{ marginBlockStart: 8 }}>{proposals.map(u => <button key={u} className="btn btn-outline btn-sm" type="button" onClick={() => add({ id: newId('r'), name: u, function: '', cohort: '', taskLinks: [] })}><Icon name="plus" /> Add “{u}” as a role</button>)}</div>
-            </div></div>
-          )}
-          card={r => ({ title: or(r.name, 'Unnamed role'), sub: [r.function, r.cohort].filter(Boolean).join(' · '), tags: r.taskLinks.length ? <span className="tag neutral">{r.taskLinks.length} task{r.taskLinks.length === 1 ? '' : 's'}</span> : <span className="tag warn"><Icon name="warn" /> No task linked</span> })}
+          make={() => ({ id: newId('r'), name: '', function: '', cohort: '', taskLinks: [], userTypeId: null })}
+          extra={add => <>
+            <p className="sr-only" role="status">{said}</p>
+            {types.length > 0 && (
+              <section className="ut-strip" aria-label="User types of this solution">
+                <span className="kicker">User types on {view.solution?.name}</span>
+                <ul>{types.map(u => { const n = init.roles.filter(r => r.userTypeId === u.id).length; return <li key={u.id}><b>{u.name}</b><span className="body-sm muted">{u.description}</span><small>{n} role{n === 1 ? '' : 's'} here</small></li>; })}</ul>
+              </section>
+            )}
+            {fromSolution.length > 0 && (
+              <div className="alert info" role="note"><Icon name="info" /><div><b>Roles defined on the solution</b>Bring a role in, then link its tasks. A role with a user type starts from that type's default levels, to confirm.
+                <div className="row" style={{ marginBlockStart: 8 }}>{fromSolution.map(r => <button key={r.id} className="btn btn-outline btn-sm" type="button" onClick={() => bring(r)}><Icon name="plus" /> {r.name}{typeOf(r.userTypeId) ? ` · ${typeOf(r.userTypeId)!.name}` : ''}</button>)}</div>
+              </div></div>
+            )}
+            {proposals.length > 0 && (
+              <div className="alert info" role="note"><Icon name="info" /><div><b>Expected users recorded on the solution</b>These are proposals, not validated roles.
+                <div className="row" style={{ marginBlockStart: 8 }}>{proposals.map(u => <button key={u} className="btn btn-outline btn-sm" type="button" onClick={() => add({ id: newId('r'), name: u, function: '', cohort: '', taskLinks: [], userTypeId: null })}><Icon name="plus" /> Add “{u}” as a role</button>)}</div>
+              </div></div>
+            )}
+          </>}
+          card={r => ({ title: or(r.name, 'Unnamed role'), sub: [typeOf(r.userTypeId)?.name, r.function, r.cohort].filter(Boolean).join(' · '), tags: r.taskLinks.length ? <span className="tag neutral">{r.taskLinks.length} task{r.taskLinks.length === 1 ? '' : 's'}</span> : <span className="tag warn"><Icon name="warn" /> No task linked</span> })}
           form={(r, set) => <>
             <Text label="Role name" required value={r.name} onChange={v => set(x => { x.name = v; })} />
+            {types.length > 0
+              ? <Select label="User type" hint="Fills the empty cells of this role's capability architecture with the type's default levels, to confirm. Cells already set are never changed, and the role's tasks still decide."
+                  value={r.userTypeId ?? ''} options={[['', 'No user type'], ...types.map(u => [u.id, u.name] as Opt)]}
+                  onChange={v => { set(x => { x.userTypeId = v || null; }); const ut = typeOf(v); if (ut) ctx.update(d => { const n = applyUserType(d, r.id, ut, taxonomy, () => newId('tg')); setSaid(n ? `${n} default level${n === 1 ? '' : 's'} added from ${ut.name}, to confirm.` : `${ut.name} chosen. No cell was empty, so nothing was changed.`); }); }} />
+              : <p className="body-sm faint">This solution has no user types. They are optional, and are defined on the solution in “AI solution”.</p>}
             <div className="grid-2">
               <Text label="Function" value={r.function} onChange={v => set(x => { x.function = v; })} />
               <Text label="Cohort" hint="For example: all officers in pilot municipalities." value={r.cohort} onChange={v => set(x => { x.cohort = v; })} />
@@ -390,8 +372,8 @@ export function StepEditor({ n, init, view, update }: { n: number; init: Initiat
       );
     }
 
-    case 5: return <Matrix ctx={ctx} mode="target" />;
-    case 6: return <Matrix ctx={ctx} mode="current" />;
+    case 5: return <ArchitectureStep ctx={ctx} mode="target" />;
+    case 6: return <ArchitectureStep ctx={ctx} mode="current" />;
 
     case 7: return (
       <Records<AdoptionCohort> ctx={ctx} kind="cohort" list="cohorts" noun="adoption cohort" icon="people"
@@ -413,8 +395,12 @@ export function StepEditor({ n, init, view, update }: { n: number; init: Initiat
     case 8: {
       const open = init.targets.filter(t => needsLearning(capabilityGap(t, init.evidence.find(e => e.roleId === t.roleId && e.domainId === t.domainId)))
         && !init.objectives.some(o => o.roleId === t.roleId && o.domainId === t.domainId && o.action.trim() && o.criterion.trim()));
+      const pickedName = picked ? `${name(roleOpts, picked.roleId)}: ${domainName(taxonomy, picked.domainId)}` : '';
       return (
         <Records<Objective> ctx={ctx} kind="objective" list="objectives" noun="objective" icon="target"
+          intro={<ArchStrip init={init} taxonomy={taxonomy} picked={picked} onPick={g => setParams(g ? { role: g.roleId, domain: g.domainId } : {}, { replace: true })} />}
+          filter={picked ? o => o.roleId === picked.roleId && o.domainId === picked.domainId : undefined}
+          filterNote={<div className="filter-note" role="status"><Icon name="target" /><span>Showing objectives for <b>{pickedName}</b></span><button className="btn btn-ghost btn-sm" type="button" onClick={() => setParams({}, { replace: true })}><Icon name="x" /> Show all</button></div>}
           blocked={need(init.roles.length > 0 && init.tasks.length > 0, 'Objectives need a role and a task. Complete steps 2 and 4 first.')}
           empty="Write a measurable objective for each capability gap: what the person will do, and how you will know."
           make={() => ({ id: newId('o'), roleId: init.roles[0].id, taskId: init.roles[0].taskLinks[0]?.taskId ?? init.tasks[0].id, domainId: domainOpts[0][0], action: '', criterion: '', priority: 'standard', mandatory: true })}
@@ -422,8 +408,13 @@ export function StepEditor({ n, init, view, update }: { n: number; init: Initiat
             <div className="alert warn" role="status"><Icon name="warn" /><div><b>{open.length} capability gap{open.length === 1 ? ' has' : 's have'} no measurable objective</b>
               <ul className="gap-list">{open.map(t => {
                 const r = init.roles.find(x => x.id === t.roleId);
+                const taskId = t.taskId ?? r?.taskLinks[0]?.taskId ?? init.tasks[0]?.id ?? '';
+                const blank = { id: newId('o'), roleId: t.roleId, taskId, domainId: t.domainId, action: '', criterion: '', priority: 'standard' as const, mandatory: true };
                 return <li key={t.id}><span>{r?.name}: {domainName(taxonomy, t.domainId)}, target {levelName(taxonomy, t.level)}</span>
-                  <button className="btn btn-outline btn-sm" type="button" onClick={() => add({ id: newId('o'), roleId: t.roleId, taskId: r?.taskLinks[0]?.taskId ?? init.tasks[0]?.id ?? '', domainId: t.domainId, action: '', criterion: '', priority: 'standard', mandatory: true })}><Icon name="plus" /> Write an objective</button></li>;
+                  <span className="row">
+                    {t.level !== 'excluded' && behaviours(taxonomy, t.domainId, t.level).length > 0 && <button className="btn btn-outline btn-sm" type="button" title="Starts from the behaviours the capability framework gives for the target level. Edit the wording to fit the task." onClick={() => add({ ...blank, ...draftObjective(taxonomy, t.domainId, t.level as LevelId, init.tasks.find(x => x.id === taskId)?.name ?? '') })}><Icon name="sparkle" /> Draft from the framework</button>}
+                    <button className="btn btn-outline btn-sm" type="button" onClick={() => add(blank)}><Icon name="plus" /> Write an objective</button>
+                  </span></li>;
               })}</ul>
             </div></div>
           )}
@@ -443,7 +434,7 @@ export function StepEditor({ n, init, view, update }: { n: number; init: Initiat
     }
 
     case 9: return (
-      <Records<Intervention> ctx={ctx} kind="intervention" list="interventions" noun="learning mode" icon="layers"
+      <Records<Intervention> ctx={ctx} kind="intervention" list="interventions" noun="learning mode" icon="layers" intro={<ArchStrip init={init} taxonomy={taxonomy} />}
         blocked={need(init.objectives.length > 0, 'Write objectives in “Objectives” first.')}
         empty="For each objective, choose how it will be learned and how it will be assessed."
         make={() => ({ id: newId('iv'), objectiveId: (init.objectives.find(o => !init.interventions.some(x => x.objectiveId === o.id)) ?? init.objectives[0]).id, modality: 'elearning', assessment: '', rationale: '', dapCoverageId: null, fallbackModality: null })}
@@ -482,7 +473,7 @@ export function StepEditor({ n, init, view, update }: { n: number; init: Initiat
     );
 
     case 10: return (
-      <Records<Activity> ctx={ctx} kind="activity" list="activities" noun="activity" icon="book"
+      <Records<Activity> ctx={ctx} kind="activity" list="activities" noun="activity" icon="book" intro={<ArchStrip init={init} taxonomy={taxonomy} />}
         empty="Add the learning activities that deliver the chosen modes. Each activity names the objectives it serves."
         make={() => ({ id: newId('a'), title: '', type: 'elearning', level: 'awareness', roleIds: [], objectiveIds: [], durationMin: 15, assetUrl: '', language: 'English', owner: '', status: 'draft' })}
         card={a => ({ title: or(a.title, 'Untitled activity'), sub: `${MODALITY_NAMES[a.type]} · ${levelName(taxonomy, a.level)} · ${minutes(a.durationMin)}`, tags: <><span className={`tag ${a.status === 'ready' ? '' : 'neutral'}`}>{a.status === 'ready' ? 'Ready' : 'Draft'}</span>{a.objectiveIds.length === 0 ? <span className="tag warn"><Icon name="warn" /> No objective</span> : <span className="tag neutral">{a.objectiveIds.length} objective{a.objectiveIds.length === 1 ? '' : 's'}</span>}</> })}
@@ -561,6 +552,15 @@ export function StepEditor({ n, init, view, update }: { n: number; init: Initiat
             <Select label="Objective" value={e.objectiveId} options={objOpts} onChange={v => set(x => { x.objectiveId = v; })} />
             <Text label="Assessment" hint="What the person does to show the objective is met." multiline rows={2} value={e.assessment} onChange={v => set(x => { x.assessment = v; })} />
             <Text label="Rubric" required multiline value={e.rubric} onChange={v => set(x => { x.rubric = v; })} />
+            {(() => {
+              const o = init.objectives.find(x => x.id === e.objectiveId), tg = o && init.targets.find(t => t.roleId === o.roleId && t.domainId === o.domainId);
+              if (!o || !tg || tg.level === 'excluded') return null;
+              const list = behaviours(taxonomy, o.domainId, tg.level);
+              return <>
+                <Looks taxonomy={taxonomy} domainId={o.domainId} level={tg.level} />
+                {list.length > 0 && <div><button className="btn btn-outline btn-sm" type="button" disabled={!!e.rubric.trim()} title={e.rubric.trim() ? 'The rubric already has wording. Clear it to start from the behaviours.' : undefined} onClick={() => set(x => { x.rubric = list.map(b => `Observed: ${b}`).join('\n'); })}><Icon name="copy" /> Start the rubric from these behaviours</button></div>}
+              </>;
+            })()}
             <Text label="Threshold" hint="The standard that counts as ready. Agree it with MoMAH." value={e.threshold} onChange={v => set(x => { x.threshold = v; })} />
             <Text label="Evidence artefact" hint="What is kept as proof." value={e.artifact} onChange={v => set(x => { x.artifact = v; })} />
             <div className="grid-2">

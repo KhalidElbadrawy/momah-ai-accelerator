@@ -314,3 +314,97 @@ describe('the flow and on-screen guidance', () => {
     expect(usesDap(without)).toBe(false);
   });
 });
+
+describe('capability framework and architecture', async () => {
+  const { DEFAULT_TAXONOMY, behaviours, frameworkOf, taxonomyChanges, taxonomyProblem, startingRecord } = await import('../shared/taxonomy.ts');
+  const { LEVEL_IDS, newInitiative } = await import('../shared/model.ts');
+  const A = await import('../shared/rules/architecture.ts');
+  const { handoffPackage } = await import('../shared/package.ts');
+
+  it('gives every domain two or three observable behaviours at every level', () => {
+    for (const d of DEFAULT_TAXONOMY.domains) for (const l of LEVEL_IDS) {
+      const n = behaviours(DEFAULT_TAXONOMY, d.id, l).length;
+      expect(n >= 2 && n <= 3, `${d.id} at ${l}`).toBe(true);
+    }
+  });
+  it('a version saved before behaviours existed still has a meaning for each level', () => {
+    const old = { ...DEFAULT_TAXONOMY, indicators: undefined };
+    expect(behaviours(old, 'output-verification', 'application').length).toBeGreaterThan(0);
+    expect(taxonomyChanges(old, DEFAULT_TAXONOMY)).toEqual([]);
+  });
+  it('changing a behaviour is a change that makes a new version, and bad shapes are refused', () => {
+    const next = { ...DEFAULT_TAXONOMY, version: 2, indicators: { ...frameworkOf(DEFAULT_TAXONOMY), 'ai-workflow': { ...frameworkOf(DEFAULT_TAXONOMY)['ai-workflow'], mastery: ['Handles the unusual case.'] } } };
+    expect(taxonomyChanges(DEFAULT_TAXONOMY, next)).toEqual(['The behaviours for AI-Assisted Workflow at Mastery changed.']);
+    expect(taxonomyProblem({ ...startingRecord(), versions: [DEFAULT_TAXONOMY, next] })).toBeNull();
+    expect(taxonomyProblem({ ...startingRecord(), versions: [DEFAULT_TAXONOMY, { ...next, indicators: { nowhere: { mastery: ['x'] } } }] })).toMatch(/does not exist/);
+  });
+
+  it('places every role on every domain, and never draws or counts Unknown as zero', () => {
+    const init = permitLicensingInitiative();
+    const a = A.architecture(init, DEFAULT_TAXONOMY);
+    expect(a.rows.every(r => r.cells.length === 5 && r.unset === 0)).toBe(true);
+    const officer = a.rows.find(r => r.role.id === 'r-officer')!;
+    const s = A.roleSeries(officer), i = a.domains.findIndex(d => d.id === 'responsible-ai');
+    expect(officer.cells[i].gap.kind).toBe('unknown');
+    expect(s.current[i]).toBeNull();
+    expect(s.unknown[i]).toBe(true);
+    expect(A.gapWords(officer.cells[i].gap)).toMatch(/^Unknown/);
+  });
+  it('the architecture step is complete only when no cell is left unset', () => {
+    const init = permitLicensingInitiative();
+    const ids = DEFAULT_TAXONOMY.domains.map(d => d.id);
+    expect(progress(init, PERMIT_SOLUTION, ids).steps[4].state).toBe('complete');
+    init.targets = init.targets.filter(t => !(t.roleId === 'r-manager' && t.domainId === 'ai-workflow'));
+    const st = progress(init, PERMIT_SOLUTION, ids).steps[4];
+    expect(st.state).toBe('draft');
+    expect(st.missing.join(' ')).toMatch(/1 cell is not set/);
+  });
+  it('a user type fills only empty cells, unconfirmed, and says where the level came from', () => {
+    const init = newInitiative('x', 'X', PERMIT_SOLUTION.id, 1);
+    init.roles.push({ id: 'r1', name: 'Officer', function: '', cohort: '', taskLinks: [], userTypeId: 'ut-operator' });
+    init.targets.push({ id: 'own', roleId: 'r1', domainId: 'ai-workflow', level: 'mastery', rationale: 'Decides complex cases', source: 'Workshop', confirmed: true });
+    let k = 0;
+    const added = A.applyUserType(init, 'r1', PERMIT_SOLUTION.userTypes![0], DEFAULT_TAXONOMY, () => `n${++k}`);
+    expect(added).toBe(4);
+    expect(init.targets.find(t => t.id === 'own')!.level).toBe('mastery');
+    expect(init.targets.filter(t => t.id !== 'own').every(t => !t.confirmed && /user type/.test(t.source))).toBe(true);
+    expect(A.applyUserType(init, 'r1', PERMIT_SOLUTION.userTypes![0], DEFAULT_TAXONOMY, () => `n${++k}`)).toBe(0);
+  });
+  it('a new design can start from an approved architecture: roles and levels, to confirm, nothing about people', () => {
+    const from = permitLicensingInitiative();
+    expect(A.isApproved(from)).toBe(false);
+    from.decisions.push({ id: 'd', at: '2026-12-12T00:00:00Z', by: 'Reviewer', kind: 'approved', note: '', snapshotVersion: 3 });
+    expect(A.isApproved(from)).toBe(true);
+    const into = newInitiative('y', 'Y', PERMIT_SOLUTION.id, 1);
+    let k = 0;
+    A.startFromArchitecture(into, from, p => `${p}-${++k}`);
+    expect(into.roles.map(r => r.name)).toEqual(from.roles.map(r => r.name));
+    expect(into.targets).toHaveLength(from.targets.length);
+    expect(into.targets.every(t => !t.confirmed && t.source.includes(from.name))).toBe(true);
+    expect(into.evidence).toHaveLength(0);
+    expect(into.cohorts).toHaveLength(0);
+    expect(into.roles.every(r => r.taskLinks.length === 0)).toBe(true);
+  });
+  it('shows what a journey reaches on its role\'s domains', () => {
+    const init = permitLicensingInitiative();
+    const j = init.journeys.find(x => x.id === 'j-officer')!;
+    const cov = A.journeyCoverage(init, j);
+    expect(cov.size).toBeGreaterThan(0);
+    expect(A.journeyCoverage(init, { ...j, nodes: [] }).size).toBe(0);
+  });
+  it('drafts an objective from the framework, and writes the architecture into the package and a spreadsheet', () => {
+    const d = A.draftObjective(DEFAULT_TAXONOMY, 'output-verification', 'application', 'Review a permit application');
+    expect(d.action).toBe('check each output against the approved criteria before deciding');
+    expect(d.criterion).toMatch(/Review a permit application/);
+    const init = permitLicensingInitiative();
+    const pkg = handoffPackage(init, DEFAULT_TAXONOMY, { id: 'p', at: '2026-12-12T00:00:00Z', snapshotVersion: 1, recipient: '', caveats: [] }, { solution: PERMIT_SOLUTION });
+    expect(pkg.capabilityArchitecture).toHaveLength(2);
+    expect(pkg.capabilityArchitecture[0].role.userType).toBe('Operator');
+    expect(pkg.capabilityArchitecture[0].domains.every(x => x.expectedBehaviours.length > 0)).toBe(true);
+    expect(Object.keys(pkg.capabilityFramework)).toHaveLength(5);
+    expect(pkg.journeys[0].capabilityArchitecture).toHaveLength(5);
+    const csv = A.architectureCsv({ ...init, roles: [{ ...init.roles[0], name: '=cmd()' }, init.roles[1]] }, DEFAULT_TAXONOMY, PERMIT_SOLUTION);
+    expect(csv.split('\r\n')).toHaveLength(12);
+    expect(csv).toContain(`"'=cmd()"`);
+  });
+});

@@ -15,6 +15,8 @@ import { journeyManifest } from '../../shared/manifest.ts';
 import { MODALITY_NAMES, PRIORITY_NAMES, SEVERITY_NAMES, minutes } from '../../shared/names.ts';
 import { SEGMENT_NAMES, domainName, levelName } from '../../shared/taxonomy.ts';
 import { capabilityGap } from '../../shared/rules/gap.ts';
+import { Pentagon } from '../components/Architecture.tsx';
+import { architecture, architectureCsv, architectureData, gapWords, roleSeries } from '../../shared/rules/architecture.ts';
 import { DAP_STATE_NAMES, dapReadiness, usesDap } from '../../shared/rules/dap.ts';
 import { journeyDuration, dapBlocked } from '../../shared/rules/graph.ts';
 
@@ -65,7 +67,7 @@ function Handoff() {
             <h2 className="heading-sm" id="ho-c">What the package contains</h2>
             <ul className="contents">
               {([['route', 'Process impact map', init.tasks.length], ['warn', 'Change impact register', init.impacts.length], ['people', 'Role and task matrix', init.roles.length],
-                ['grid', 'Capability matrix with gaps', init.targets.length], ['people', 'Adoption support map', init.cohorts.length], ['target', 'Objectives', init.objectives.length],
+                ['layers', 'Capability framework (behaviours)', taxonomy.domains.filter(d => !d.retired).length * taxonomy.levels.length], ['grid', 'Capability architecture with gaps', init.targets.length], ['people', 'Adoption support map', init.cohorts.length], ['target', 'Objectives', init.objectives.length],
                 ['layers', 'Learning and assessment modes', init.interventions.length], ['book', 'Activity catalogue', init.activities.length], ...(usesDap(init) ? [['shield', 'Guidance (DAP) readiness register', init.dap.length] as const] : []),
                 ['route', 'Journey manifests', init.journeys.length], ['life', 'Reinforcement plan', init.reinforcement.length], ['shield', 'Readiness evidence design', init.evidenceDesign.length],
                 ['check', 'Decision log', init.decisions.length]] as const).map(([icon, label, n]) => <li key={label}><Icon name={icon} /><span>{label}</span><b>{n}</b></li>)}
@@ -74,6 +76,18 @@ function Handoff() {
         </div>
 
         <aside className="stack">
+          <section className="card stack-sm" aria-labelledby="ho-a">
+            <h2 className="heading-sm" id="ho-a">Capability architecture</h2>
+            {init.targets.length === 0 ? <p className="body-sm faint">No role has been placed on the framework yet.</p> : <>
+              <p className="body-sm muted">Every role on every domain, with the behaviours expected at the target level. It is part of the package and can be taken on its own.</p>
+              <div className="row">
+                <button className="btn btn-outline btn-sm" type="button" onClick={() => download(`${slug(init.name)}-capability-architecture.csv`, '\uFEFF' + architectureCsv(init, taxonomy, view.solution), 'text/csv;charset=utf-8')}><Icon name="download" /> Spreadsheet</button>
+                <button className="btn btn-outline btn-sm" type="button" onClick={() => download(`${slug(init.name)}-capability-architecture.json`, JSON.stringify({ kind: 'momah.capability-architecture', synthetic: init.synthetic, initiative: { id: init.id, name: init.name }, taxonomyVersion: init.taxonomyVersion, roles: architectureData(init, taxonomy, view.solution) }, null, 2))}><Icon name="file" /> Data</button>
+                <Link className="btn btn-outline btn-sm" to={`/i/${init.id}/document#architecture`}><Icon name="image" /> Page for PDF</Link>
+              </div>
+              <p className="body-sm faint">Pictures of single roles are saved from the “Capability architecture” step.</p>
+            </>}
+          </section>
           <section className="card stack-sm" aria-labelledby="ho-j">
             <h2 className="heading-sm" id="ho-j">Journey manifests</h2>
             {init.journeys.length === 0 ? <p className="body-sm faint">No journey has been built.</p> : <ul className="link-list">{init.journeys.map(j => (
@@ -160,7 +174,15 @@ function Doc() {
           {init.roles.length === 0 ? none : <table><thead><tr><th>Role</th><th>Function</th><th>Cohort</th><th>Tasks</th></tr></thead>
             <tbody>{init.roles.map(r => <tr key={r.id}><td><b>{r.name}</b></td><td>{r.function}</td><td>{r.cohort}</td><td>{r.taskLinks.map(l => `${task(l.taskId)}${l.frequency ? ` (${l.frequency})` : ''}`).join('; ')}</td></tr>)}</tbody></table>}
         </section>
-        <section><h2>5–6. Capability matrix and gaps</h2>
+        <section className="doc-arch" id="architecture"><h2>5. Capability architecture</h2>
+          {(() => { const a = architecture(init, taxonomy); return a.rows.length === 0 || init.targets.length === 0 ? none : <>
+            <p>Every role placed on every capability domain. The outline is the target; the fill is the current level where there is evidence. An unknown current level is hatched and is never counted as zero.</p>
+            <div className="doc-pentas">{a.rows.map(r => <figure key={r.role.id}><Pentagon taxonomy={taxonomy} domains={a.domains} series={[roleSeries(r)]} size={330} /><figcaption><b>{r.role.name}</b>{view.solution?.userTypes?.find(u => u.id === r.role.userTypeId) ? ` · ${view.solution.userTypes.find(u => u.id === r.role.userTypeId)!.name}` : ''} · {r.gaps} gap{r.gaps === 1 ? '' : 's'}, {r.unknown} unknown</figcaption></figure>)}</div>
+            <table><thead><tr><th>Role</th>{a.domains.map(d => <th key={d.id}>{d.name}</th>)}</tr></thead>
+              <tbody>{a.rows.map(r => <tr key={r.role.id}><td><b>{r.role.name}</b></td>{r.cells.map(c => <td key={c.domain.id}>{c.target ? levelName(taxonomy, c.target.level) : 'Not set'}{c.target && !c.target.confirmed && ' (to confirm)'}<br /><i>{gapWords(c.gap)}</i></td>)}</tr>)}</tbody></table>
+          </>; })()}
+        </section>
+        <section><h2>5–6. Capability targets, current levels and gaps</h2>
           {init.targets.length === 0 ? none : <table><thead><tr><th>Role</th><th>Domain</th><th>Target</th><th>Current</th><th>Gap</th><th>Rationale</th></tr></thead>
             <tbody>{init.targets.map(t => { const e = init.evidence.find(x => x.roleId === t.roleId && x.domainId === t.domainId); const g = capabilityGap(t, e);
               return <tr key={t.id}><td>{role(t.roleId)}</td><td>{domainName(taxonomy, t.domainId)}</td><td>{levelName(taxonomy, t.level)}{!t.confirmed && ' (to confirm)'}</td><td>{g.kind === 'notRequired' ? '–' : levelName(taxonomy, e?.current ?? 'unknown')}</td>

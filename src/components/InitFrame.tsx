@@ -10,10 +10,10 @@ import { taxonomyAt, taxonomyChanges, taxonomyNeedsReview } from '../../shared/t
 
 export function useInit(): { view: InitiativeView | null; init: Initiative | null; update: (change: (draft: Initiative) => void) => void } {
   const { id } = useParams();
-  const { initiatives, solutions, updateInitiative } = useApp();
+  const { initiatives, solutions, updateInitiative, taxonomyRecord } = useApp();
   const row = initiatives.find(i => i.id === id);
   const update = useCallback((change: (draft: Initiative) => void) => { if (id) updateInitiative(id, change); }, [id, updateInitiative]);
-  return { view: row ? viewOf(row, solutions) : null, init: row?.data ?? null, update };
+  return { view: row ? viewOf(row, solutions, taxonomyRecord) : null, init: row?.data ?? null, update };
 }
 
 export function Missing() {

@@ -13,6 +13,7 @@ const NAV = [
   { to: '/dashboard', label: 'Dashboard' },
   { to: '/solutions', label: 'Solutions' },
   { to: '/initiatives', label: 'Initiatives' },
+  { to: '/framework', label: 'Framework' },
   { to: '/packages', label: 'Packages' },
   { to: '/settings', label: 'Settings' },
   { to: '/help', label: 'Help' }

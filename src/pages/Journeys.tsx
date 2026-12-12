@@ -1,6 +1,8 @@
 // The Journey Builder: the list of journeys, and the canvas where one journey is designed.
 // A journey is a structured pathway: milestones hold modules, modules hold items, and links add
 // prerequisites and branches. Everything on the canvas can be done with the keyboard.
+import { Pentagon } from '../components/Architecture.tsx';
+import { architecture, journeyCoverage, rank, roleSeries } from '../../shared/rules/architecture.ts';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { DraftJourney, MediaMaker, NarrationTools } from '../components/Rafeeq.tsx';
@@ -15,12 +17,12 @@ import { COVERS, audioUrl, imageUrl, isClip, modalityCover } from '../media.ts';
 import { Cover } from '../components/Cover.tsx';
 import { api, errorMessage } from '../api.ts';
 import { AudioPlayer } from '../components/AudioPlayer.tsx';
-import type { Edge, Initiative, Journey, JourneyNode, Milestone, NodeKind } from '../../shared/model.ts';
+import type { Edge, Initiative, Journey, JourneyNode, LevelId, Milestone, NodeKind, Taxonomy } from '../../shared/model.ts';
 import { DAP_MODALITIES } from '../../shared/model.ts';
 import { dapBlocked, journeyDuration, journeyNodeOrder, validateJourney, type GraphFinding } from '../../shared/rules/graph.ts';
 import { confirmBasis } from '../../shared/rules/review.ts';
 import { JOURNEY_STATUS_NAMES, MODALITY_NAMES, NODE_KIND_NAMES, minutes } from '../../shared/names.ts';
-import { domainName } from '../../shared/taxonomy.ts';
+import { domainName, levelName } from '../../shared/taxonomy.ts';
 
 export const KIND_ICON: Record<NodeKind, IconName> = { activity: 'book', assessment: 'target', practice: 'hand', support: 'life' };
 
@@ -39,9 +41,11 @@ function JourneyList() {
   const role = roleId || init.roles[0]?.id || '';
   const create = () => {
     const id = newId('j');
+    // A role with a user type starts from that type's journey outline; otherwise from one milestone.
+    const outline = view.solution?.userTypes?.find(u => u.id === init.roles.find(r => r.id === role)?.userTypeId)?.milestones.filter(m => m.trim()) ?? [];
     update(d => {
       d.journeys.push({ id, title: title.trim(), roleId: role, audience: d.roles.find(r => r.id === role)?.name ?? '', outcomes: '', language: 'English', version: 1, status: 'draft',
-        milestones: [{ id: newId('ms'), title: 'First milestone', outcome: '', modules: [{ id: newId('mod'), title: 'First module', objectiveIds: [], mandatory: true, nodeIds: [] }] }], nodes: [], edges: [] });
+        milestones: (outline.length ? outline : ['First milestone']).map((t, k) => ({ id: newId('ms'), title: t, outcome: '', modules: [{ id: newId('mod'), title: k === 0 && !outline.length ? 'First module' : 'Module 1', objectiveIds: [], mandatory: true, nodeIds: [] }] })), nodes: [], edges: [] });
     });
     nav(`/i/${init.id}/journeys/${id}`);
   };
@@ -126,6 +130,31 @@ function removeNode(j: Journey, id: string) {
 
 type Sel = { type: 'node' | 'milestone' | 'module' | 'journey' | 'add'; id: string } | null;
 
+// What the journey reaches on its role's capability architecture, as designed so far. The shape
+// fills as activities that serve the role's objectives are placed in the journey.
+function Coverage({ init, journey, taxonomy }: { init: Initiative; journey: Journey; taxonomy: Taxonomy }) {
+  const a = architecture(init, taxonomy), row = a.rows.find(r => r.role.id === journey.roleId);
+  if (!row || !row.cells.some(c => c.target && c.target.level !== 'excluded')) return null;
+  const cov = journeyCoverage(init, journey);
+  const need = row.cells.filter(c => c.target && c.target.level !== 'excluded');
+  const reached = need.filter(c => { const l = cov.get(c.domain.id); return l && rank(l) >= rank(c.target!.level as LevelId); }).length;
+  return (
+    <section className="coverage" aria-labelledby="cov-h">
+      <Pentagon taxonomy={taxonomy} domains={a.domains} series={[roleSeries(row)]} coverage={a.domains.map(d => { const l = cov.get(d.id); return l ? rank(l) : null; })} size={128} compact />
+      <div>
+        <h2 className="label" id="cov-h">Capability coverage · {row.role.name}</h2>
+        <p className="body-sm muted">{reached} of {need.length} required domains are reached at their target level by the activities placed so far. This is the design, not a learner's progress.</p>
+        <ul>
+          {need.map(c => {
+            const l = cov.get(c.domain.id), ok = !!l && rank(l) >= rank(c.target!.level as LevelId);
+            return <li key={c.domain.id} className={ok ? 'ok' : ''}><Icon name={ok ? 'check' : 'progress'} /><span>{c.domain.name}</span><small>{l ? `${levelName(taxonomy, l)} of ${levelName(taxonomy, c.target!.level)}` : `Nothing yet · target ${levelName(taxonomy, c.target!.level)}`}</small></li>;
+          })}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
 // ---------- Builder ----------
 export function JourneyBuilderPage() { return <Ready><Builder /></Ready>; }
 function Builder() {
@@ -193,6 +222,7 @@ function Builder() {
             <ul>{findings.map((f, i) => <li key={i}><Finding f={f} onOpen={id => setSel({ type: 'node', id })} /></li>)}</ul>
           )}
         </section>
+        <Coverage init={init} journey={journey} taxonomy={taxonomy} />
       </div>
 
       <p className="sr-only" role="status" aria-live="polite">{said}</p>

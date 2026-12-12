@@ -4,6 +4,8 @@
 import type { Initiative, PackageRecord, Solution, Taxonomy } from './model.ts';
 import { journeyManifest } from './manifest.ts';
 import { capabilityGap } from './rules/gap.ts';
+import { architectureData } from './rules/architecture.ts';
+import { frameworkOf } from './taxonomy.ts';
 import { dapReadiness, usesDap } from './rules/dap.ts';
 import { dapBlocked } from './rules/graph.ts';
 import { needsReview } from './rules/review.ts';
@@ -42,6 +44,10 @@ export function handoffPackage(init: Initiative, taxonomy: Taxonomy, record: Pac
     initiative: { id: init.id, name: init.name, owner: init.owner, createdAt: init.createdAt, taxonomyVersion: init.taxonomyVersion },
     solution: opts.solution ?? null,
     taxonomy,
+    // What each level means in each domain, as observable behaviours.
+    capabilityFramework: frameworkOf(taxonomy),
+    // Every role on every domain: target, current, gap and the behaviours expected at the target.
+    capabilityArchitecture: architectureData(init, taxonomy, opts.solution),
     processImpactMap: init.tasks,
     changeImpactRegister: init.impacts,
     roleTaskMatrix: init.roles,

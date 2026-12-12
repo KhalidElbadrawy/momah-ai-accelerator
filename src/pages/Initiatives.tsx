@@ -1,4 +1,5 @@
 // Initiatives: search, open, delete and restore. New initiative: choose a solution and a name.
+import { isApproved, startFromArchitecture } from '../../shared/rules/architecture.ts';
 import { useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/Icon.tsx';
@@ -9,10 +10,10 @@ import { formatDate, newId, viewOf } from '../view.ts';
 import { newInitiative } from '../../shared/model.ts';
 
 export function Initiatives() {
-  const { initiatives, solutions, deleted, deleteInitiative, restoreInitiative } = useApp();
+  const { initiatives, solutions, deleted, deleteInitiative, restoreInitiative, taxonomyRecord } = useApp();
   const [q, setQ] = useState('');
   const [confirm, setConfirm] = useState<string | null>(null);
-  const views = useMemo(() => initiatives.map(r => viewOf(r, solutions)), [initiatives, solutions]);
+  const views = useMemo(() => initiatives.map(r => viewOf(r, solutions, taxonomyRecord)), [initiatives, solutions, taxonomyRecord]);
   const shown = views.filter(v => `${v.row.data.name} ${v.solution?.name ?? ''}`.toLowerCase().includes(q.trim().toLowerCase()));
 
   return (
@@ -84,7 +85,8 @@ export function Initiatives() {
 }
 
 export function NewInitiative() {
-  const { solutions, taxonomy, saveInitiative } = useApp();
+  const { solutions, initiatives, taxonomy, saveInitiative } = useApp();
+  const [reuse, setReuse] = useState(true);
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const [solutionId, setSolutionId] = useState(params.get('solution') ?? '');
@@ -92,6 +94,8 @@ export function NewInitiative() {
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const chosen = solutions.find(s => s.id === solutionId) ?? (solutions.length === 1 ? solutions[0] : undefined);
+  // The newest approved design on the same solution: its roles and target levels can be the start.
+  const earlier = chosen && initiatives.filter(r => r.data.solutionId === chosen.id && isApproved(r.data) && r.data.targets.length > 0)[0];
   const finalName = name.trim() || (chosen ? `${chosen.data.name}: capability and adoption design` : '');
 
   async function submit(e: FormEvent) {
@@ -100,6 +104,7 @@ export function NewInitiative() {
     if (!chosen || !finalName) return;
     setBusy(true);
     const init = newInitiative(newId('init'), finalName, chosen.id, taxonomy.version);
+    if (earlier && reuse) startFromArchitecture(init, earlier.data, newId);
     const ok = await saveInitiative(init, null);
     setBusy(false);
     if (ok) navigate(`/i/${init.id}`);
@@ -110,9 +115,9 @@ export function NewInitiative() {
       <div className="wrap page" style={{ maxWidth: 760 }}>
         <nav className="crumbs" aria-label="Breadcrumb"><Link to="/initiatives">Initiatives</Link><span aria-hidden="true">/</span><span>New</span></nav>
         <h1 className="heading-xl">Start a new initiative</h1>
-        <p className="muted" style={{ marginBlock: '8px 32px' }}>Choose the AI solution this design is for. Nothing else is assumed: roles, capability levels and adoption needs all start empty.</p>
+        <p className="muted" style={{ marginBlock: '8px 32px' }}>Choose the AI solution this design is for. Nothing is assumed about people: current levels and adoption needs always start empty.</p>
         {solutions.length === 0 ? (
-          <div className="state"><Icon name="grid" /><h2 className="heading-sm">No AI solutions to choose from</h2><p>The solutions library is empty, so an initiative cannot be started.</p></div>
+          <div className="state"><Icon name="grid" /><h2 className="heading-sm">No AI solutions to choose from</h2><p>The solutions library is empty, so an initiative cannot be started.</p><Link className="btn btn-primary" to="/solutions?add=1"><Icon name="plus" /> Add an AI solution</Link></div>
         ) : (
           <form className="stack" onSubmit={submit} noValidate>
             <fieldset className="field">
@@ -132,6 +137,12 @@ export function NewInitiative() {
               <input className="input" id="name" value={name} onChange={e => setName(e.target.value)} maxLength={160} placeholder={chosen ? `${chosen.data.name}: capability and adoption design` : ''} aria-describedby="name-hint" />
               <span className="hint" id="name-hint">Leave it empty to use the suggested name.</span>
             </div>
+            {earlier && (
+              <label className="choice">
+                <input type="checkbox" checked={reuse} onChange={e => setReuse(e.target.checked)} />
+                <span><b>Start from the approved capability architecture</b><span className="body-sm muted" style={{ display: 'block' }}>Copies the {earlier.data.roles.length} role{earlier.data.roles.length === 1 ? '' : 's'} and their target levels from “{earlier.data.name}”. Every level arrives to confirm. Tasks, current levels and adoption evidence are not copied.</span></span>
+              </label>
+            )}
             <div className="row">
               <button className="btn btn-primary" type="submit" disabled={busy}>{busy ? 'Creating…' : 'Create initiative'}</button>
               <Link className="btn btn-outline" to="/initiatives">Cancel</Link>

@@ -5,6 +5,7 @@ import type { Initiative, Journey, Solution, Taxonomy } from './model.ts';
 import { dapReadiness, DAP_STATE_NAMES } from './rules/dap.ts';
 import { journeyDuration, validateJourney } from './rules/graph.ts';
 import { domainName, levelName } from './taxonomy.ts';
+import { architectureData } from './rules/architecture.ts';
 
 export const MANIFEST_VERSION = 1;
 
@@ -27,6 +28,8 @@ export function journeyManifest(init: Initiative, journey: Journey, taxonomy: Ta
       cover: journey.cover ?? null, welcomeNarration: journey.welcome ?? null,
       duration: journeyDuration(journey)
     },
+    // The capability architecture of the journey's role: what the journey is built to reach.
+    capabilityArchitecture: architectureData(init, taxonomy, opts.solution).find(r => r.role.id === journey.roleId)?.domains ?? [],
     milestones: journey.milestones.map((m, mi) => ({
       id: m.id, order: mi + 1, title: m.title, outcome: m.outcome, cover: m.cover ?? null, narration: m.narration ?? null,
       modules: m.modules.map((mod, oi) => ({

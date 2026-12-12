@@ -8,8 +8,8 @@ import { Ready } from '../components/Layout.tsx';
 import { Text } from '../components/Form.tsx';
 import { useApp } from '../state.tsx';
 import { formatDate } from '../view.ts';
-import type { DomainDef, LevelDef } from '../../shared/model.ts';
-import { taxonomyChanges, taxonomyNeedsReview, taxonomyProblem } from '../../shared/taxonomy.ts';
+import { LEVEL_IDS, type DomainDef, type Indicators, type LevelDef, type LevelId } from '../../shared/model.ts';
+import { frameworkOf, taxonomyChanges, taxonomyNeedsReview, taxonomyProblem } from '../../shared/taxonomy.ts';
 
 const slug = (name: string, taken: Set<string>) => {
   const base = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'domain';
@@ -23,12 +23,17 @@ function Settings() {
   const { taxonomy, taxonomyRecord, saveTaxonomy, initiatives, status } = useApp();
   const [levels, setLevels] = useState<LevelDef[]>(taxonomy.levels);
   const [domains, setDomains] = useState<DomainDef[]>(taxonomy.domains);
+  const [indicators, setIndicators] = useState<Indicators>(() => frameworkOf(taxonomy));
+  const [fwDomain, setFwDomain] = useState(taxonomy.domains.find(d => !d.retired)?.id ?? '');
   const [note, setNote] = useState('');
   const [newName, setNewName] = useState('');
   const [said, setSaid] = useState('');
-  const draft = { levels, domains };
-  const changes = useMemo(() => taxonomyChanges(taxonomy, { ...draft, version: taxonomy.version + 1 }), [taxonomy, levels, domains]);
-  const problem = useMemo(() => changes.length ? taxonomyProblem({ ...taxonomyRecord, versions: [...taxonomyRecord.versions, { ...draft, version: taxonomyRecord.versions.length + 1 }] }) : null, [changes, taxonomyRecord, levels, domains]);
+  // Only domains that still exist carry behaviours; empty lines are dropped when saving.
+  const tidy = (ind: Indicators): Indicators => Object.fromEntries(domains.map(d => [d.id, Object.fromEntries(LEVEL_IDS.map(l => [l, (ind[d.id]?.[l] ?? []).map(b => b.trim()).filter(Boolean)]))]));
+  const draft = { levels, domains, indicators: tidy(indicators) };
+  const setCell = (d: string, l: LevelId, text: string) => setIndicators(ind => ({ ...ind, [d]: { ...ind[d], [l]: text.split('\n').slice(0, 6) } }));
+  const changes = useMemo(() => taxonomyChanges(taxonomy, { ...draft, version: taxonomy.version + 1 }), [taxonomy, levels, domains, indicators]);
+  const problem = useMemo(() => changes.length ? taxonomyProblem({ ...taxonomyRecord, versions: [...taxonomyRecord.versions, { ...draft, version: taxonomyRecord.versions.length + 1 }] }) : null, [changes, taxonomyRecord, levels, domains, indicators]);
   const behind = initiatives.filter(i => i.data.taxonomyVersion < taxonomy.version);
   const waiting = initiatives.filter(i => taxonomyNeedsReview(i.data, taxonomy));
   const usedBy = (id: string) => initiatives.filter(i => i.data.targets.some(t => t.domainId === id) || i.data.objectives.some(o => o.domainId === id)).length;
@@ -40,17 +45,17 @@ function Settings() {
     setDomains(ds => [...ds, { id: slug(name, new Set(ds.map(d => d.id))), name, description: '' }]);
     setNewName(''); setSaid(`${name} added to the draft.`);
   };
-  const discard = () => { setLevels(taxonomy.levels); setDomains(taxonomy.domains); setNote(''); setSaid('Changes discarded.'); };
+  const discard = () => { setLevels(taxonomy.levels); setDomains(taxonomy.domains); setIndicators(frameworkOf(taxonomy)); setNote(''); setSaid('Changes discarded.'); };
   const save = async () => {
-    const next = { levels: levels.map(l => ({ ...l, name: l.name.trim(), definition: l.definition.trim() })), domains: domains.map(d => ({ ...d, name: d.name.trim(), description: d.description.trim() })) };
-    if (await saveTaxonomy(next, note)) { setLevels(next.levels); setDomains(next.domains); setNote(''); setSaid(`Saved as version ${taxonomy.version + 1}.`); }
+    const next = { levels: levels.map(l => ({ ...l, name: l.name.trim(), definition: l.definition.trim() })), domains: domains.map(d => ({ ...d, name: d.name.trim(), description: d.description.trim() })), indicators: tidy(indicators) };
+    if (await saveTaxonomy(next, note)) { setLevels(next.levels); setDomains(next.domains); setIndicators(next.indicators); setNote(''); setSaid(`Saved as version ${taxonomy.version + 1}.`); }
   };
   const history = [...taxonomyRecord.versions].reverse();
 
   return (
     <div className="wrap page settings">
       <div className="page-head">
-        <div><h1 className="heading-xl">Settings</h1><p className="muted">The capability taxonomy every initiative is designed against, and what this installation has switched on.</p></div>
+        <div><h1 className="heading-xl">Settings</h1><p className="muted">The capability framework every initiative is designed against, and what this installation has switched on.</p></div>
         <span className="tag"><Icon name="layers" /> Taxonomy version {taxonomy.version}</span>
       </div>
       <p className="sr-only" role="status">{said}</p>
@@ -104,6 +109,25 @@ function Settings() {
           </form>
         </section>
       </div>
+
+      <section className="card fw-edit" aria-labelledby="fw-h">
+        <div className="row between">
+          <div><h2 className="heading-sm" id="fw-h">Capability framework: behaviours</h2>
+            <p className="body-sm muted">What a person at each level can be seen doing, for each domain. Two or three short sentences, one on each line. They feed targets, objectives, rubrics and readiness evidence.</p></div>
+          <Link className="btn btn-outline btn-sm" to="/framework"><Icon name="eye" /> Read the whole framework</Link>
+        </div>
+        <div className="role-chips" role="group" aria-label="Domain to edit">
+          {domains.filter(d => !d.retired).map(d => <button key={d.id} type="button" className={fwDomain === d.id ? 'pick on' : 'pick'} aria-pressed={fwDomain === d.id} onClick={() => setFwDomain(d.id)}>{d.name || 'Unnamed domain'}</button>)}
+        </div>
+        {domains.some(d => d.id === fwDomain && !d.retired) && (
+          <div className="fw-edit-grid">
+            {levels.map((l, i) => (
+              <Text key={`${fwDomain}-${l.id}`} label={`${i + 1}. ${l.name}`} multiline rows={5} value={(indicators[fwDomain]?.[l.id] ?? []).join('\n')} onChange={v => setCell(fwDomain, l.id, v)}
+                hint={(indicators[fwDomain]?.[l.id] ?? []).filter(b => b.trim()).length === 0 ? 'No behaviour written: this level has no observable meaning in this domain yet.' : undefined} />
+            ))}
+          </div>
+        )}
+      </section>
 
       <section className={changes.length ? 'card save-bar pending' : 'card save-bar'} aria-labelledby="sv-h">
         <h2 className="heading-sm" id="sv-h">{changes.length ? `${changes.length} change${changes.length === 1 ? '' : 's'} not saved yet` : 'No changes to save'}</h2>

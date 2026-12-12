@@ -15,10 +15,13 @@ any other tool. All content in it is synthetic demonstration data, not approved 
 | Rules: capability gap, DAP readiness, journey validation, "Needs review", step gates | Built, unit tested |
 | Synthetic Permit & Licensing Agent scenario | Built |
 | Home, Dashboard, Solutions library, Initiatives, Initiative overview | Built |
-| Guided steps 1 to 15 with editors | Built |
+| The flow: fifteen steps in six groups, each with an editor | Built |
 | Journey Builder, Learner Preview (simulated progress), journey manifest, DAP register | Built |
 | Design review with decision log, handoff package, printable design document | Built |
 | Rafeeq: observations, journey drafts, narration scripts and voice recording | Built; AI and voice are optional |
+| Capability framework: observable behaviours for every domain at every level, versioned with the taxonomy; read on the Framework page, edited in Settings | Built, unit tested |
+| User types and roles defined once on the AI solution; a role's type supplies default levels and a journey outline, to confirm | Built, unit tested |
+| Capability architecture: every role on every domain, gap heat-map, role pentagons, coverage in the journey builder, spreadsheet, picture, data and PDF page | Built, unit tested |
 | Settings: versioned capability taxonomy. Help | Built |
 | Sign-in and roles | Deferred by decision |
 | Publishing to a learning platform, enrolment, real tracking, DAP launch | Out of scope: this is a design studio |
@@ -45,7 +48,8 @@ keep real personal or sensitive data out until hosting, privacy and AI-model con
 | Path | Contents |
 |---|---|
 | `shared/model.ts` | The data model and the fifteen-step workflow |
-| `shared/taxonomy.ts` | Starting capability domains and proficiency levels, and taxonomy versions |
+| `shared/taxonomy.ts` | Starting capability domains, proficiency levels and behaviours, and taxonomy versions |
+| `shared/rules/architecture.ts` | The capability architecture, user-type defaults, journey coverage and its exports |
 | `shared/rafeeq.ts` | Rafeeq's rule-based drafts and the checks applied to every draft |
 | `server/rafeeq.ts` | Calls to Claude and ElevenLabs |
 | `shared/rules/` | Deterministic rules as pure functions, used by the browser and the tests |

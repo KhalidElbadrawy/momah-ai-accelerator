@@ -1,6 +1,7 @@
 // What the screens need to know about an initiative, derived by the shared rules.
 import type { Row } from './api.ts';
 import { STAGES, type Initiative, type Solution } from '../shared/model.ts';
+import { taxonomyAt, type TaxonomyRecord } from '../shared/taxonomy.ts';
 import { progress, type Progress, type StepStatus } from '../shared/rules/gates.ts';
 
 export interface InitiativeView {
@@ -13,9 +14,9 @@ export interface InitiativeView {
   stageLabel: string;
 }
 
-export function viewOf(row: Row<Initiative>, solutions: Row<Solution>[]): InitiativeView {
+export function viewOf(row: Row<Initiative>, solutions: Row<Solution>[], taxonomies?: TaxonomyRecord): InitiativeView {
   const solution = solutions.find(s => s.id === row.data.solutionId)?.data;
-  const p = progress(row.data, solution);
+  const p = progress(row.data, solution, taxonomies && taxonomyAt(taxonomies, row.data.taxonomyVersion).domains.filter(d => !d.retired).map(d => d.id));
   const stages = STAGES.map(name => {
     const steps = p.steps.filter(s => s.step.stage === name);
     const done = steps.filter(s => s.state === 'complete').length;

@@ -1,8 +1,8 @@
 // Solutions Library: the AI solutions an initiative can start from.
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/Icon.tsx';
 import { Ready } from '../components/Layout.tsx';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useApp } from '../state.tsx';
 import { Drawer } from '../components/Form.tsx';
 import { SolutionForm } from './StepEditors.tsx';
@@ -13,8 +13,11 @@ const STATUS = { unknown: 'Status unknown', planned: 'Planned', pilot: 'In pilot
 
 export function Solutions() {
   const { solutions, initiatives } = useApp();
+  const [params, setParams] = useSearchParams();
   const [edit, setEdit] = useState<{ data: Solution; version: number | null } | null>(null);
-  const blank = (): Solution => ({ id: newId('sol'), name: '', sector: '', owner: '', purpose: '', purposeConfirmed: false, status: 'unknown', rolloutDate: '', expectedUsers: [], planningNote: '', synthetic: true });
+  const blank = (): Solution => ({ id: newId('sol'), name: '', sector: '', owner: '', purpose: '', purposeConfirmed: false, status: 'unknown', rolloutDate: '', expectedUsers: [], planningNote: '', synthetic: true, userTypes: [], roles: [] });
+  // Arriving with ?add=1 (from an empty dashboard or initiative form) opens the form straight away.
+  useEffect(() => { if (params.has('add')) { setEdit({ data: blank(), version: null }); setParams({}, { replace: true }); } }, []);
   return (
     <Ready>
       <div className="wrap page">
@@ -26,7 +29,7 @@ export function Solutions() {
           <button className="btn btn-primary" type="button" onClick={() => setEdit({ data: blank(), version: null })}><Icon name="plus" /> Add a solution</button>
         </div>
         {solutions.length === 0 ? (
-          <div className="state"><Icon name="grid" /><h2 className="heading-sm">The library is empty</h2><p>No AI solutions have been added, so an initiative cannot be started yet.</p></div>
+          <div className="state"><Icon name="grid" /><h2 className="heading-sm">The library is empty</h2><p>No AI solutions have been added, so an initiative cannot be started yet.</p><button className="btn btn-primary" type="button" onClick={() => setEdit({ data: blank(), version: null })}><Icon name="plus" /> Add a solution</button></div>
         ) : (
           <div className="grid-3">
             {solutions.map(({ data: s, version }) => {
@@ -42,6 +45,8 @@ export function Solutions() {
                   <p className="body-sm muted">{s.purpose} {!s.purposeConfirmed && <span className="tag warn">Wording to be confirmed</span>}</p>
                   <dl className="body-sm stack-sm">
                     <div><dt className="label">Expected primary users</dt><dd className="muted">{s.expectedUsers.join(', ') || 'Not recorded'} <span className="faint">(not validated; roles are confirmed in “Affected roles”)</span></dd></div>
+                    <div><dt className="label">User types</dt><dd className="muted">{s.userTypes?.length ? s.userTypes.map(u => u.name).join(', ') : 'None defined'}</dd></div>
+                    <div><dt className="label">Roles</dt><dd className="muted">{s.roles?.length ? s.roles.map(r => r.name).join(', ') : 'None defined'}</dd></div>
                     <div><dt className="label">Planning note</dt><dd className="muted">{s.planningNote || 'None'}</dd></div>
                     <div><dt className="label">Used by</dt><dd className="muted">{used} initiative{used === 1 ? '' : 's'}</dd></div>
                   </dl>

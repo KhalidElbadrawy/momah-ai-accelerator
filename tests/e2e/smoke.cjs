@@ -51,6 +51,53 @@ const ok = (cond, label) => { if (!cond) throw new Error(`FAILED: ${label}`); co
     await page.locator('.groups li').first().waitFor();
     ok(await page.locator('.groups li').count() === 6, 'the summary shows the six groups, not a list of fifteen steps');
 
+    // User types, the capability architecture and the framework.
+    const newId = page.url().match(/\/i\/(init-[^/]+)/)[1];
+    await page.goto(`${BASE}/i/${newId}/steps/4`, { waitUntil: 'networkidle' });
+    ok(await page.getByRole('region', { name: 'User types of this solution' }).getByText('Operator', { exact: true }).isVisible(), 'the user types of the solution are shown before roles are added');
+    await page.getByRole('button', { name: /Licensing Officer · Operator/ }).click();
+    await page.getByRole('button', { name: 'Edit role: Licensing Officer' }).waitFor();
+    await page.goto(`${BASE}/i/${newId}/steps/5`, { waitUntil: 'networkidle' });
+    await page.getByRole('heading', { name: 'Capability architecture', exact: true }).waitFor();
+    ok(await page.locator('table.matrix .cell.pending').count() === 5 && await page.getByText('To confirm').count() === 5, 'a role brought in with a user type gets that type\'s default levels, each still to confirm');
+    await page.getByRole('button', { name: 'Gap heat-map' }).click();
+    ok(await page.locator('table.matrix .cell.heat.unknown').count() === 5 && await page.getByText('Unknown: no evidence yet').isVisible(), 'the heat-map shows a level with no evidence as Unknown, in words and pattern, never as zero');
+    await page.getByRole('button', { name: /Licensing Officer, AI Output Verification/ }).click();
+    await page.getByText('At Application, a person').waitFor();
+    ok(await page.getByText('Checks each output against the approved criteria before deciding.').isVisible(), 'a cell opens with the behaviours the framework gives for its level');
+    await page.getByRole('button', { name: 'Done' }).click();
+    ok(/Licensing Officer\. AI Fundamentals: target Application, current unknown/.test(await page.locator('svg.penta').first().getAttribute('aria-label')), 'the role pentagon says in words what it draws');
+    const [csv] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Spreadsheet' }).click()]);
+    ok(/capability-architecture\.csv$/.test(csv.suggestedFilename()), 'the architecture downloads as a spreadsheet');
+    const [png] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save picture' }).click()]);
+    ok(/capability-profile\.png$/.test(png.suggestedFilename()), 'a role profile saves as a picture');
+    await page.waitForTimeout(900);
+
+    await page.goto(`${BASE}/i/demo-permit-licensing/steps/8`, { waitUntil: 'networkidle' });
+    await page.getByRole('region', { name: 'Capability architecture' }).getByRole('button', { name: /AI Fundamentals/ }).click();
+    await page.getByText('Showing objectives for').waitFor();
+    ok(/role=r-officer&domain=ai-fundamentals/.test(page.url()) && await page.getByText('Showing objectives for').isVisible(), 'choosing a gap on the strip above Objectives filters the objectives to it');
+    await page.getByRole('button', { name: 'Show all' }).click();
+    await page.getByText('Showing objectives for').waitFor({ state: 'detached' });
+    ok(await page.getByText('Showing objectives for').count() === 0, 'the filter can be cleared');
+    await page.goto(`${BASE}/i/demo-permit-licensing/journeys/j-officer`, { waitUntil: 'networkidle' });
+    ok(await page.getByRole('heading', { name: /Capability coverage · Licensing Officer/ }).isVisible(), 'the journey builder shows what the journey reaches on the role\'s architecture');
+    await page.goto(`${BASE}/i/demo-permit-licensing/document`, { waitUntil: 'networkidle' });
+    ok(await page.locator('#architecture svg.penta').count() === 2, 'the design document has an architecture page with a pentagon for each role');
+
+    await page.goto(`${BASE}/framework`, { waitUntil: 'networkidle' });
+    ok(await page.locator('.fw-grid tbody tr').count() === 5 && await page.locator('.fw-grid tbody td li').count() >= 40, 'the capability framework shows behaviours for five domains at four levels');
+    await page.getByRole('button', { name: /^Mastery/ }).click();
+    ok(await page.locator('.fw-grid.has-focus td.on').count() === 5, 'a level can be picked out across the framework');
+    await page.goto(`${BASE}/settings`, { waitUntil: 'networkidle' });
+    await page.getByLabel('2. Application').fill('Completes routine cases unaided.');
+    ok(await page.getByText('The behaviours for AI Fundamentals at Application changed.').isVisible(), 'editing a behaviour in Settings is a change that needs a new version');
+    await page.getByRole('button', { name: 'Discard changes' }).click();
+    await page.goto(`${BASE}/solutions`, { waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: /^Edit/ }).first().click();
+    ok(await page.getByRole('group', { name: 'User types' }).getByText('Supervisor').first().isVisible() && await page.getByLabel('Role 1 name').inputValue() === 'Licensing Officer', 'user types and roles are defined once on the solution');
+    await page.keyboard.press('Escape');
+
     await page.goto(`${BASE}/initiatives`, { waitUntil: 'networkidle' });
     await page.getByRole('button', { name: `Delete ${name}` }).click();
     await page.getByRole('group', { name: `Delete ${name}?` }).getByRole('button', { name: 'Delete' }).click();
@@ -246,7 +293,7 @@ const ok = (cond, label) => { if (!cond) throw new Error(`FAILED: ${label}`); co
     ok(await page.locator('.journey-card').count() === cardsBefore, 'the test journey is removed again');
 
     const phone = await browser.newPage({ viewport: { width: 390, height: 800 } });
-    for (const p of ['/home', '/dashboard', '/initiatives', '/i/demo-permit-licensing/summary', '/i/demo-permit-licensing/steps/5', '/i/demo-permit-licensing/journeys', '/i/demo-permit-licensing/journeys/j-officer', '/i/demo-permit-licensing/journeys/j-officer/preview', '/i/demo-permit-licensing/journeys/j-officer/manifest', '/i/demo-permit-licensing/dap', '/i/demo-permit-licensing/steps/5', '/i/demo-permit-licensing/steps/8', '/i/demo-permit-licensing/review', '/i/demo-permit-licensing/handoff', '/i/demo-permit-licensing/document', '/packages', '/solutions', '/settings', '/help']) {
+    for (const p of ['/home', '/dashboard', '/initiatives', '/i/demo-permit-licensing/summary', '/i/demo-permit-licensing/steps/5', '/i/demo-permit-licensing/steps/6', '/i/demo-permit-licensing/steps/8', '/i/demo-permit-licensing/steps/4', '/framework', '/i/demo-permit-licensing/document', '/i/demo-permit-licensing/journeys', '/i/demo-permit-licensing/journeys/j-officer', '/i/demo-permit-licensing/journeys/j-officer/preview', '/i/demo-permit-licensing/journeys/j-officer/manifest', '/i/demo-permit-licensing/dap', '/i/demo-permit-licensing/steps/5', '/i/demo-permit-licensing/steps/8', '/i/demo-permit-licensing/review', '/i/demo-permit-licensing/handoff', '/i/demo-permit-licensing/document', '/packages', '/solutions', '/settings', '/help']) {
       await phone.goto(BASE + p, { waitUntil: 'networkidle' });
       ok(await phone.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `no sideways scrolling on a phone: ${p}`);
     }

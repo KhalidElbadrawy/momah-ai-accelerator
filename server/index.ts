@@ -276,7 +276,7 @@ const SEED_REVISION = 'demo_seed_r2';
 export async function seedDemo(store: Store): Promise<boolean> {
   const init = permitLicensingInitiative();
   if (await store.claimSeed()) {
-    await store.claimSeed(SEED_REVISION);
+    await store.claimSeed(SEED_REVISION); await store.claimSeed('demo_seed_r3');
     await store.solutions.save(PERMIT_SOLUTION.id, PERMIT_SOLUTION as unknown as Record<string, unknown>, null);
     await store.initiatives.save(init.id, init as unknown as Record<string, unknown>, null);
     return true;
@@ -286,6 +286,21 @@ export async function seedDemo(store: Store): Promise<boolean> {
     if (cur && cur.version === 1) {
       await store.initiatives.save(init.id, init as unknown as Record<string, unknown>, 1);
       console.log('Synthetic demonstration data brought up to date.');
+    }
+  }
+  // Revision 3: user types and roles on the demonstration solution. Added only where they are
+  // absent, so nothing anyone has typed is replaced.
+  if (await store.claimSeed('demo_seed_r3')) {
+    const sol = (await store.solutions.list()).find(r => r.id === PERMIT_SOLUTION.id);
+    if (sol && !(sol.data as { userTypes?: unknown }).userTypes) {
+      await store.solutions.save(sol.id, { ...sol.data, userTypes: PERMIT_SOLUTION.userTypes, roles: PERMIT_SOLUTION.roles }, sol.version);
+      const cur = (await store.initiatives.list()).find(r => r.id === init.id);
+      const roles = (cur?.data as { roles?: { id: string; userTypeId?: string | null }[] } | undefined)?.roles;
+      if (cur && roles) {
+        for (const r of roles) if (r.userTypeId === undefined) r.userTypeId = init.roles.find(x => x.id === r.id)?.userTypeId ?? null;
+        await store.initiatives.save(cur.id, cur.data, cur.version);
+      }
+      console.log('User types added to the demonstration solution.');
     }
   }
   return false;

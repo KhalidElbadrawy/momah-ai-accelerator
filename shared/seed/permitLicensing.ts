@@ -16,7 +16,19 @@ export const PERMIT_SOLUTION: Solution = {
   rolloutDate: '',
   expectedUsers: ['Licensing officers'],
   planningNote: 'Expected adoption focus: Practitioners and Learners. This is a planning assumption, not evidence about any cohort.',
-  synthetic: true
+  synthetic: true,
+  userTypes: [
+    { id: 'ut-operator', name: 'Operator', description: 'Uses the agent to review applications, case by case.',
+      defaults: { 'ai-fundamentals': 'application', 'responsible-ai': 'application', 'ai-workflow': 'application', 'output-verification': 'application', 'ai-leadership': 'awareness' },
+      milestones: ['Understand the agent and the rules', 'Review an application with the agent', 'Check, decide and escalate'] },
+    { id: 'ut-supervisor', name: 'Supervisor', description: 'Oversees officers who use the agent and decides escalated cases.',
+      defaults: { 'ai-fundamentals': 'application', 'responsible-ai': 'mastery', 'ai-workflow': 'awareness', 'output-verification': 'mastery', 'ai-leadership': 'advocacy' },
+      milestones: ['Understand the agent and the rules', 'Oversee quality and risk', 'Lead the team through the change'] }
+  ],
+  roles: [
+    { id: 'sr-officer', name: 'Licensing Officer', function: 'Licensing', userTypeId: 'ut-operator' },
+    { id: 'sr-manager', name: 'Licensing Manager', function: 'Licensing', userTypeId: 'ut-supervisor' }
+  ]
 };
 
 const SRC: Provenance = { source: 'Illustrative scenario from the architecture documents', validation: 'provisional', confidence: 'low' };
@@ -48,10 +60,10 @@ export function permitLicensingInitiative(): Initiative {
   ];
 
   i.roles = [
-    { id: 'r-officer', name: 'Licensing Officer', function: 'Licensing', cohort: 'Licensing officers', taskLinks: [
+    { id: 'r-officer', name: 'Licensing Officer', function: 'Licensing', cohort: 'Licensing officers', userTypeId: 'ut-operator', taskLinks: [
       { taskId: 't-review', frequency: 'Daily', decisionRights: 'Decides standard applications' },
       { taskId: 't-exception', frequency: 'As needed', decisionRights: 'Escalates' }] },
-    { id: 'r-manager', name: 'Licensing Manager', function: 'Licensing', cohort: 'Licensing managers', taskLinks: [
+    { id: 'r-manager', name: 'Licensing Manager', function: 'Licensing', cohort: 'Licensing managers', userTypeId: 'ut-supervisor', taskLinks: [
       { taskId: 't-exception', frequency: 'As needed', decisionRights: 'Decides escalated cases' },
       { taskId: 't-oversight', frequency: 'Weekly', decisionRights: 'Owns review quality' }] }
   ];

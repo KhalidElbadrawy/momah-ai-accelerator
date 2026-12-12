@@ -10,7 +10,7 @@ export interface StepStatus { step: StepDef; state: StepState; missing: string[]
 
 const text = (s: string | undefined | null) => !!s && s.trim().length > 0;
 
-function gate(n: number, i: Initiative, solution: Solution | undefined): { started: boolean; missing: string[] } {
+function gate(n: number, i: Initiative, solution: Solution | undefined, domainIds?: string[]): { started: boolean; missing: string[] } {
   const miss: string[] = [];
   const need = (ok: boolean, message: string) => { if (!ok) miss.push(message); };
   switch (n) {
@@ -32,7 +32,10 @@ function gate(n: number, i: Initiative, solution: Solution | undefined): { start
       return { started: i.roles.length > 0, missing: miss };
     case 5: {
       need(i.targets.length > 0, 'Set target capabilities for each role.');
+      // Every role is placed on every domain in use: a level, or a decision that it is not required.
+      const holes = domainIds ? i.roles.reduce((n, r) => n + domainIds.filter(d => !i.targets.some(t => t.roleId === r.id && t.domainId === d)).length, 0) : 0;
       need(i.roles.every(r => i.targets.some(t => t.roleId === r.id)), 'Every role needs its targets set.');
+      if (i.targets.length > 0 && holes > 0) miss.push(`${holes} cell${holes === 1 ? ' is' : 's are'} not set. Give every role a level on every domain, or mark it Not required.`);
       need(i.targets.every(t => t.confirmed), 'Confirm each target, or mark the domain as not required.');
       return { started: i.targets.length > 0, missing: miss };
     }
@@ -99,9 +102,11 @@ function gate(n: number, i: Initiative, solution: Solution | undefined): { start
   }
 }
 
-export function stepStatuses(i: Initiative, solution: Solution | undefined): StepStatus[] {
+// domainIds: the domains in use in the initiative's taxonomy. Without them the architecture is only
+// checked for having a target per role.
+export function stepStatuses(i: Initiative, solution: Solution | undefined, domainIds?: string[]): StepStatus[] {
   return STEPS.map(step => {
-    const g = gate(step.n, i, solution);
+    const g = gate(step.n, i, solution, domainIds);
     return { step, state: g.missing.length === 0 ? 'complete' : g.started ? 'draft' : 'empty', missing: g.missing };
   });
 }
@@ -116,8 +121,8 @@ export interface Progress {
   blockers: Blocker[];
 }
 
-export function progress(i: Initiative, solution: Solution | undefined): Progress {
-  const steps = stepStatuses(i, solution);
+export function progress(i: Initiative, solution: Solution | undefined, domainIds?: string[]): Progress {
+  const steps = stepStatuses(i, solution, domainIds);
   const current = steps.find(s => s.state !== 'complete') ?? null;
   const blockers: Blocker[] = [];
 

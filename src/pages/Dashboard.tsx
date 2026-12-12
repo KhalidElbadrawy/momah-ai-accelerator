@@ -44,8 +44,8 @@ function NextCard({ v }: { v: InitiativeView }) {
 }
 
 export function Dashboard() {
-  const { initiatives, solutions } = useApp();
-  const views = initiatives.map(r => viewOf(r, solutions));
+  const { initiatives, solutions, taxonomyRecord } = useApp();
+  const views = initiatives.map(r => viewOf(r, solutions, taxonomyRecord));
   return (
     <Ready>
       <div className="wrap page">
@@ -61,8 +61,10 @@ export function Dashboard() {
           <div className="state">
             <Icon name="route" />
             <h2 className="heading-sm">No initiatives yet</h2>
-            <p>An initiative takes one AI solution from the tasks it changes to a learning and adoption design.</p>
-            <Link className="btn btn-primary" to="/initiatives/new">Start a new initiative</Link>
+            <p>An initiative takes one AI solution from the tasks it changes to a learning and adoption design.{solutions.length === 0 && ' The solutions library is empty, so the first thing to do is add the AI solution.'}</p>
+            {solutions.length === 0
+              ? <Link className="btn btn-primary" to="/solutions?add=1"><Icon name="plus" /> Add an AI solution</Link>
+              : <Link className="btn btn-primary" to="/initiatives/new">Start a new initiative</Link>}
           </div>
         ) : (
           <div className="stack">

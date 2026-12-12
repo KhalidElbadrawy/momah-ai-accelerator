@@ -15,7 +15,10 @@ export type LevelId = (typeof LEVEL_IDS)[number];
 export interface LevelDef { id: LevelId; name: string; definition: string }
 export interface DomainDef { id: Id; name: string; description: string; retired?: boolean }
 // changedAt and note record when and why a version was made (absent on the starting version).
-export interface Taxonomy { version: number; levels: LevelDef[]; domains: DomainDef[]; changedAt?: string; note?: string }
+// indicators: the capability framework. For each domain and level, two or three behaviours that can
+// be observed at work. They are what a level means in practice, and they are versioned with the rest.
+export type Indicators = Record<Id, Partial<Record<LevelId, string[]>>>;
+export interface Taxonomy { version: number; levels: LevelDef[]; domains: DomainDef[]; indicators?: Indicators; changedAt?: string; note?: string }
 
 export const SEGMENT_IDS = ['skeptics', 'learners', 'practitioners', 'roleModels'] as const;
 export type SegmentId = (typeof SEGMENT_IDS)[number];
@@ -31,6 +34,19 @@ export type Basis = Record<string, string>;
 export interface Reviewable { basis?: Basis }
 
 // ---- AI solution (shared by many initiatives) ----
+// A user type groups the roles that use the solution in the same way (an operator, a reviewer).
+// It carries a default capability architecture and a default journey outline. Both are starting
+// points for a role: the role's own tasks decide, and every default is confirmed by a person.
+export interface UserType {
+  id: Id;
+  name: string;
+  description: string;
+  defaults: Record<Id, LevelId | 'excluded'>;
+  milestones: string[];
+}
+// A role defined once on the solution, so each initiative does not retype it.
+export interface SolutionRole { id: Id; name: string; function: string; userTypeId: Id | null }
+
 export type SolutionStatus = 'unknown' | 'planned' | 'pilot' | 'live';
 export interface Solution {
   id: Id;
@@ -46,6 +62,8 @@ export interface Solution {
   // A planning assumption only. It never fills in adoption data.
   planningNote: string;
   synthetic: boolean;
+  userTypes?: UserType[];
+  roles?: SolutionRole[];
 }
 
 // ---- Discover ----
@@ -81,6 +99,8 @@ export interface Role extends Reviewable {
   function: string;
   cohort: string;
   taskLinks: RoleTaskLink[];
+  // The user type on the solution this role belongs to, if any. It supplies defaults only.
+  userTypeId?: Id | null;
 }
 
 export interface CapabilityTarget extends Reviewable {
@@ -92,6 +112,9 @@ export interface CapabilityTarget extends Reviewable {
   rationale: string;
   source: string;
   confirmed: boolean;
+  // The task that makes this level necessary, and what the level looks like on this solution.
+  taskId?: Id | null;
+  example?: string;
 }
 
 export interface CapabilityEvidence extends Reviewable {
@@ -298,7 +321,7 @@ export const STEPS: StepDef[] = [
   { n: 2, stage: 'Solution and business', title: 'Business process and value', output: 'Process impact map' },
   { n: 3, stage: 'Change impact', title: 'Change assessment', output: 'Change impact register' },
   { n: 4, stage: 'People and capability', title: 'Affected roles', output: 'Role and task matrix' },
-  { n: 5, stage: 'People and capability', title: 'Target capabilities', output: 'Capability architecture' },
+  { n: 5, stage: 'People and capability', title: 'Capability architecture', output: 'Capability architecture: every role on every domain' },
   { n: 6, stage: 'People and capability', title: 'Current capability', output: 'Capability gap register' },
   { n: 7, stage: 'People and capability', title: 'Adoption needs', output: 'Adoption support map' },
   { n: 8, stage: 'Learning design', title: 'Objectives', output: 'Measurable objectives for the gaps' },
