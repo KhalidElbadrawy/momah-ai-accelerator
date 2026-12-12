@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon.tsx';
 import { Blockers, StageBar } from '../components/Progress.tsx';
 import { Ready } from '../components/Layout.tsx';
+import { Ring } from '../components/Motion.tsx';
 import { useApp } from '../state.tsx';
 import { viewOf, type InitiativeView } from '../view.ts';
 
@@ -29,7 +30,10 @@ function NextCard({ v }: { v: InitiativeView }) {
         </div>
       </div>
       <div className="action">
-        <span className="caption faint">Next action</span>
+        <div className="action-head">
+          <Ring value={v.progress.completeCount} total={15} />
+          <span className="caption faint">Next action</span>
+        </div>
         <p><b>{cur ? `Step ${cur.step.n}: ${cur.step.title}` : 'Design complete'}</b></p>
         <p className="body-sm muted">{v.progress.nextAction}</p>
         <Link className="btn btn-primary" to={nextLink(v)}>{cur ? `Go to step ${cur.step.n}` : 'Open the initiative'} <Icon name="arrow" flip /></Link>

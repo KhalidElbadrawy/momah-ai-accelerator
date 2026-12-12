@@ -1,6 +1,7 @@
 // Home: what the tool does, with Start and Continue immediately visible.
 import { Link } from 'react-router-dom';
 import { Icon, type IconName } from '../components/Icon.tsx';
+import { CountUp, spotlight, useTilt } from '../components/Motion.tsx';
 import { useApp } from '../state.tsx';
 
 const MILESTONES: [string, string, string?][] = [
@@ -29,62 +30,108 @@ const FEATURES: { icon: IconName; title: string; text: string; built: boolean }[
   { icon: 'file', title: 'A versioned handoff package', text: 'A journey manifest, the catalogue, matrices and a design document, all from one snapshot.', built: false }
 ];
 
+const FACTS: [number, string, string][] = [
+  [6, 'stages', 'from discovery to handover'],
+  [15, 'guided steps', 'each with a clear gate'],
+  [4, 'proficiency levels', 'Awareness to Advocacy'],
+  [5, 'capability domains', 'editable, versioned']
+];
+
+// The headline arrives word by word. The words stay ordinary text, so it reads the same to
+// assistive technology and to search.
+const HEAD_PLAIN = "From an AI solution's impact on work to";
+const HEAD_ACCENT = 'a learning journey people can follow';
+function Headline() {
+  const plain = HEAD_PLAIN.split(' '), accent = HEAD_ACCENT.split(' ');
+  return (
+    <h1 className="display-lg">
+      {plain.map((w, i) => <span key={i}><span className="w" style={{ '--i': i } as React.CSSProperties}>{w}</span> </span>)}
+      {accent.map((w, i) => <span key={`a${i}`}><span className="w accent" style={{ '--i': plain.length + i } as React.CSSProperties}>{w}</span>{i < accent.length - 1 ? ' ' : ''}</span>)}
+    </h1>
+  );
+}
+
 export function Home() {
   const { initiatives } = useApp();
   const latest = initiatives[0];
+  const tilt = useTilt<HTMLDivElement>(4);
   return (
     <>
       <div className="hero">
+        <div className="hero-bg" aria-hidden="true"><i /><i /></div>
         <div className="wrap">
-          <div>
-            <div className="rule" aria-hidden="true" />
-            <h1 className="display-lg">From an AI solution's impact on work to a learning journey people can follow</h1>
+          <div className="hero-copy">
+            <span className="eyebrow"><span className="pulse" aria-hidden="true" /> Design studio for AI capability and adoption</span>
+            <Headline />
             <p className="lede body-lg">A design studio for learning designers and change practitioners. Start from the tasks an AI solution changes, and end with what each role needs to learn, how they will practise, what support they need, and what evidence would show they are ready.</p>
-            <div className="row">
-              <Link className="btn btn-primary" to="/initiatives/new">Start a new initiative <Icon name="arrow" flip /></Link>
+            <div className="row hero-actions">
+              <Link className="btn btn-primary btn-lg" to="/initiatives/new">Start a new initiative <Icon name="arrow" flip /></Link>
               {latest
-                ? <Link className="btn btn-outline" to={`/i/${latest.id}`}>Continue: {latest.data.name}</Link>
-                : <Link className="btn btn-outline" to="/dashboard">Open the dashboard</Link>}
+                ? <Link className="btn btn-outline btn-lg" to={`/i/${latest.id}`}>Continue: {latest.data.name}</Link>
+                : <Link className="btn btn-outline btn-lg" to="/dashboard">Open the dashboard</Link>}
             </div>
           </div>
-          <div className="pathway" aria-label="Illustrative learning journey for the Permit & Licensing Agent">
-            <span className="cap">Illustrative journey · Licensing Officer</span>
-            <ol>
-              {MILESTONES.map(([title, text, blocked], i) => (
-                <li key={title}>
-                  <span aria-hidden="true">{i + 1}</span>
-                  <div>
-                    <b>{title}</b>
-                    <small>{text}</small>
-                    {blocked && <div><em><Icon name="lock" /> {blocked}</em></div>}
-                  </div>
-                </li>
-              ))}
-            </ol>
+          <div className="pathway-stage">
+            <div className="pathway" ref={tilt} aria-label="Illustrative learning journey for the Permit & Licensing Agent">
+              <span className="cap">Illustrative journey · Licensing Officer</span>
+              <ol>
+                {MILESTONES.map(([title, text, blocked], i) => (
+                  <li key={title} style={{ '--i': i } as React.CSSProperties}>
+                    <span aria-hidden="true">{i + 1}</span>
+                    <div>
+                      <b>{title}</b>
+                      <small>{text}</small>
+                      {blocked && <div><em><Icon name="lock" /> {blocked}</em></div>}
+                    </div>
+                  </li>
+                ))}
+              </ol>
+              <span className="comet" aria-hidden="true"><i /></span>
+            </div>
+            <span className="float-chip a" aria-hidden="true"><Icon name="route" /> Fast-track branch when the target is already met</span>
+            <span className="float-chip b" aria-hidden="true"><Icon name="check" /> Assessed against a rubric</span>
           </div>
         </div>
       </div>
 
+      <div className="wrap">
+        <dl className="facts" data-reveal>
+          {FACTS.map(([n, label, note]) => (
+            <div key={label}>
+              <dt><CountUp to={n} /></dt>
+              <dd><b>{label}</b><span>{note}</span></dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+
       <section className="section">
         <div className="wrap">
-          <div className="section-head">
-            <h2 className="heading-lg">Six stages, fifteen steps</h2>
+          <div className="section-head" data-reveal>
+            <span className="kicker">How it works</span>
+            <h2 className="heading-xl">Six stages, fifteen steps</h2>
             <p className="muted">Every activity and assessment can be traced back to the task and the capability it supports.</p>
           </div>
           <ol className="stages">
-            {STAGES.map(([name, text]) => <li key={name}><b>{name}</b><span>{text}</span></li>)}
+            {STAGES.map(([name, text], i) => (
+              <li key={name} data-reveal style={{ '--i': i } as React.CSSProperties}>
+                <i aria-hidden="true">{i + 1}</i>
+                <b>{name}</b><span>{text}</span>
+              </li>
+            ))}
           </ol>
         </div>
       </section>
 
-      <section className="section band">
+      <section className="section band-dark">
         <div className="wrap split">
-          <div>
-            <h2 className="heading-lg">Introduction video</h2>
-            <p className="muted" style={{ marginBlockStart: 8 }}>A short walk through the studio, from choosing an AI solution to handing over the design.</p>
+          <div data-reveal>
+            <span className="kicker">Two-minute tour</span>
+            <h2 className="heading-xl">Introduction video</h2>
+            <p>A short walk through the studio, from choosing an AI solution to handing over the design.</p>
           </div>
-          <div className="video-slot" role="img" aria-label="Placeholder for the introduction video">
-            <Icon name="play" />
+          <div className="video-slot" role="img" aria-label="Placeholder for the introduction video" data-reveal>
+            <span className="play"><Icon name="play" /></span>
             <b className="label">The introduction video is not ready yet</b>
             <span className="body-sm">It will play here once it has been produced.</span>
           </div>
@@ -93,13 +140,14 @@ export function Home() {
 
       <section className="section">
         <div className="wrap">
-          <div className="section-head">
-            <h2 className="heading-lg">What the studio gives you</h2>
+          <div className="section-head" data-reveal>
+            <span className="kicker">What you get</span>
+            <h2 className="heading-xl">What the studio gives you</h2>
             <p className="muted">This is an early build. Each item says whether it is available now.</p>
           </div>
           <div className="grid-3">
-            {FEATURES.map(f => (
-              <article className="card feature" key={f.title}>
+            {FEATURES.map((f, i) => (
+              <article className="card feature glow" key={f.title} data-reveal style={{ '--i': i % 3 } as React.CSSProperties} onPointerMove={spotlight}>
                 <div className="tile"><Icon name={f.icon} /></div>
                 <h3 className="heading-sm">{f.title}</h3>
                 <p>{f.text}</p>
@@ -108,6 +156,18 @@ export function Home() {
                   : <span className="tag neutral"><Icon name="progress" /> Not built yet</span>}
               </article>
             ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="section cta-wrap">
+        <div className="wrap">
+          <div className="cta" data-reveal>
+            <div>
+              <h2 className="heading-xl">Start from the work the AI solution changes</h2>
+              <p>Choose a solution, name the tasks it changes, and the studio walks you through the rest. A sample initiative for the Permit &amp; Licensing Agent is ready to explore.</p>
+            </div>
+            <Link className="btn btn-light btn-lg" to="/initiatives/new">Start a new initiative <Icon name="arrow" flip /></Link>
           </div>
         </div>
       </section>

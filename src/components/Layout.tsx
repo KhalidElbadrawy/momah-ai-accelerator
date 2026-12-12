@@ -1,8 +1,9 @@
 // The frame around every screen: skip link, synthetic-data notice, header with navigation and save
 // status, and footer.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Icon } from './Icon.tsx';
+import { useReveal } from './Motion.tsx';
 import { useApp } from '../state.tsx';
 
 const NAV = [
@@ -25,6 +26,8 @@ export function Layout() {
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
   useEffect(() => { setOpen(false); window.scrollTo(0, 0); }, [pathname]);
+  const main = useRef<HTMLElement>(null);
+  useReveal(main);
 
   return (
     <>
@@ -35,6 +38,7 @@ export function Layout() {
           <span><b>Demonstration build.</b> All content is synthetic sample data, not approved MoMAH material. This is not an official ministry website.</span>
         </div>
       </div>
+      <div className="scroll-progress" aria-hidden="true" />
       <header className="site-header">
         <div className="wrap">
           <Link className="brand" to="/home">
@@ -50,7 +54,7 @@ export function Layout() {
           </button>
         </div>
       </header>
-      <main id="main">
+      <main id="main" ref={main}>
         {save.kind === 'error' && (
           <div className="wrap" style={{ paddingBlockStart: 16 }}>
             <div className="alert error" role="alert"><Icon name="error" /><div><b>Not saved</b>{save.message}</div></div>
@@ -61,7 +65,7 @@ export function Layout() {
             <div className="alert warn" role="status"><Icon name="warn" /><div><b>No database connected</b>Changes are kept in the server's memory and will be lost when it restarts.</div></div>
           </div>
         )}
-        <Outlet />
+        <div className="route" key={pathname}><Outlet /></div>
       </main>
       <footer className="site-footer">
         <div className="wrap">
