@@ -1,7 +1,7 @@
 // Calls to this application's own server. Writes carry the X-MoMAH-Request header the server requires.
 export interface Row<T> { id: string; version: number; data: T; updatedAt: string }
 export interface DeletedRow { id: string; name: string; deletedAt: string }
-export interface Status { ok: boolean; storage: 'postgres' | 'memory'; rafeeq: boolean; signIn: boolean }
+export interface Status { ok: boolean; storage: 'postgres' | 'memory'; rafeeq: { ai: boolean; voice: boolean }; signIn: boolean }
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, public current?: unknown) { super(code); }
@@ -29,6 +29,7 @@ export const api = {
   deleted: (col: string) => call<{ items: DeletedRow[] }>('GET', `/api/${col}/deleted`).then(r => r.items),
   save: <T>(col: string, id: string, data: T, baseVersion: number | null) => call<{ version: number }>('PUT', `/api/${col}/${id}`, { data, baseVersion }),
   remove: (col: string, id: string) => call<{ removed: boolean }>('DELETE', `/api/${col}/${id}`),
+  rafeeq: <T>(action: 'journey' | 'narration' | 'voice', body: unknown) => call<T>('POST', `/api/rafeeq/${action}`, body),
   restore: <T>(col: string, id: string) => call<{ item: Row<T> }>('POST', `/api/${col}/${id}/restore`).then(r => r.item)
 };
 
@@ -38,6 +39,11 @@ export function errorMessage(e: unknown): string {
   if (code === 'conflict') return 'Someone else saved a newer version. The newer version is now shown; make your change again.';
   if (code === 'rate_limited') return 'Too many saves in a short time. Wait a few minutes and try again.';
   if (code === 'storage_unavailable') return 'The database is not answering. Nothing was lost on screen; try again shortly.';
+  if (code === 'voice_off') return 'Voice recording is switched off: no ElevenLabs key has been set on the server.';
+  if (code === 'voice_key_rejected') return 'ElevenLabs did not accept the key set on the server.';
+  if (code === 'voice_busy') return 'ElevenLabs is busy or out of credits. Try again later.';
+  if (code === 'voice_unavailable') return 'The recording could not be made. Try again.';
+  if (code === 'too_long') return 'The script is too long to record. Keep it under 1,200 characters.';
   if (code === 'too_large') return 'This initiative is too large to save.';
   return 'Something went wrong on the server. Try again.';
 }

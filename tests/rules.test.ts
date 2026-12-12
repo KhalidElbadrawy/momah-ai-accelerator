@@ -221,3 +221,42 @@ describe('handoff package', () => {
     for (const row of p.capabilityMatrix) if (!init.evidence.some(e => e.roleId === row.roleId && e.domainId === row.domainId)) expect(row.current).toBe('unknown');
   });
 });
+
+import { draftToJourney, observations, ruleDraft } from '../shared/rafeeq.ts';
+describe('Rafeeq rules', () => {
+  const ids = () => { let n = 0; return (p: string) => `${p}-${++n}`; };
+  it('drafts a journey from the catalogue with AI off; the only open checks are rubrics a person must set', () => {
+    const init = seedInit();
+    const s = ruleDraft(init, init.roles[0].id);
+    expect(s.source).toBe('rules');
+    expect(s.value.milestones.length).toBeGreaterThan(2);
+    const { journey, dropped } = draftToJourney(init, s.value, init.roles[0].id, ids());
+    expect(dropped).toEqual([]);
+    // Rafeeq never invents a pass threshold: those stay open for a person.
+    expect(validateJourney(journey, init.dap).filter(f => f.severity === 'critical' && f.code !== 'assessmentNoRubric')).toEqual([]);
+  });
+  it('never lets a draft bring in an activity that is not in the catalogue, or repeat one', () => {
+    const init = seedInit();
+    const d = ruleDraft(init, init.roles[0].id).value;
+    const first = d.milestones[0].modules[0].items[0];
+    d.milestones[0].modules[0].items.push({ activityId: 'invented', title: 'Invented', kind: 'activity', mandatory: true }, { ...first });
+    const { journey, dropped } = draftToJourney(init, d, init.roles[0].id, ids());
+    expect(dropped.length).toBe(2);
+    expect(journey.nodes.every(n => init.activities.some(a => a.id === n.activityId))).toBe(true);
+  });
+  it('keeps a DAP-dependent item optional, tied to the register, with an alternative', () => {
+    const init = seedInit();
+    const { journey } = draftToJourney(init, ruleDraft(init, init.roles[0].id).value, init.roles[0].id, ids());
+    const walk = journey.nodes.find(n => n.dapCoverageId);
+    expect(walk).toBeTruthy();
+    expect(walk!.mandatory).toBe(false);
+    expect(walk!.fallbackNodeId).toBeTruthy();
+  });
+  it('points out the next step and the DAP blocker, each with its reason', () => {
+    const init = seedInit();
+    const o = observations(init, PERMIT_SOLUTION);
+    expect(o[0].text).toMatch(/^Next: step 13/);
+    expect(o.some(x => /DAP/.test(x.text))).toBe(true);
+    expect(o.every(x => x.why.length > 0)).toBe(true);
+  });
+});

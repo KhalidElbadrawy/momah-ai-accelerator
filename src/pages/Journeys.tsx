@@ -2,7 +2,8 @@
 // A journey is a structured pathway: milestones hold modules, modules hold items, and links add
 // prerequisites and branches. Everything on the canvas can be done with the keyboard.
 import { useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { DraftJourney, NarrationTools } from '../components/Rafeeq.tsx';
 import { Reorder, useDragControls } from 'motion/react';
 import { Icon, type IconName } from '../components/Icon.tsx';
 import { Ready } from '../components/Layout.tsx';
@@ -28,6 +29,9 @@ function JourneyList() {
   const [adding, setAdding] = useState(false);
   const [title, setTitle] = useState('');
   const [roleId, setRoleId] = useState('');
+  const [params, setParams] = useSearchParams();
+  const [drafting, setDrafting] = useState(() => params.has('draft'));
+  const closeDraft = () => { setDrafting(false); if (params.has('draft')) setParams({}, { replace: true }); };
   if (!view || !init) return <Missing />;
   const role = roleId || init.roles[0]?.id || '';
   const create = () => {
@@ -43,7 +47,10 @@ function JourneyList() {
       <Crumbs init={init} trail={[{ label: 'Journeys' }]} />
       <div className="page-head">
         <div><h1 className="heading-xl">Journeys</h1><p className="muted">One learning journey for each role. Open a journey to design it, or preview it as a learner would see it.</p></div>
-        <button className="btn btn-primary" type="button" onClick={() => setAdding(true)} disabled={init.roles.length === 0} title={init.roles.length === 0 ? 'Add an affected role in step 4 first' : undefined}><Icon name="plus" /> New journey</button>
+        <div className="row">
+          <button className="btn btn-outline rafeeq-cta" type="button" onClick={() => setDrafting(true)} disabled={init.roles.length === 0} title={init.roles.length === 0 ? 'Add an affected role in step 4 first' : undefined}><Icon name="sparkle" /> Draft with Rafeeq</button>
+          <button className="btn btn-primary" type="button" onClick={() => setAdding(true)} disabled={init.roles.length === 0} title={init.roles.length === 0 ? 'Add an affected role in step 4 first' : undefined}><Icon name="plus" /> New journey</button>
+        </div>
       </div>
       <InitTabs view={view} />
       {init.roles.length === 0 && <div className="alert info" role="note" style={{ marginBlockEnd: 24 }}><Icon name="info" /><div><b>A journey belongs to a role</b>Add the affected roles in step 4 before building a journey. <Link to={`/i/${init.id}/steps/4`}>Go to step 4</Link></div></div>}
@@ -80,6 +87,9 @@ function JourneyList() {
           })}
         </div>
       )}
+      <Drawer open={drafting} kicker="Rafeeq" title="Draft a journey" onClose={closeDraft}>
+        {drafting && <DraftJourney init={init} update={update} startRole={params.get('draft') ?? undefined} onClose={closeDraft} />}
+      </Drawer>
       <Drawer open={adding} title="New journey" onClose={() => setAdding(false)}
         footer={<><button className="btn btn-primary" type="button" disabled={!title.trim() || !role} onClick={create}>Create journey</button><button className="btn btn-outline" type="button" onClick={() => setAdding(false)}>Cancel</button></>}>
         <Text label="Journey title" value={title} onChange={setTitle} required hint="For example: Licensing Officer: working with the Permit & Licensing Agent" />
@@ -223,7 +233,7 @@ function Builder() {
         {selNode && <NodeEditor node={selNode} journey={journey} init={init} change={change} onDelete={() => { change(j => removeNode(j, selNode.id)); setSel(null); }} taxonomy={taxonomy} />}
       </Drawer>
       <Drawer open={!!selMs} kicker="Milestone" title={selMs?.title ?? ''} onClose={() => setSel(null)}>
-        {selMs && <MilestoneEditor ms={selMs} journey={journey} change={change} onDelete={() => { change(j => { const m = j.milestones.find(x => x.id === selMs.id); m?.modules.flatMap(x => x.nodeIds).forEach(id => removeNode(j, id)); j.milestones = j.milestones.filter(x => x.id !== selMs.id); }); setSel(null); }} />}
+        {selMs && <MilestoneEditor initiativeId={init.id} ms={selMs} journey={journey} change={change} onDelete={() => { change(j => { const m = j.milestones.find(x => x.id === selMs.id); m?.modules.flatMap(x => x.nodeIds).forEach(id => removeNode(j, id)); j.milestones = j.milestones.filter(x => x.id !== selMs.id); }); setSel(null); }} />}
       </Drawer>
       <Drawer open={!!selMod} kicker="Module" title={selMod?.title ?? ''} onClose={() => setSel(null)}>
         {selMod && (
@@ -246,6 +256,8 @@ function Builder() {
         <CoverPicker label="Cover picture" value={journey.cover} onChange={v => change(j => { j.cover = v; })} />
         <Text label="Welcome narration" multiline rows={5} value={journey.welcome ?? ''} onChange={v => change(j => { j.welcome = v; if (j.welcomeAudio) j.welcomeAudio = undefined; })} hint="Read to the learner when the journey opens. Changing the script removes its recording." />
         {audioUrl(journey.welcomeAudio) && <AudioPlayer src={audioUrl(journey.welcomeAudio)!} label="Welcome narration recording" />}
+        <NarrationTools initiativeId={init.id} journeyId={journey.id} milestoneId={null} script={journey.welcome ?? ''} hasAudio={!!journey.welcomeAudio}
+          onScript={v => change(j => { j.welcome = v; j.welcomeAudio = undefined; })} onAudio={k => change(j => { j.welcomeAudio = k; })} />
         <ConfirmDelete label="Delete journey" what="The journey and its links are removed. Activities stay in the catalogue."
           onConfirm={() => update(dr => { dr.journeys = dr.journeys.filter(x => x.id !== journey.id); })} />
       </Drawer>
@@ -331,7 +343,7 @@ function CoverPicker({ label, value, onChange }: { label: string; value: string 
   );
 }
 
-function MilestoneEditor({ ms, journey, change, onDelete }: { ms: Milestone; journey: Journey; change: (fn: (j: Journey, d: Initiative) => void) => void; onDelete: () => void }) {
+function MilestoneEditor({ ms, journey, initiativeId, change, onDelete }: { ms: Milestone; journey: Journey; initiativeId: string; change: (fn: (j: Journey, d: Initiative) => void) => void; onDelete: () => void }) {
   const set = (fn: (m: Milestone) => void) => change(j => { const m = j.milestones.find(x => x.id === ms.id); if (m) fn(m); });
   const i = journey.milestones.findIndex(m => m.id === ms.id);
   const shift = (dir: -1 | 1) => change(j => { const t = i + dir; if (t >= 0 && t < j.milestones.length) [j.milestones[i], j.milestones[t]] = [j.milestones[t], j.milestones[i]]; });
@@ -347,6 +359,8 @@ function MilestoneEditor({ ms, journey, change, onDelete }: { ms: Milestone; jou
       <CoverPicker label="Cover picture" value={ms.cover} onChange={v => set(m => { m.cover = v; })} />
       <Text label="Narration script" multiline rows={4} value={ms.narration ?? ''} onChange={v => set(m => { m.narration = v; m.audio = undefined; })} hint="Read to the learner when the milestone opens. Changing the script removes its recording; Rafeeq can record it again." />
       {audioUrl(ms.audio) && <AudioPlayer src={audioUrl(ms.audio)!} label="Narration recording" />}
+      <NarrationTools initiativeId={initiativeId} journeyId={journey.id} milestoneId={ms.id} script={ms.narration ?? ''} hasAudio={!!ms.audio}
+        onScript={v => set(m => { m.narration = v; m.audio = undefined; })} onAudio={k => set(m => { m.audio = k; })} />
       <ConfirmDelete label="Delete milestone" what={count ? `This also removes its ${count} item${count === 1 ? '' : 's'} from the journey. The activities stay in the catalogue.` : 'The milestone has no items.'} onConfirm={onDelete} />
     </>
   );

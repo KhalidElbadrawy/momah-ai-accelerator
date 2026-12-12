@@ -27,6 +27,8 @@ export interface Store {
   solutions: Collection;
   // True the first time only, so demonstration data is seeded once and never re-created after deletion.
   claimSeed(key?: string): Promise<boolean>;
+  // Recordings Rafeeq generated. Small binary files, kept beside the records.
+  media: { put(id: string, type: string, data: Buffer): Promise<void>; get(id: string): Promise<{ type: string; data: Buffer } | null> };
   health(): Promise<boolean>;
   close(): Promise<void>;
 }
@@ -67,9 +69,11 @@ function memoryCollection(): Collection {
 
 export function memoryStore(): Store {
   const seeded = new Set<string>();
+  const media = new Map<string, { type: string; data: Buffer }>();
   return {
     kind: 'memory', initiatives: memoryCollection(), solutions: memoryCollection(),
     async claimSeed(key = 'demo_seeded') { if (seeded.has(key)) return false; seeded.add(key); return true; },
+    media: { async put(id, type, data) { media.set(id, { type, data }); }, async get(id) { return media.get(id) ?? null; } },
     async health() { return true; },
     async close() {}
   };
@@ -148,6 +152,7 @@ export async function postgresStore(url: string, env: NodeJS.ProcessEnv = proces
   const pool = new pg.Pool({ connectionString: url, ssl: sslOption(url, env.DATABASE_SSL), max: 5, idleTimeoutMillis: 30000 });
   pool.on('error', e => console.error('database pool:', e.message));
   for (const t of TABLES) for (const sql of migrations(t)) await pool.query(sql);
+  await pool.query(`CREATE TABLE IF NOT EXISTS media (id text PRIMARY KEY, type text NOT NULL, data bytea NOT NULL, at timestamptz NOT NULL DEFAULT now())`);
   await pool.query(`CREATE TABLE IF NOT EXISTS app_meta (key text PRIMARY KEY, value text NOT NULL, at timestamptz NOT NULL DEFAULT now())`);
 
   // History and deleted records older than the retention period are removed once a day.
@@ -162,6 +167,10 @@ export async function postgresStore(url: string, env: NodeJS.ProcessEnv = proces
   return {
     kind: 'postgres', initiatives: pgCollection(pool, 'initiatives'), solutions: pgCollection(pool, 'solutions'),
     async claimSeed(key = 'demo_seeded') { return ((await pool.query(`INSERT INTO app_meta (key, value) VALUES ($1, 'yes') ON CONFLICT (key) DO NOTHING`, [key])).rowCount ?? 0) > 0; },
+    media: {
+      async put(id, type, data) { await pool.query(`INSERT INTO media (id, type, data) VALUES ($1, $2, $3) ON CONFLICT (id) DO NOTHING`, [id, type, data]); },
+      async get(id) { const r = (await pool.query(`SELECT type, data FROM media WHERE id = $1`, [id])).rows[0]; return r ? { type: r.type, data: r.data } : null; }
+    },
     async health() { await pool.query('SELECT 1'); return true; },
     async close() { clearInterval(timer); await pool.end(); }
   };

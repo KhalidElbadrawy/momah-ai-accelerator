@@ -25,7 +25,7 @@ function suite(name: string, open: () => Promise<Store>) {
     it('reports status and sends security headers', async () => {
       const r = await fetch(`${base}/api/status`);
       expect(r.status).toBe(200);
-      expect(await r.json()).toMatchObject({ ok: true, storage: store.kind, rafeeq: false });
+      expect(await r.json()).toMatchObject({ ok: true, storage: store.kind, rafeeq: { ai: false, voice: false } });
       expect(r.headers.get('content-security-policy')).toContain("default-src 'self'");
       expect(r.headers.get('x-content-type-options')).toBe('nosniff');
     });
@@ -60,6 +60,34 @@ function suite(name: string, open: () => Promise<Store>) {
       const first = await seedDemo(store);
       expect(await seedDemo(store)).toBe(false);
       if (first) expect((await store.solutions.list()).some(s => s.id === 'sol-permit-licensing')).toBe(true);
+    });
+    it('Rafeeq answers from the rules when no AI key is set, and changes nothing', async () => {
+      await seedDemo(store);
+      const ask = (action: string, body: unknown, headers: Record<string, string> = WRITE) => fetch(`${base}/api/rafeeq/${action}`, { method: 'POST', headers, body: JSON.stringify(body) });
+      const before = (await store.initiatives.list()).find(r => r.id === 'demo-permit-licensing')!;
+      const role = (before.data as any).roles[0].id;
+      const r = await ask('journey', { initiativeId: 'demo-permit-licensing', roleId: role });
+      expect(r.status).toBe(200);
+      const draft = await r.json();
+      expect(draft.source).toBe('rules');
+      expect(draft.value.milestones.length).toBeGreaterThan(0);
+      expect(draft.rationale).toBeTruthy();
+      expect((await ask('journey', { initiativeId: 'demo-permit-licensing', roleId: 'nobody' })).status).toBe(400);
+      expect((await ask('journey', { initiativeId: 'missing', roleId: role })).status).toBe(404);
+      const j = (before.data as any).journeys[0];
+      const n = await (await ask('narration', { initiativeId: 'demo-permit-licensing', journeyId: j.id, milestoneId: j.milestones[0].id })).json();
+      expect(n.source).toBe('rules');
+      expect(n.value).toContain(j.milestones[0].title);
+      expect((await ask('voice', { text: 'Hello' })).status).toBe(409);
+      expect((await ask('journey', { initiativeId: 'demo-permit-licensing', roleId: role }, { 'content-type': 'application/json', origin: 'https://elsewhere.invalid' })).status).toBe(403);
+      expect((await store.initiatives.list()).find(x => x.id === 'demo-permit-licensing')!.version).toBe(before.version);
+    });
+    it('stores and serves a recording', async () => {
+      await store.media.put('atestrecording1', 'audio/mpeg', Buffer.from([1, 2, 3]));
+      const r = await fetch(`${base}/api/media/atestrecording1`);
+      expect(r.headers.get('content-type')).toBe('audio/mpeg');
+      expect(Buffer.from(await r.arrayBuffer())).toEqual(Buffer.from([1, 2, 3]));
+      expect((await fetch(`${base}/api/media/nothere`)).status).toBe(404);
     });
     it('unknown API routes are not found', async () => {
       expect((await fetch(`${base}/api/nope`)).status).toBe(404);

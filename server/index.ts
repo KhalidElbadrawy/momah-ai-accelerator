@@ -8,12 +8,17 @@
 //   HISTORY_DAYS   days of history and deleted records kept (default 90)
 //   WRITE_LIMIT    save requests per visitor per 10 minutes (default 900)
 //   SEED_DEMO      "off" to start without the synthetic demonstration data
+//   ANTHROPIC_API_KEY, ELEVENLABS_API_KEY   optional; switch on Rafeeq's AI drafting and voice (see server/rafeeq.ts)
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ConflictError, ID_RE, memoryStore, postgresStore, type Collection, type Store } from './store.ts';
 import { PERMIT_SOLUTION, permitLicensingInitiative } from '../shared/seed/permitLicensing.ts';
+import { randomUUID } from 'node:crypto';
+import { DEFAULT_TAXONOMY } from '../shared/taxonomy.ts';
+import type { Initiative, Solution } from '../shared/model.ts';
+import { MAX_SPEECH_CHARS, draftJourney, rafeeqStatus, speak, writeNarration } from './rafeeq.ts';
 
 const WINDOW_MS = 10 * 60 * 1000;
 const MAX_BODY = 1024 * 1024;
@@ -26,9 +31,9 @@ const TYPES: Record<string, string> = {
 const CSP = ["default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data:", "font-src 'self'",
   "connect-src 'self'", "media-src 'self'", "object-src 'none'", "base-uri 'none'", "frame-ancestors 'self'", "form-action 'self'"].join('; ');
 
-export interface AppOptions { store: Store; staticDir?: string; writeLimit?: number }
+export interface AppOptions { store: Store; staticDir?: string; writeLimit?: number; aiLimit?: number }
 
-export function createApp({ store, staticDir = path.resolve('dist'), writeLimit = 900 }: AppOptions): http.Server {
+export function createApp({ store, staticDir = path.resolve('dist'), writeLimit = 900, aiLimit = 40 }: AppOptions): http.Server {
   const hits = new Map<string, number[]>();
   const rateLimited = (ip: string) => {
     const now = Date.now();
@@ -97,13 +102,63 @@ export function createApp({ store, staticDir = path.resolve('dist'), writeLimit 
     return sendJson(res, 405, { error: 'method_not_allowed', base });
   }
 
+  // Rafeeq: suggestions only. Each answer is a proposal the person accepts, edits or dismisses in
+  // the browser; nothing here changes a record. AI calls are limited more tightly than saves.
+  const aiHits = new Map<string, number[]>();
+  const aiLimited = (ip: string) => {
+    const now = Date.now(), list = (aiHits.get(ip) ?? []).filter(t => now - t < WINDOW_MS);
+    list.push(now); aiHits.set(ip, list);
+    return list.length > aiLimit;
+  };
+  async function handleRafeeq(req: http.IncomingMessage, res: http.ServerResponse, action: string) {
+    if (req.method !== 'POST') return sendJson(res, 405, { error: 'method_not_allowed' });
+    if (!sameSite(req) || !/^application\/json\b/.test(req.headers['content-type'] || '')) return sendJson(res, 403, { error: 'forbidden' });
+    if (aiLimited(clientIp(req))) return sendJson(res, 429, { error: 'rate_limited' });
+    let body: any;
+    try { body = await readBody(req); } catch (e: any) { return sendJson(res, e.code === 'too_large' ? 413 : 400, { error: e.code || 'bad_request' }); }
+    try {
+      if (action === 'voice') {
+        if (!rafeeqStatus().voice) return sendJson(res, 409, { error: 'voice_off' });
+        const text = typeof body.text === 'string' ? body.text.trim() : '';
+        if (!text || text.length > MAX_SPEECH_CHARS) return sendJson(res, 400, { error: text ? 'too_long' : 'bad_request' });
+        const id = `a${randomUUID().replace(/-/g, '')}`;
+        await store.media.put(id, 'audio/mpeg', await speak(text));
+        return sendJson(res, 200, { key: `media:${id}` });
+      }
+      const row = typeof body.initiativeId === 'string' ? (await store.initiatives.list()).find(r => r.id === body.initiativeId) : undefined;
+      if (!row) return sendJson(res, 404, { error: 'not_found' });
+      const init = row.data as unknown as Initiative;
+      if (action === 'journey') {
+        if (!init.roles.some(r => r.id === body.roleId)) return sendJson(res, 400, { error: 'bad_request' });
+        const solution = (await store.solutions.list()).find(s => s.id === init.solutionId)?.data as unknown as Solution | undefined;
+        return sendJson(res, 200, await draftJourney(init, body.roleId, DEFAULT_TAXONOMY, solution));
+      }
+      if (action === 'narration') {
+        const s = await writeNarration(init, String(body.journeyId), typeof body.milestoneId === 'string' ? body.milestoneId : null);
+        return s ? sendJson(res, 200, s) : sendJson(res, 404, { error: 'not_found' });
+      }
+      return sendJson(res, 404, { error: 'not_found' });
+    } catch (e: any) {
+      console.error('rafeeq', action, e.message);
+      return sendJson(res, 502, { error: typeof e.code === 'string' && e.code.startsWith('voice_') ? e.code : 'unavailable' });
+    }
+  }
+
   async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, url: URL) {
     const p = url.pathname;
     if (p === '/api/status' && req.method === 'GET') {
       // Also the host's health check: it fails if the database stops answering.
       try { await store.health(); } catch { return sendJson(res, 503, { error: 'storage_unavailable' }); }
-      return sendJson(res, 200, { ok: true, storage: store.kind, rafeeq: false, signIn: false });
+      return sendJson(res, 200, { ok: true, storage: store.kind, rafeeq: rafeeqStatus(), signIn: false });
     }
+    if (p.startsWith('/api/media/') && req.method === 'GET') {
+      const id = p.slice('/api/media/'.length);
+      const m = ID_RE.test(id) ? await store.media.get(id).catch(() => null) : null;
+      if (!m) return sendJson(res, 404, { error: 'not_found' });
+      res.writeHead(200, { 'content-type': m.type, 'content-length': m.data.length, 'cache-control': 'public, max-age=31536000, immutable' });
+      return res.end(m.data);
+    }
+    if (p.startsWith('/api/rafeeq/')) return handleRafeeq(req, res, p.slice('/api/rafeeq/'.length));
     try {
       if (p === '/api/initiatives' || p.startsWith('/api/initiatives/')) return await handleCollection(req, res, 'initiatives', p.slice('/api/initiatives'.length), store.initiatives);
       if (p === '/api/solutions' || p.startsWith('/api/solutions/')) return await handleCollection(req, res, 'solutions', p.slice('/api/solutions'.length), store.solutions);
@@ -187,7 +242,7 @@ async function start() {
   if (process.env.SEED_DEMO !== 'off' && await seedDemo(store)) console.log('Synthetic demonstration data added.');
   const port = Number(process.env.PORT) || 3000;
   createApp({ store, writeLimit: Number(process.env.WRITE_LIMIT) || 900 }).listen(port, () =>
-    console.log(`MoMAH AI Capability & Adoption Accelerator on port ${port}. Storage: ${store.kind}. Rafeeq: off. Sign-in: off.`));
+    console.log(`MoMAH AI Capability & Adoption Accelerator on port ${port}. Storage: ${store.kind}. Rafeeq AI: ${rafeeqStatus().ai ? 'on' : 'off'}. Rafeeq voice: ${rafeeqStatus().voice ? 'on' : 'off'}. Sign-in: off.`));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) start();

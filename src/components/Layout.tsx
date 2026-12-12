@@ -6,6 +6,7 @@ import { Icon } from './Icon.tsx';
 import logo from '../assets/momah-logo.png';
 import { useReveal } from './Motion.tsx';
 import { useApp } from '../state.tsx';
+import { RafeeqRobot } from './Rafeeq.tsx';
 
 const NAV = [
   { to: '/home', label: 'Home' },
@@ -73,9 +74,10 @@ export function Layout() {
         <div className="wrap">
           <b>MoMAH AI Capability &amp; Adoption Accelerator</b>
           <span>A design studio for learning designers and change practitioners. It defines how readiness will be assessed; it does not report that readiness has been achieved.</span>
-          <span>Demonstration build with synthetic data. Rafeeq, sign-in and live delivery integrations are not part of this build.</span>
+          <span>Demonstration build with synthetic data. Sign-in and live delivery integrations are not part of this build. Rafeeq's AI drafting is {status?.rafeeq.ai ? 'on' : 'off'} and voice recording is {status?.rafeeq.voice ? 'on' : 'off'}.</span>
         </div>
       </footer>
+      <RafeeqRobot />
     </>
   );
 }

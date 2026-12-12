@@ -157,6 +157,47 @@ const ok = (cond, label) => { if (!cond) throw new Error(`FAILED: ${label}`); co
     await page.goto(`${BASE}/settings`, { waitUntil: 'networkidle' });
     ok(await page.getByText('Settings is not built yet').isVisible(), 'a planned room explains that it is not built');
 
+
+    // Rafeeq with no keys set: suggestions come from the rules, show where they came from, and
+    // change nothing until accepted.
+    await page.goto(`${BASE}/i/demo-permit-licensing`, { waitUntil: 'networkidle' });
+    await page.locator('.rafeeq-btn').click();
+    ok(await page.getByText('AI drafting off', { exact: true }).isVisible(), 'Rafeeq says AI drafting is off');
+    ok(await page.getByText(/Why I say this:/).first().isVisible(), 'Rafeeq gives the reason for each observation');
+    await page.keyboard.press('Escape');
+    await page.locator('.rafeeq-panel').waitFor({ state: 'detached' });
+    ok(true, 'Escape closes Rafeeq');
+    await page.goto(`${BASE}/i/demo-permit-licensing/journeys`, { waitUntil: 'networkidle' });
+    const cardsBefore = await page.locator('.journey-card').count();
+    await page.getByRole('button', { name: 'Draft with Rafeeq' }).click();
+    await page.getByRole('button', { name: 'Draft the journey' }).click();
+    await page.getByText('The proposed journey').waitFor();
+    ok(await page.getByText("Drafted from the studio's rules").isVisible(), 'the draft says it came from the rules');
+    ok(await page.getByText('Assumptions', { exact: true }).isVisible(), 'the draft lists its assumptions');
+    await page.getByRole('button', { name: 'Dismiss' }).click();
+    ok(await page.locator('.journey-card').count() === cardsBefore, 'dismissing a draft adds nothing');
+    await page.getByRole('button', { name: 'Draft with Rafeeq' }).click();
+    await page.getByRole('button', { name: 'Draft the journey' }).click();
+    await page.getByText('The proposed journey').waitFor();
+    await page.getByLabel('Journey title').fill('Rafeeq draft (test)');
+    await page.getByRole('button', { name: 'Accept and open' }).click();
+    await page.getByRole('heading', { name: 'Rafeeq draft (test)' }).waitFor();
+    ok(/\/journeys\/j/.test(page.url()), 'accepting a draft opens it in the builder');
+    ok(await page.getByText('Journey checks pass').isVisible() || await page.getByText(/rubric|threshold/i).first().isVisible(), 'the accepted draft is checked like any journey');
+    await page.getByRole('button', { name: /Journey settings/ }).click();
+    ok(await page.getByRole('button', { name: /Record voice|Record again/ }).isDisabled(), 'voice recording is unavailable without a key');
+    ok(await page.getByText(/Voice recording is off/).isVisible(), 'and says why');
+    await page.getByRole('button', { name: 'Write script with Rafeeq' }).click();
+    await page.getByLabel('Suggested script').waitFor();
+    ok((await page.getByLabel('Suggested script').inputValue()).length > 20, 'Rafeeq suggests a narration script');
+    await page.getByRole('button', { name: 'Dismiss' }).click();
+    await page.locator('summary', { hasText: 'Delete journey' }).click();
+    await page.getByRole('button', { name: 'Delete', exact: true }).click();
+    await page.getByText('This journey could not be found').waitFor();
+    await page.locator('.save-state', { hasText: 'Saved' }).waitFor();
+    await page.goto(`${BASE}/i/demo-permit-licensing/journeys`, { waitUntil: 'networkidle' });
+    ok(await page.locator('.journey-card').count() === cardsBefore, 'the test journey is removed again');
+
     const phone = await browser.newPage({ viewport: { width: 390, height: 800 } });
     for (const p of ['/home', '/dashboard', '/initiatives', '/i/demo-permit-licensing', '/i/demo-permit-licensing/steps/11', '/i/demo-permit-licensing/journeys', '/i/demo-permit-licensing/journeys/j-officer', '/i/demo-permit-licensing/journeys/j-officer/preview', '/i/demo-permit-licensing/journeys/j-officer/manifest', '/i/demo-permit-licensing/dap', '/i/demo-permit-licensing/steps/5', '/i/demo-permit-licensing/steps/8', '/i/demo-permit-licensing/review', '/i/demo-permit-licensing/handoff', '/i/demo-permit-licensing/document', '/packages', '/solutions']) {
       await phone.goto(BASE + p, { waitUntil: 'networkidle' });
