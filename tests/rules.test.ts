@@ -1,0 +1,144 @@
+// Deterministic rules, checked against the acceptance tests in Architecture V5 section 17.
+import { describe, expect, it } from 'vitest';
+import type { CapabilityEvidence, CapabilityTarget, DapCoverage, DapState } from '../shared/model.ts';
+import { capabilityGap, needsLearning } from '../shared/rules/gap.ts';
+import { dapReadiness } from '../shared/rules/dap.ts';
+import { journeyDuration, validateJourney } from '../shared/rules/graph.ts';
+import { confirmBasis, needsReview } from '../shared/rules/review.ts';
+import { progress } from '../shared/rules/gates.ts';
+import { PERMIT_SOLUTION, permitLicensingInitiative } from '../shared/seed/permitLicensing.ts';
+
+const target = (level: CapabilityTarget['level']): CapabilityTarget => ({ id: 't', roleId: 'r', domainId: 'd', level, rationale: '', source: '', confirmed: true });
+const evidence = (current: CapabilityEvidence['current']): CapabilityEvidence => ({ id: 'e', roleId: 'r', domainId: 'd', current, method: '', evidenceDate: '' });
+const coverage = (state: DapState, extra: Partial<DapCoverage> = {}): DapCoverage => ({
+  id: 'd', taskId: 't', product: '', environment: '', state, owner: '', plannedDate: '', validationEvidence: '', validationDate: '',
+  launchUrl: '', accessApproved: false, fallback: '', risk: '', revalidationDate: '', ...extra });
+
+describe('capability gap (CAP-02, CAP-03)', () => {
+  it('AT-03: unknown proficiency is never assumed to be Awareness', () => {
+    expect(capabilityGap(target('application'), evidence('unknown'))).toEqual({ kind: 'unknown', target: 'application' });
+    expect(capabilityGap(target('application'), undefined)).toEqual({ kind: 'unknown', target: 'application' });
+    expect(capabilityGap(target('awareness'), evidence('unknown')).kind).toBe('unknown');   // not "met"
+    expect(needsLearning(capabilityGap(target('awareness'), evidence('unknown')))).toBe(true);
+  });
+  it('counts ordered levels between current and target', () => {
+    expect(capabilityGap(target('advocacy'), evidence('application'))).toMatchObject({ kind: 'gap', levels: 2 });
+    expect(capabilityGap(target('application'), evidence('mastery')).kind).toBe('met');
+    expect(capabilityGap(target('excluded'), evidence('awareness')).kind).toBe('notRequired');
+  });
+});
+
+describe('DAP readiness (DAP-01 to DAP-03)', () => {
+  it('AT-05, AT-06: every state except validated-with-checks is not delivery-ready', () => {
+    for (const s of ['notAssessed', 'unavailable', 'planned', 'unvalidated'] as DapState[]) {
+      const r = dapReadiness(coverage(s, { launchUrl: 'https://example.invalid/launch', accessApproved: true }));
+      expect(r.deliveryReady, s).toBe(false);
+      expect(r.reason.length).toBeGreaterThan(10);
+    }
+    expect(dapReadiness(undefined).deliveryReady).toBe(false);
+    expect(dapReadiness(coverage('planned')).display).toBe('planned');
+    expect(dapReadiness(coverage('unvalidated')).display).toBe('blocked');
+  });
+  it('AT-07: validated is ready only with a launch address and approved access', () => {
+    expect(dapReadiness(coverage('validated')).deliveryReady).toBe(false);
+    expect(dapReadiness(coverage('validated', { launchUrl: 'https://example.invalid/launch' })).deliveryReady).toBe(false);
+    expect(dapReadiness(coverage('validated', { accessApproved: true })).deliveryReady).toBe(false);
+    expect(dapReadiness(coverage('validated', { launchUrl: 'https://example.invalid/launch', accessApproved: true })).deliveryReady).toBe(true);
+  });
+});
+
+describe('journey graph', () => {
+  const officer = () => permitLicensingInitiative().journeys[0];
+  it('the demonstration journeys are valid and the blocked walkthrough has its fallback', () => {
+    const i = permitLicensingInitiative();
+    for (const j of i.journeys) expect(validateJourney(j, i.dap)).toEqual([]);
+    const walk = i.journeys[0].nodes.find(n => n.id === 'n-walkthrough')!;
+    expect(walk.fallbackNodeId).toBe('n-lab');
+  });
+  it('AT-08: a cycle is a critical finding', () => {
+    const i = permitLicensingInitiative(); const j = i.journeys[0];
+    j.edges.push({ id: 'loop', from: 'n-applied', to: 'n-lab', kind: 'prerequisite', condition: { type: 'completed' } });
+    const f = validateJourney(j, i.dap);
+    expect(f.some(x => x.code === 'cycle' && x.severity === 'critical')).toBe(true);
+  });
+  it('a blocked DAP item with no alternative is critical, and what waits on it is unreachable', () => {
+    const i = permitLicensingInitiative(); const j = i.journeys[0];
+    const walk = j.nodes.find(n => n.id === 'n-walkthrough')!;
+    walk.fallbackNodeId = null;
+    j.edges.push({ id: 'needs-walk', from: 'n-walkthrough', to: 'n-applied', kind: 'prerequisite', condition: { type: 'completed' } });
+    const codes = validateJourney(j, i.dap).map(x => x.code);
+    expect(codes).toContain('dapBlockedNoFallback');
+    expect(codes).toContain('unreachableMandatory');
+  });
+  it('AT-09: an assessment without a rubric is a critical finding', () => {
+    const j = officer();
+    j.nodes.find(n => n.id === 'n-applied')!.assessment!.rubric = ' ';
+    expect(validateJourney(j, []).some(x => x.code === 'assessmentNoRubric')).toBe(true);
+  });
+  it('reports mandatory and optional time separately', () => {
+    expect(journeyDuration(officer())).toEqual({ mandatoryMin: 205, optionalMin: 90 });
+  });
+});
+
+describe('needs review (REV-01)', () => {
+  it('a freshly confirmed design has nothing to review', () => {
+    expect(needsReview(permitLicensingInitiative())).toEqual([]);
+  });
+  it('AT-02: editing a task flags what depends on it, keeps values, and leaves the rest alone', () => {
+    const i = permitLicensingInitiative();
+    const before = JSON.stringify(i.objectives);
+    i.tasks.find(t => t.id === 't-oversight')!.humanCheckpoint = 'The manager samples ten decisions a week.';
+    const flags = needsReview(i);
+    const keys = flags.map(f => f.key);
+    // Oversight is a manager task: manager objectives, activities and journey items are flagged.
+    expect(keys).toContain('objective:o-sampling');
+    expect(keys).toContain('activity:a-sampling');
+    expect(keys).toContain('node:n-sampling');
+    expect(flags.find(f => f.key === 'objective:o-sampling')!.reason).toBe('changed');
+    expect(flags.find(f => f.key === 'node:n-sampling')!.reason).toBe('inherited');
+    // Officer-only items built on other tasks are untouched.
+    expect(keys).not.toContain('objective:o-verify');
+    expect(keys).not.toContain('node:n-lab');
+    expect(JSON.stringify(i.objectives)).toBe(before);
+    // Confirming the flagged items again clears the flags.
+    confirmBasis(i);
+    expect(needsReview(i)).toEqual([]);
+  });
+  it('AT-04: changing an adoption segment touches reinforcement only, never targets or objectives', () => {
+    const i = permitLicensingInitiative();
+    const targets = JSON.stringify(i.targets);
+    i.cohorts.find(c => c.id === 'c-officer-pilot')!.segment = 'skeptics';
+    const kinds = new Set(needsReview(i).map(f => f.kind));
+    expect([...kinds]).toEqual(['reinforcement']);
+    expect(JSON.stringify(i.targets)).toBe(targets);
+  });
+});
+
+describe('demonstration scenario', () => {
+  const i = permitLicensingInitiative();
+  it('every journey activity traces to an objective, a capability target and a task', () => {
+    for (const j of i.journeys) for (const n of j.nodes) {
+      const a = i.activities.find(x => x.id === n.activityId);
+      expect(a, n.id).toBeTruthy();
+      expect(a!.objectiveIds.length, n.id).toBeGreaterThan(0);
+      for (const oid of a!.objectiveIds) {
+        const o = i.objectives.find(x => x.id === oid)!;
+        expect(i.tasks.some(t => t.id === o.taskId), oid).toBe(true);
+        expect(i.targets.some(t => t.roleId === o.roleId && t.domainId === o.domainId), oid).toBe(true);
+      }
+    }
+  });
+  it('is labelled synthetic and stops before review', () => {
+    expect(i.synthetic && PERMIT_SOLUTION.synthetic).toBe(true);
+    const p = progress(i, PERMIT_SOLUTION);
+    expect(p.completeCount).toBe(12);
+    expect(p.current!.step.n).toBe(13);
+    expect(p.blockers.some(b => b.kind === 'dap')).toBe(true);
+  });
+  it('a new initiative starts at step 2 with nothing assumed', () => {
+    const blank = { ...permitLicensingInitiative(), tasks: [], impacts: [], roles: [], targets: [], evidence: [], cohorts: [], objectives: [], interventions: [], activities: [], dap: [], journeys: [], reinforcement: [] };
+    const p = progress(blank, PERMIT_SOLUTION);
+    expect(p.current!.step.n).toBe(2);
+    expect(p.blockers).toEqual([]);
+  });
+});

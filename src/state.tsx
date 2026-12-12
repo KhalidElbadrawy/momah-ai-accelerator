@@ -1,0 +1,94 @@
+// Application state: the solutions library and the initiatives, loaded from the server and saved
+// back with version checks.
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ApiError, api, errorMessage, type DeletedRow, type Row, type Status } from './api.ts';
+import type { Initiative, Solution } from '../shared/model.ts';
+import { DEFAULT_TAXONOMY } from '../shared/taxonomy.ts';
+
+export type SaveState = { kind: 'idle' } | { kind: 'saving' } | { kind: 'saved' } | { kind: 'error'; message: string };
+
+interface AppState {
+  loading: boolean;
+  loadError: string | null;
+  status: Status | null;
+  solutions: Row<Solution>[];
+  initiatives: Row<Initiative>[];
+  deleted: DeletedRow[];
+  save: SaveState;
+  taxonomy: typeof DEFAULT_TAXONOMY;
+  reload: () => Promise<void>;
+  saveInitiative: (data: Initiative, baseVersion: number | null) => Promise<boolean>;
+  deleteInitiative: (id: string) => Promise<boolean>;
+  restoreInitiative: (id: string) => Promise<boolean>;
+}
+
+const Ctx = createContext<AppState | null>(null);
+export function useApp(): AppState {
+  const v = useContext(Ctx);
+  if (!v) throw new Error('useApp outside provider');
+  return v;
+}
+
+export function AppProvider({ children }: { children: ReactNode }) {
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [status, setStatus] = useState<Status | null>(null);
+  const [solutions, setSolutions] = useState<Row<Solution>[]>([]);
+  const [initiatives, setInitiatives] = useState<Row<Initiative>[]>([]);
+  const [deleted, setDeleted] = useState<DeletedRow[]>([]);
+  const [save, setSave] = useState<SaveState>({ kind: 'idle' });
+  const savedTimer = useRef<number | undefined>(undefined);
+
+  const reload = useCallback(async () => {
+    setLoadError(null);
+    try {
+      const [st, sols, inits, del] = await Promise.all([api.status(), api.list<Solution>('solutions'), api.list<Initiative>('initiatives'), api.deleted('initiatives')]);
+      setStatus(st); setSolutions(sols); setInitiatives(inits); setDeleted(del);
+    } catch (e) {
+      setLoadError(errorMessage(e));
+    } finally { setLoading(false); }
+  }, []);
+  useEffect(() => { reload(); }, [reload]);
+
+  // Every write goes through here so the header can show Saving, Saved or Not saved.
+  const run = useCallback(async (work: () => Promise<void>): Promise<boolean> => {
+    window.clearTimeout(savedTimer.current);
+    setSave({ kind: 'saving' });
+    try {
+      await work();
+      setSave({ kind: 'saved' });
+      savedTimer.current = window.setTimeout(() => setSave({ kind: 'idle' }), 4000);
+      return true;
+    } catch (e) {
+      // A stale save: someone else saved first. Show their version instead of overwriting it.
+      if (e instanceof ApiError && e.code === 'conflict') await reload();
+      setSave({ kind: 'error', message: errorMessage(e) });
+      return false;
+    }
+  }, [reload]);
+
+  const saveInitiative = useCallback((data: Initiative, baseVersion: number | null) => run(async () => {
+    const { version } = await api.save('initiatives', data.id, data, baseVersion);
+    const row: Row<Initiative> = { id: data.id, version, data, updatedAt: new Date().toISOString() };
+    setInitiatives(list => [row, ...list.filter(x => x.id !== data.id)]);
+  }), [run]);
+
+  const deleteInitiative = useCallback((id: string) => run(async () => {
+    await api.remove('initiatives', id);
+    setInitiatives(list => list.filter(x => x.id !== id));
+    setDeleted(await api.deleted('initiatives'));
+  }), [run]);
+
+  const restoreInitiative = useCallback((id: string) => run(async () => {
+    const item = await api.restore<Initiative>('initiatives', id);
+    setInitiatives(list => [item, ...list.filter(x => x.id !== id)]);
+    setDeleted(list => list.filter(x => x.id !== id));
+  }), [run]);
+
+  const value = useMemo<AppState>(() => ({
+    loading, loadError, status, solutions, initiatives, deleted, save, taxonomy: DEFAULT_TAXONOMY,
+    reload, saveInitiative, deleteInitiative, restoreInitiative
+  }), [loading, loadError, status, solutions, initiatives, deleted, save, reload, saveInitiative, deleteInitiative, restoreInitiative]);
+
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}

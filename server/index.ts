@@ -1,0 +1,180 @@
+// Web server for the MoMAH AI Capability & Adoption Accelerator. It serves the built app from dist/
+// and the API under /api/. It uses only Node's built-in HTTP module.
+//
+// Environment (see .env.example):
+//   PORT           port to listen on (the host sets it)
+//   DATABASE_URL   PostgreSQL connection string; without it records live in memory only
+//   DATABASE_SSL   "require" or "off"; default follows the URL's sslmode
+//   HISTORY_DAYS   days of history and deleted records kept (default 90)
+//   WRITE_LIMIT    save requests per visitor per 10 minutes (default 900)
+//   SEED_DEMO      "off" to start without the synthetic demonstration data
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { ConflictError, ID_RE, memoryStore, postgresStore, type Collection, type Store } from './store.ts';
+import { PERMIT_SOLUTION, permitLicensingInitiative } from '../shared/seed/permitLicensing.ts';
+
+const WINDOW_MS = 10 * 60 * 1000;
+const MAX_BODY = 1024 * 1024;
+const TYPES: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff', '.webp': 'image/webp', '.png': 'image/png',
+  '.mp4': 'video/mp4', '.vtt': 'text/vtt; charset=utf-8', '.json': 'application/json'
+};
+// Everything the page loads comes from this server. Nothing is fetched from another site.
+const CSP = ["default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data:", "font-src 'self'",
+  "connect-src 'self'", "media-src 'self'", "object-src 'none'", "base-uri 'none'", "frame-ancestors 'self'", "form-action 'self'"].join('; ');
+
+export interface AppOptions { store: Store; staticDir?: string; writeLimit?: number }
+
+export function createApp({ store, staticDir = path.resolve('dist'), writeLimit = 900 }: AppOptions): http.Server {
+  const hits = new Map<string, number[]>();
+  const rateLimited = (ip: string) => {
+    const now = Date.now();
+    const list = (hits.get(ip) ?? []).filter(t => now - t < WINDOW_MS);
+    list.push(now); hits.set(ip, list);
+    return list.length > writeLimit;
+  };
+  setInterval(() => { const now = Date.now(); for (const [ip, l] of hits) if (!l.some(t => now - t < WINDOW_MS)) hits.delete(ip); }, WINDOW_MS).unref();
+
+  const clientIp = (req: http.IncomingMessage) => String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+  const isHttps = (req: http.IncomingMessage) => String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https';
+  const sendJson = (res: http.ServerResponse, status: number, body: unknown) => { res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(body)); };
+
+  // Writes must come from this site's own pages: they carry the X-MoMAH-Request header (another
+  // site cannot add it without permission, which this server never gives), no foreign Origin, and
+  // PUT/POST bodies must be JSON.
+  function sameSite(req: http.IncomingMessage) {
+    if (req.headers['x-momah-request'] !== '1') return false;
+    const origin = req.headers.origin;
+    if (origin) { try { if (new URL(origin).host !== req.headers.host) return false; } catch { return false; } }
+    if (req.method === 'PUT') return /^application\/json\b/.test(req.headers['content-type'] || '');
+    return true;
+  }
+
+  function readBody(req: http.IncomingMessage): Promise<any> {
+    return new Promise((resolve, reject) => {
+      let size = 0; const chunks: Buffer[] = [];
+      req.on('data', (c: Buffer) => { size += c.length; if (size <= MAX_BODY) chunks.push(c); });
+      req.on('end', () => {
+        if (size > MAX_BODY) return reject(Object.assign(new Error('too_large'), { code: 'too_large' }));
+        try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')); } catch { reject(Object.assign(new Error('bad_request'), { code: 'bad_request' })); }
+      });
+      req.on('error', reject);
+    });
+  }
+
+  // The same routes serve both collections: /api/initiatives and /api/solutions.
+  async function handleCollection(req: http.IncomingMessage, res: http.ServerResponse, base: string, rest: string, col: Collection) {
+    if (req.method !== 'GET') {
+      if (!sameSite(req)) return sendJson(res, 403, { error: 'forbidden' });
+      if (rateLimited(clientIp(req))) return sendJson(res, 429, { error: 'rate_limited' });
+    }
+    if (rest === '' && req.method === 'GET') return sendJson(res, 200, { items: await col.list() });
+    if (rest === '/deleted' && req.method === 'GET') return sendJson(res, 200, { items: await col.deleted() });
+    const m = rest.match(/^\/([^/]+)(\/restore)?$/);
+    if (!m || !ID_RE.test(m[1])) return sendJson(res, 404, { error: 'not_found' });
+    const id = m[1];
+    if (m[2]) {
+      if (req.method !== 'POST') return sendJson(res, 405, { error: 'method_not_allowed' });
+      const item = await col.restore(id);
+      return item ? sendJson(res, 200, { item }) : sendJson(res, 404, { error: 'not_found' });
+    }
+    if (req.method === 'PUT') {
+      let body: any;
+      try { body = await readBody(req); } catch (e: any) { return sendJson(res, e.code === 'too_large' ? 413 : 400, { error: e.code || 'bad_request' }); }
+      const data = body.data, baseVersion = body.baseVersion;
+      if (!data || typeof data !== 'object' || Array.isArray(data) || data.id !== id || typeof data.name !== 'string') return sendJson(res, 400, { error: 'bad_request' });
+      if (!(baseVersion === null || (Number.isInteger(baseVersion) && baseVersion > 0))) return sendJson(res, 400, { error: 'bad_request' });
+      try { return sendJson(res, 200, await col.save(id, data, baseVersion)); }
+      catch (e) {
+        if (e instanceof ConflictError) return sendJson(res, 409, { error: 'conflict', current: e.current });
+        throw e;
+      }
+    }
+    if (req.method === 'DELETE') return sendJson(res, 200, await col.remove(id));
+    return sendJson(res, 405, { error: 'method_not_allowed', base });
+  }
+
+  async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, url: URL) {
+    const p = url.pathname;
+    if (p === '/api/status' && req.method === 'GET') {
+      // Also the host's health check: it fails if the database stops answering.
+      try { await store.health(); } catch { return sendJson(res, 503, { error: 'storage_unavailable' }); }
+      return sendJson(res, 200, { ok: true, storage: store.kind, rafeeq: false, signIn: false });
+    }
+    try {
+      if (p === '/api/initiatives' || p.startsWith('/api/initiatives/')) return await handleCollection(req, res, 'initiatives', p.slice('/api/initiatives'.length), store.initiatives);
+      if (p === '/api/solutions' || p.startsWith('/api/solutions/')) return await handleCollection(req, res, 'solutions', p.slice('/api/solutions'.length), store.solutions);
+    } catch (e: any) {
+      console.error('storage', req.method, p, e.message);
+      return sendJson(res, 503, { error: 'storage_unavailable' });
+    }
+    return sendJson(res, 404, { error: 'not_found' });
+  }
+
+  function serveStatic(req: http.IncomingMessage, res: http.ServerResponse, url: URL) {
+    let p: string;
+    try { p = decodeURIComponent(url.pathname); } catch { res.writeHead(400); return res.end(); }
+    const hasExt = /\.[a-z0-9]+$/i.test(p);
+    // Screen addresses such as /dashboard are handled in the browser, so they all get the app page.
+    const file = path.join(staticDir, hasExt ? p : 'index.html');
+    if (!file.startsWith(staticDir + path.sep) || !TYPES[path.extname(file)]) { res.writeHead(404, { 'content-type': 'text/plain' }); return res.end('Not found'); }
+    fs.readFile(file, (err, data) => {
+      if (err) { res.writeHead(404, { 'content-type': 'text/plain' }); return res.end('Not found'); }
+      const hashed = p.startsWith('/assets/');
+      res.writeHead(200, { 'content-type': TYPES[path.extname(file)], 'cache-control': hashed ? 'public, max-age=31536000, immutable' : 'no-cache' });
+      res.end(req.method === 'HEAD' ? undefined : data);
+    });
+  }
+
+  return http.createServer((req, res) => {
+    res.setHeader('content-security-policy', CSP);
+    res.setHeader('x-content-type-options', 'nosniff');
+    res.setHeader('x-frame-options', 'SAMEORIGIN');
+    res.setHeader('referrer-policy', 'same-origin');
+    res.setHeader('permissions-policy', 'camera=(), microphone=(), geolocation=()');
+    if (isHttps(req)) res.setHeader('strict-transport-security', 'max-age=31536000');
+    const url = new URL(req.url || '/', 'http://localhost');
+    if (url.pathname.startsWith('/api/')) handleApi(req, res, url).catch(e => { console.error(e); if (!res.headersSent) sendJson(res, 500, { error: 'unavailable' }); });
+    else if (req.method === 'GET' || req.method === 'HEAD') serveStatic(req, res, url);
+    else { res.writeHead(405); res.end(); }
+  });
+}
+
+// Adds the synthetic demonstration solution and initiative, once per database.
+export async function seedDemo(store: Store): Promise<boolean> {
+  if (!(await store.claimSeed())) return false;
+  await store.solutions.save(PERMIT_SOLUTION.id, PERMIT_SOLUTION as unknown as Record<string, unknown>, null);
+  const init = permitLicensingInitiative();
+  await store.initiatives.save(init.id, init as unknown as Record<string, unknown>, null);
+  return true;
+}
+
+// With DATABASE_URL set, the server starts only once the database answers, so it never silently
+// falls back to memory. It retries for about a minute, then exits so the host keeps the previous
+// version running.
+async function start() {
+  let store: Store;
+  const url = process.env.DATABASE_URL;
+  if (url) {
+    for (let attempt = 1; ; attempt++) {
+      try { store = await postgresStore(url); break; }
+      catch (e: any) {
+        console.error(`database not ready (attempt ${attempt}): ${e.message}`);
+        if (attempt >= 12) { console.error('Giving up: check DATABASE_URL.'); process.exit(1); }
+        await new Promise(r => setTimeout(r, 5000));
+      }
+    }
+  } else {
+    store = memoryStore();
+    console.warn('DATABASE_URL is not set: records are kept in memory and will be lost on restart.');
+  }
+  if (process.env.SEED_DEMO !== 'off' && await seedDemo(store)) console.log('Synthetic demonstration data added.');
+  const port = Number(process.env.PORT) || 3000;
+  createApp({ store, writeLimit: Number(process.env.WRITE_LIMIT) || 900 }).listen(port, () =>
+    console.log(`MoMAH AI Capability & Adoption Accelerator on port ${port}. Storage: ${store.kind}. Rafeeq: off. Sign-in: off.`));
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) start();

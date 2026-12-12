@@ -1,0 +1,302 @@
+// The data model. One initiative is one versioned record; every item inside it has a stable id and
+// names the items it depends on, so a journey activity can be traced back to an objective, a
+// capability, a task and the evidence behind it.
+//
+// Three things are kept apart on purpose:
+//   role        what work is performed        -> decides target capabilities
+//   proficiency what can be done now vs target -> decides learning depth and assessment
+//   adoption    what support a cohort needs    -> decides coaching and reinforcement only
+
+export type Id = string;
+
+// ---- Taxonomy (editable in Settings; each change makes a new version) ----
+export const LEVEL_IDS = ['awareness', 'application', 'mastery', 'advocacy'] as const;
+export type LevelId = (typeof LEVEL_IDS)[number];
+export interface LevelDef { id: LevelId; name: string; definition: string }
+export interface DomainDef { id: Id; name: string; description: string; retired?: boolean }
+export interface Taxonomy { version: number; levels: LevelDef[]; domains: DomainDef[] }
+
+export const SEGMENT_IDS = ['skeptics', 'learners', 'practitioners', 'roleModels'] as const;
+export type SegmentId = (typeof SEGMENT_IDS)[number];
+
+// ---- Evidence and review ----
+export type Validation = 'provisional' | 'validated';
+export type Confidence = 'low' | 'medium' | 'high';
+export interface Provenance { source: string; validation: Validation; confidence?: Confidence }
+
+// What an item was confirmed against: a fingerprint of each upstream item at that moment.
+// When an upstream item changes, the fingerprints stop matching and the item needs review.
+export type Basis = Record<string, string>;
+export interface Reviewable { basis?: Basis }
+
+// ---- AI solution (shared by many initiatives) ----
+export type SolutionStatus = 'unknown' | 'planned' | 'pilot' | 'live';
+export interface Solution {
+  id: Id;
+  name: string;
+  sector: string;
+  owner: string;
+  purpose: string;
+  purposeConfirmed: boolean;
+  status: SolutionStatus;
+  rolloutDate: string;
+  // Expected, not validated: shown as proposals in step 4, never as confirmed roles.
+  expectedUsers: string[];
+  // A planning assumption only. It never fills in adoption data.
+  planningNote: string;
+  synthetic: boolean;
+}
+
+// ---- Discover ----
+export interface Task extends Reviewable {
+  id: Id;
+  process: string;
+  name: string;
+  currentState: string;
+  futureState: string;
+  aiTouchpoint: string;
+  humanCheckpoint: string;
+  exception: string;
+  expectedOutcome: string;
+  provenance: Provenance;
+}
+
+export type Severity = 'low' | 'medium' | 'high';
+export interface ChangeImpact extends Reviewable {
+  id: Id;
+  taskId: Id;
+  roleId: Id | null;
+  description: string;
+  severity: Severity;
+  barrier: string;
+  provenance: Provenance;
+}
+
+// ---- Diagnose ----
+export interface RoleTaskLink { taskId: Id; frequency: string; decisionRights: string }
+export interface Role extends Reviewable {
+  id: Id;
+  name: string;
+  function: string;
+  cohort: string;
+  taskLinks: RoleTaskLink[];
+}
+
+export interface CapabilityTarget extends Reviewable {
+  id: Id;
+  roleId: Id;
+  domainId: Id;
+  // 'excluded' records a decision that this domain is not required for the role.
+  level: LevelId | 'excluded';
+  rationale: string;
+  source: string;
+  confirmed: boolean;
+}
+
+export interface CapabilityEvidence extends Reviewable {
+  id: Id;
+  roleId: Id;
+  domainId: Id;
+  // Unknown stays unknown. It is never treated as Awareness.
+  current: LevelId | 'unknown';
+  method: string;
+  evidenceDate: string;
+}
+
+export interface AdoptionCohort extends Reviewable {
+  id: Id;
+  roleId: Id;
+  name: string;
+  // 'unassessed' is a valid answer. A segment is never inferred from the role.
+  segment: SegmentId | 'unassessed';
+  evidence: string;
+  confidence: Confidence | null;
+  supportNeed: string;
+}
+
+// ---- Architect ----
+export type Priority = 'critical' | 'high' | 'standard';
+export interface Objective extends Reviewable {
+  id: Id;
+  roleId: Id;
+  taskId: Id;
+  domainId: Id;
+  action: string;
+  criterion: string;
+  priority: Priority;
+  mandatory: boolean;
+}
+
+export const MODALITIES = [
+  'elearning', 'microlearning', 'video', 'workshop', 'lab', 'simulation', 'scenarioAssessment',
+  'coaching', 'peerLearning', 'jobAid', 'guidedWalkthrough', 'inWorkflowPractice'
+] as const;
+export type Modality = (typeof MODALITIES)[number];
+// These two need a Digital Adoption Platform overlay on the exact task before they can be delivered.
+export const DAP_MODALITIES: readonly Modality[] = ['guidedWalkthrough', 'inWorkflowPractice'];
+
+export interface Intervention extends Reviewable {
+  id: Id;
+  objectiveId: Id;
+  modality: Modality;
+  assessment: string;
+  rationale: string;
+  dapCoverageId: Id | null;
+  fallbackModality: Modality | null;
+}
+
+// ---- Design ----
+export interface Activity extends Reviewable {
+  id: Id;
+  title: string;
+  type: Modality;
+  level: LevelId;
+  roleIds: Id[];
+  objectiveIds: Id[];
+  durationMin: number;
+  assetUrl: string;
+  language: string;
+  owner: string;
+  status: 'draft' | 'ready';
+}
+
+export type DapState = 'notAssessed' | 'unavailable' | 'planned' | 'unvalidated' | 'validated';
+export interface DapCoverage extends Reviewable {
+  id: Id;
+  taskId: Id;
+  product: string;
+  environment: string;
+  state: DapState;
+  owner: string;
+  plannedDate: string;
+  validationEvidence: string;
+  validationDate: string;
+  launchUrl: string;
+  accessApproved: boolean;
+  fallback: string;
+  risk: string;
+  revalidationDate: string;
+}
+
+export type NodeKind = 'activity' | 'assessment' | 'practice' | 'support';
+export interface AssessmentRule { rubric: string; passThreshold: string; attempts: number; remediationNodeId: Id | null }
+export interface JourneyNode extends Reviewable {
+  id: Id;
+  kind: NodeKind;
+  title: string;
+  activityId: Id | null;
+  mandatory: boolean;
+  durationMin: number;
+  assessment: AssessmentRule | null;
+  dapCoverageId: Id | null;
+  // Shown to the learner in place of this node while its DAP dependency is blocked.
+  fallbackNodeId: Id | null;
+  evidence: string;
+}
+export interface JourneyModule { id: Id; title: string; objectiveIds: Id[]; mandatory: boolean; nodeIds: Id[] }
+export interface Milestone { id: Id; title: string; outcome: string; modules: JourneyModule[] }
+export type EdgeCondition =
+  | { type: 'completed' }
+  | { type: 'passed' }
+  | { type: 'proficiencyMeetsTarget'; domainId: Id };
+export interface Edge { id: Id; from: Id; to: Id; kind: 'prerequisite' | 'branch'; condition: EdgeCondition }
+export type JourneyStatus = 'draft' | 'inReview' | 'approved';
+export interface Journey {
+  id: Id;
+  title: string;
+  roleId: Id;
+  audience: string;
+  outcomes: string;
+  language: string;
+  version: number;
+  status: JourneyStatus;
+  milestones: Milestone[];
+  nodes: JourneyNode[];
+  edges: Edge[];
+}
+
+export interface Reinforcement extends Reviewable {
+  id: Id;
+  impactId: Id;
+  cohortId: Id | null;
+  intervention: string;
+  owner: string;
+  timing: string;
+  channel: string;
+  indicator: string;
+  // Recorded when a barrier is knowingly left unaddressed.
+  exception: string;
+}
+
+// ---- Validate and hand over ----
+export interface EvidenceDesign extends Reviewable {
+  id: Id;
+  objectiveId: Id;
+  assessment: string;
+  rubric: string;
+  threshold: string;
+  artifact: string;
+  timing: string;
+  collector: string;
+}
+
+export interface Decision { id: Id; at: string; by: string; kind: 'approved' | 'returned' | 'exception'; note: string; snapshotVersion: number | null }
+export interface PackageRecord { id: Id; at: string; snapshotVersion: number; recipient: string; caveats: string[] }
+
+// ---- Initiative ----
+export const SCHEMA_VERSION = 1;
+export interface Initiative {
+  id: Id;
+  schemaVersion: number;
+  name: string;
+  solutionId: Id;
+  owner: string;
+  createdAt: string;
+  // Labelled on every screen and export. Real MoMAH data waits for approved controls.
+  synthetic: boolean;
+  taxonomyVersion: number;
+  tasks: Task[];
+  impacts: ChangeImpact[];
+  roles: Role[];
+  targets: CapabilityTarget[];
+  evidence: CapabilityEvidence[];
+  cohorts: AdoptionCohort[];
+  objectives: Objective[];
+  interventions: Intervention[];
+  activities: Activity[];
+  dap: DapCoverage[];
+  journeys: Journey[];
+  reinforcement: Reinforcement[];
+  evidenceDesign: EvidenceDesign[];
+  decisions: Decision[];
+  packages: PackageRecord[];
+}
+
+export function newInitiative(id: Id, name: string, solutionId: Id, taxonomyVersion: number, now = new Date()): Initiative {
+  return {
+    id, schemaVersion: SCHEMA_VERSION, name, solutionId, owner: '', createdAt: now.toISOString(), synthetic: true, taxonomyVersion,
+    tasks: [], impacts: [], roles: [], targets: [], evidence: [], cohorts: [], objectives: [], interventions: [],
+    activities: [], dap: [], journeys: [], reinforcement: [], evidenceDesign: [], decisions: [], packages: []
+  };
+}
+
+// ---- Workflow: six stages, fifteen steps ----
+export interface StepDef { n: number; stage: string; title: string; output: string }
+export const STAGES = ['Discover', 'Diagnose', 'Architect', 'Design', 'Validate', 'Handover'] as const;
+export const STEPS: StepDef[] = [
+  { n: 1, stage: 'Discover', title: 'Select AI solution', output: 'Versioned solution profile' },
+  { n: 2, stage: 'Discover', title: 'Business process and value', output: 'Process impact map' },
+  { n: 3, stage: 'Discover', title: 'Change assessment', output: 'Change impact register' },
+  { n: 4, stage: 'Diagnose', title: 'Affected roles', output: 'Role and task matrix' },
+  { n: 5, stage: 'Diagnose', title: 'Target capabilities', output: 'Target capability matrix' },
+  { n: 6, stage: 'Diagnose', title: 'Current capability', output: 'Capability gap register' },
+  { n: 7, stage: 'Diagnose', title: 'Adoption needs', output: 'Adoption support map' },
+  { n: 8, stage: 'Architect', title: 'Objectives and architecture', output: 'Objective and capability architecture' },
+  { n: 9, stage: 'Architect', title: 'Learning and assessment modes', output: 'Intervention and assessment strategy' },
+  { n: 10, stage: 'Design', title: 'Activity catalogue', output: 'Versioned activity catalogue' },
+  { n: 11, stage: 'Design', title: 'Interactive journey', output: 'Interactive pathway and manifest' },
+  { n: 12, stage: 'Design', title: 'Adoption reinforcement', output: 'Reinforcement plan' },
+  { n: 13, stage: 'Validate', title: 'Readiness evidence design', output: 'Readiness design, not actual results' },
+  { n: 14, stage: 'Validate', title: 'Design review', output: 'Validated snapshot and decision log' },
+  { n: 15, stage: 'Handover', title: 'Package and handoff', output: 'Versioned handoff package' }
+];

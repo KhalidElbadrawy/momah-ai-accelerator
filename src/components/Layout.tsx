@@ -1,0 +1,99 @@
+// The frame around every screen: skip link, synthetic-data notice, header with navigation and save
+// status, and footer.
+import { useEffect, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Icon } from './Icon.tsx';
+import { useApp } from '../state.tsx';
+
+const NAV = [
+  { to: '/home', label: 'Home' },
+  { to: '/dashboard', label: 'Dashboard' },
+  { to: '/solutions', label: 'Solutions' },
+  { to: '/initiatives', label: 'Initiatives' }
+];
+
+function SaveStatus() {
+  const { save } = useApp();
+  if (save.kind === 'idle') return null;
+  if (save.kind === 'saving') return <span className="save-state" role="status"><span className="spinner" style={{ width: 14, height: 14, borderWidth: 2 }} /> <span>Saving…</span></span>;
+  if (save.kind === 'saved') return <span className="save-state" role="status"><Icon name="check" /> <span>Saved</span></span>;
+  return <span className="save-state error" role="alert" title={save.message}><Icon name="error" /> <span>Not saved</span></span>;
+}
+
+export function Layout() {
+  const { save, status } = useApp();
+  const [open, setOpen] = useState(false);
+  const { pathname } = useLocation();
+  useEffect(() => { setOpen(false); window.scrollTo(0, 0); }, [pathname]);
+
+  return (
+    <>
+      <a className="skip" href="#main">Skip to content</a>
+      <div className="notice-bar" role="note">
+        <div className="wrap">
+          <Icon name="info" />
+          <span><b>Demonstration build.</b> All content is synthetic sample data, not approved MoMAH material. This is not an official ministry website.</span>
+        </div>
+      </div>
+      <header className="site-header">
+        <div className="wrap">
+          <Link className="brand" to="/home">
+            <span>AI Capability &amp; Adoption Accelerator</span>
+            <small>MoMAH design studio</small>
+          </Link>
+          <nav className={open ? 'main-nav open' : 'main-nav'} id="main-nav" aria-label="Main">
+            {NAV.map(n => <NavLink key={n.to} to={n.to}>{n.label}</NavLink>)}
+          </nav>
+          <SaveStatus />
+          <button className="btn btn-ghost btn-sm menu-btn" type="button" aria-label="Menu" aria-expanded={open} aria-controls="main-nav" onClick={() => setOpen(o => !o)}>
+            <Icon name="menu" />
+          </button>
+        </div>
+      </header>
+      <main id="main">
+        {save.kind === 'error' && (
+          <div className="wrap" style={{ paddingBlockStart: 16 }}>
+            <div className="alert error" role="alert"><Icon name="error" /><div><b>Not saved</b>{save.message}</div></div>
+          </div>
+        )}
+        {status?.storage === 'memory' && (
+          <div className="wrap" style={{ paddingBlockStart: 16 }}>
+            <div className="alert warn" role="status"><Icon name="warn" /><div><b>No database connected</b>Changes are kept in the server's memory and will be lost when it restarts.</div></div>
+          </div>
+        )}
+        <Outlet />
+      </main>
+      <footer className="site-footer">
+        <div className="wrap">
+          <b>MoMAH AI Capability &amp; Adoption Accelerator</b>
+          <span>A design studio for learning designers and change practitioners. It defines how readiness will be assessed; it does not report that readiness has been achieved.</span>
+          <span>Demonstration build with synthetic data. Rafeeq, sign-in and live delivery integrations are not part of this build.</span>
+        </div>
+      </footer>
+    </>
+  );
+}
+
+export function Loading({ label = 'Loading' }: { label?: string }) {
+  return <div className="state" role="status"><span className="spinner" /><p>{label}…</p></div>;
+}
+
+export function LoadFailed() {
+  const { loadError, reload } = useApp();
+  return (
+    <div className="state" role="alert">
+      <Icon name="error" />
+      <h2 className="heading-sm">The data could not be loaded</h2>
+      <p>{loadError}</p>
+      <button className="btn btn-primary" type="button" onClick={() => reload()}>Try again</button>
+    </div>
+  );
+}
+
+// Wraps a page that needs the data: shows the loading or error state until it is there.
+export function Ready({ children }: { children: React.ReactNode }) {
+  const { loading, loadError } = useApp();
+  if (loading) return <div className="wrap page"><Loading /></div>;
+  if (loadError) return <div className="wrap page"><LoadFailed /></div>;
+  return <>{children}</>;
+}

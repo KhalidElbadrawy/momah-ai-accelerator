@@ -1,0 +1,48 @@
+/* Design tokens from the MOMAH design system (version 1). The system's own notes say the two brand
+   colours were sampled from a small logo image and the rest follows the national Platforms Code,
+   so every value lives here, in one place, and is easy to correct. */
+:root {
+  --momah-green: #88b925;
+  --momah-teal: #026b68;
+  --momah-paper: #fafafa;
+
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --surface-muted: #f3f4f6;
+  --border: #e5e7eb;
+  --border-input: #d2d6db;
+  --text-primary: #161616;
+  --text-secondary: #384250;
+  --text-tertiary: #4d5761;
+  --text-brand: #1b8354;
+  --brand-heading: #026b68;
+  --focus-ring: #161616;
+
+  --primary-25: #f7fdf9;
+  --primary-50: #f3fcf6;
+  --primary-100: #dff6e7;
+  --primary-200: #b8eacb;
+  --primary-400: #54c08a;
+  --primary-600: #1b8354;
+  --primary-700: #166a45;
+  --primary-900: #104631;
+  --primary-950: #092a1e;
+  --gray-400: #9da4ae;
+  --gray-800: #1f2a37;
+  --gray-950: #0d121c;
+
+  --error-50: #fef3f2; --error-600: #d92d20; --error-700: #b42318;
+  --warning-50: #fffaeb; --warning-600: #dc6803; --warning-700: #b54708;
+  --success-50: #ecfdf3; --success-600: #079455; --success-700: #067647;
+  --info-50: #eff8ff; --info-600: #1570ef; --info-700: #175cd3;
+
+  --shadow-sm: 0 1px 3px 0 #1018280d, 0 1px 2px 0 #1018280d;
+  --shadow-md: 0 2px 4px -2px #1018280f, 0 4px 8px -2px #1018281a;
+  --shadow-lg: 0 4px 6px -2px #10182808, 0 12px 16px -4px #10182814;
+
+  --r-sm: 4px; --r-md: 8px; --r-lg: 16px; --r-xl: 24px; --r-full: 9999px;
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 24px; --s-8: 32px;
+  --s-10: 40px; --s-12: 48px; --s-16: 64px; --s-20: 80px;
+
+  --font: "IBM Plex Sans Arabic", "Inter", system-ui, sans-serif;
+}

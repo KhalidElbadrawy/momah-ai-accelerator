@@ -1,0 +1,26 @@
+# Render blueprint for the MoMAH AI Capability & Adoption Accelerator.
+# It defines this tool's own web service and its own database. Nothing here is shared with any
+# other application.
+services:
+  - type: web
+    name: momah-ai-accelerator
+    runtime: node
+    plan: free
+    branch: main
+    # Every push to main redeploys automatically.
+    autoDeploy: true
+    # Tests run first: if they fail, the deploy stops and the current live version stays up.
+    buildCommand: npm ci --include=dev && npm test && npm run build
+    startCommand: node dist-server/index.mjs
+    healthCheckPath: /api/status
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: DATABASE_URL
+        fromDatabase:
+          name: momah-ai-accelerator-db
+          property: connectionString
+
+databases:
+  - name: momah-ai-accelerator-db
+    plan: free
