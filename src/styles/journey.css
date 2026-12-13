@@ -176,29 +176,6 @@ textarea.input { resize: vertical; min-height: 80px; line-height: 22px; }
 .json:focus-visible { outline-color: var(--primary-600); }
 
 /* DAP register */
-.dap-legend { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; margin-block-end: var(--s-6); }
-.dap-state { display: inline-flex; align-items: center; gap: var(--s-1); padding: 6px var(--s-3); border-radius: var(--r-full); border: 1px solid var(--border-input); background: var(--surface); font: 500 14px/20px var(--font); color: var(--text-secondary); }
-.dap-state .icon { width: 16px; height: 16px; }
-.dap-state.s-validated { color: var(--success-700); } .dap-state.s-planned { color: var(--info-700); } .dap-state.s-unvalidated { color: var(--warning-700); } .dap-state.s-unavailable { color: var(--error-700); }
-label.dap-state { cursor: pointer; transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease; }
-label.dap-state:hover { border-color: var(--text-tertiary); }
-label.dap-state.on { background: var(--teal-950); border-color: var(--teal-950); color: #fff; box-shadow: var(--shadow-md); }
-label.dap-state:has(input:focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-.dap-states { display: flex; flex-wrap: wrap; gap: var(--s-2); }
-.dap-states legend { margin-block-end: var(--s-2); }
-.dap-card { display: grid; gap: var(--s-6); position: relative; overflow: hidden; }
-.dap-card::before { content: ""; position: absolute; inset-block: 0; inset-inline-start: 0; width: 4px; background: var(--warning-600); }
-.dap-card.ready::before { background: var(--success-600); }
-.dap-head { display: flex; flex-wrap: wrap; gap: var(--s-4); justify-content: space-between; align-items: start; }
-.dap-verdict { display: flex; gap: var(--s-3); padding: var(--s-3) var(--s-4); border-radius: var(--r-md); border: 1px solid; max-width: 520px; font-size: 14px; line-height: 20px; }
-.dap-verdict b { display: block; font-weight: 600; }
-.dap-verdict.no { background: var(--warning-50); border-color: var(--warning-600); } .dap-verdict.no .icon, .dap-verdict.no b { color: var(--warning-700); }
-.dap-verdict.ok { background: var(--success-50); border-color: var(--success-600); } .dap-verdict.ok .icon, .dap-verdict.ok b { color: var(--success-700); }
-.dap-grid { display: grid; gap: var(--s-5); }
-.dap-used { padding-block-start: var(--s-5); border-block-start: 1px solid var(--border); display: grid; gap: var(--s-2); }
-.dap-used ul { display: grid; gap: var(--s-2); }
-.dap-used li { display: grid; grid-template-columns: 20px 1fr; gap: var(--s-2); font-size: 14px; line-height: 20px; }
-.dap-used .icon { width: 18px; height: 18px; color: var(--momah-teal); margin-block-start: 1px; }
 
 /* Learner preview: an immersive, darker room so it reads as the learner's side, not the designer's. */
 .lp { --lp-line: #ffffff24; color: #e9f3f1; min-height: 80vh; background: radial-gradient(1000px 520px at 85% -5%, #0a8a7f47, transparent 60%), radial-gradient(800px 500px at 0% 100%, #88b9251f, transparent 60%), linear-gradient(170deg, var(--teal-950), #011a19); }
