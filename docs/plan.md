@@ -129,3 +129,56 @@ P2 first: handing over an out-of-date package is the only real risk on this page
 - The page stays a read-only register. Generating a package stays in the Handoff tab, after review.
 - "Not recorded" for a missing recipient.
 - The page title "Design packages" (the menu label becomes "Packages", see M5).
+
+# Foundations page
+
+## Remaining
+
+| # | Change | Why |
+|---|--------|-----|
+| F1 | Add an "on this page" list to the long tabs | Adoption personas is about eight screens long and How the studio works about four and a half, with no way to jump to a section. |
+| F2 | Give the Overview a card for all five topics | It shows three cards. Delivery standards is only a link in a sentence, and How the studio works is not mentioned. |
+| F3 | Make the chips on the Overview cards clickable | "Skeptics", "Approver" and "3. Mastery" look like buttons but do nothing. Each should open that item on its tab. |
+| F4 | Show the same status line on every tab | The framework shows its version and "Working definitions", and the standards show their own status. User types show neither. |
+| F5 | Make the tab label and the page title agree, and use one "Edit in Settings" button | The tab says "Adoption personas" but the page is titled "Four ways people meet a new AI solution". The framework has only a link inside a notice. |
+| F6 | Show on a phone that the tab bar scrolls | The bar is cut off after the second tab, with no fade or arrow to say there are four more. |
+| F7 | Optional: draw "How they fit together in a design" as a small diagram | Role → target, evidence → gap, gap → journey, persona → support. Not yet confirmed by the owner. |
+
+## Order
+
+F1 first: the personas tab is the hardest page in the tool to read.
+
+## Left alone
+
+The six tabs and their order, the read-only rule (everything is edited in Settings), the framework grid and the stair icons. The rename and the Help link are M3 and M4.
+
+# Capability framework: seven domains
+
+The owner supplied the full list of seven competencies. The studio has five. The mapping below is agreed.
+
+| # | New domain | From | Change |
+|---|------------|------|--------|
+| 1 | Foundational AI Literacy | AI Fundamentals | Rename. Description widens to AI, generative AI and large language models, their capabilities, limits and uses. |
+| 2 | Prompting & AI Interaction | AI-Assisted Workflow | Rename. Day-to-day use of the tool; levels already set keep their meaning. |
+| 3 | Data Judgement | AI Output Verification | Rename. |
+| 4 | Responsible & Ethical AI | Responsible AI | Rename. |
+| 5 | Workflow Redesign | — | New. Finding where AI fits and redesigning tasks and processes. |
+| 6 | AI-Assisted Decision-Making | — | New. Using AI insights to decide while keeping human oversight. |
+| 7 | AI Leadership | AI Leadership | Unchanged. |
+
+The four levels (Awareness, Application, Mastery, Advocacy) stay.
+
+## Work
+
+| # | Step | Note |
+|---|------|------|
+| C1 | Make the change as a new framework version | Renamed domains keep their ids so existing targets and evidence hold. Designs on the earlier version are marked for review by the existing mechanism. Decide how the live database picks up the new version. |
+| C2 | Write behaviours for all 28 cells | Draft the two new domains and adjust the widened ones. They stay marked as working definitions. |
+| C3 | Set each user type's expected level on seven domains | Proposal to confirm, for example "Not required" for End User on Workflow Redesign and AI Leadership. |
+| C4 | Extend the demo initiative | Permit & Licensing needs targets for the two new domains. |
+| C5 | Check the wide tables | The user-type table and the capability architecture grid go from five columns to seven. |
+| C6 | Update imports, exports and tests that name the domains | |
+
+## Open
+
+Is the list the ministry's or a proposal? If it is the ministry's, the page names it as the source instead of calling the domain names proposed wording.
