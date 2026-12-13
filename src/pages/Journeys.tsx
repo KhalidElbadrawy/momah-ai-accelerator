@@ -178,6 +178,8 @@ function Builder() {
   // ?item=<id> opens the builder with that item's panel showing.
   const [sel, setSel] = useState<Sel>(() => linked.get('item') ? { type: 'node', id: linked.get('item')! } : null);
   const [said, setSaid] = useState('');
+  // A link to one item is a question about why it is there, so its panel opens on that part.
+  useEffect(() => { if (!linked.get('item')) return; const t = window.setTimeout(() => document.getElementById('why-here')?.scrollIntoView({ block: 'start' }), 350); return () => window.clearTimeout(t); }, [linked]);
   // Folded while everything passes, so the canvas comes first; open when something needs attention.
   const [showChecksSet, setShowChecks] = useState<boolean | null>(null);
   const journey = init?.journeys.find(j => j.id === jid);
@@ -571,7 +573,7 @@ function NodeEditor({ node, journey, init, change, onDelete, taxonomy }: { node:
       <Text label="Evidence produced" value={node.evidence} onChange={v => set(n => { n.evidence = v; })} hint="What this item leaves behind that could show capability, for example a practice artifact." />
 
       <section className="editor-section">
-        <h3 className="label">Why this item is here</h3>
+        <h3 className="label" id="why-here">Why this item is here</h3>
         {a && a.objectiveIds.length ? (
           <ul className="trace">
             {a.objectiveIds.map(oid => { const o = init.objectives.find(x => x.id === oid); if (!o) return null; return (

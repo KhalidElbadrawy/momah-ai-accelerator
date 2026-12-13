@@ -20,6 +20,15 @@ export function GuideStrip() {
     return () => { document.body.classList.remove('walk-on', 'walk-small'); };
   }, [walk.on, walk.small]);
 
+  // Side panels end where the strip begins, whatever height the strip takes at this width.
+  const bar = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = bar.current; if (!el) return;
+    const set = () => document.body.style.setProperty('--guide-h', `${el.offsetHeight}px`);
+    set(); const ro = new ResizeObserver(set); ro.observe(el);
+    return () => { ro.disconnect(); document.body.style.removeProperty('--guide-h'); };
+  }, [walk.on, walk.small, walk.step]);
+
   if (!walk.on || !step) return null;
   const go = (n: number) => { const k = Math.min(Math.max(0, n), WALK.length - 1); setWalk({ step: k }); nav(WALK[k].to); };
   const here = onStep(step, pathname);
@@ -38,7 +47,7 @@ export function GuideStrip() {
   }
 
   return (
-    <aside className="guide-strip" aria-label="Guided demo">
+    <aside className="guide-strip" aria-label="Guided demo" ref={bar}>
       <div className="guide-bar" role="progressbar" aria-label="Demo progress" aria-valuemin={1} aria-valuemax={WALK.length} aria-valuenow={walk.step + 1}><i style={{ inlineSize: `${((walk.step + 1) / WALK.length) * 100}%` }} /></div>
       <div className="guide-in">
         <div className="guide-where">

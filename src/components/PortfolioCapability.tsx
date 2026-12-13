@@ -2,7 +2,7 @@
 // cell the largest gap any role has between its target and the recorded evidence. Selecting a cell
 // lists the roles behind it. The view shows gaps in the designs; it never says anyone is ready.
 // Nothing is told by colour alone: every state is written out, and unknown has its own pattern.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from './Icon.tsx';
 import { useApp } from '../state.tsx';
@@ -27,7 +27,12 @@ const KEY: { cls: string; text: string }[] = [
 
 export function PortfolioCapability() {
   const { solutions, initiatives, taxonomy } = useApp();
-  const p = capabilityAcrossSolutions(solutions.map(s => s.data), initiatives.map(i => i.data), taxonomy);
+  // Solutions with a capability design come first, then those still to be designed. Order within each is kept.
+  const p = useMemo(() => {
+    const all = capabilityAcrossSolutions(solutions.map(s => s.data), initiatives.map(i => i.data), taxonomy);
+    const order = { designed: 0, noTargets: 1, noInitiative: 2 };
+    return { ...all, rows: [...all.rows].sort((x, y) => order[x.status] - order[y.status]) };
+  }, [solutions, initiatives, taxonomy]);
   const [open, setOpen] = useState<{ solutionId: string; domainId: string } | null>(null);
   const headRef = useRef<HTMLHeadingElement>(null);
   const cellId = (solutionId: string, domainId: string) => `pc-cell-${solutionId}-${domainId}`;

@@ -55,7 +55,7 @@ export const WALK: WalkStep[] = [
   { id: 'rerate', stage: '6 · Readiness and handoff', title: 'Change one rating, live', to: `${I}/steps/3`,
     notice: 'The only step back in the walk. Find "Directors plan staffing and service targets from figures the agent produces" and raise its rating from Medium to High.' },
   { id: 'reacts', stage: '6 · Readiness and handoff', title: 'The design reacts', to: `${I}/review`,
-    notice: 'The second reading now raises it: a change rated High with no practice in the Director\'s journey. The rules found it, not AI, and a person decides what to do.' },
+    notice: 'Two things appear. The reinforcement built on that change now needs review, and the second reading notes a change rated High that no journey practises. The rules found both, not AI, and a person decides.' },
   { id: 'handoff', stage: '6 · Readiness and handoff', title: 'One package, one document', to: `${I}/handoff`,
     notice: 'Package version 1 holds every journey, the catalogue and the matrices from one snapshot. It is marked out of date because the design changed after it was generated.',
     more: { label: 'Design document', to: `${I}/document` } },

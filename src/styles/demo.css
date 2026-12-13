@@ -122,3 +122,11 @@ body.walk-small .rafeeq { inset-block-end: 20px; }
 @media (max-width: 900px) {
   .home-split, .home-rafeeq .home-split { grid-template-columns: minmax(0, 1fr); gap: var(--s-8); }
 }
+/* The strip stays readable above a side panel; the panel ends where the strip begins. */
+.guide-strip { z-index: 320; }
+body.walk-on:not(.walk-small) .drawer { inset-block-end: var(--guide-h, 112px); }
+.demo-stages { display: block; columns: 2; column-gap: var(--s-4); }
+.demo-stages > li { break-inside: avoid; margin-block-end: var(--s-4); }
+@media (max-width: 900px) { .demo-stages { columns: 1; } }
+.stage-link em { display: flex; }
+.home-office { margin-block-end: var(--s-16); }
