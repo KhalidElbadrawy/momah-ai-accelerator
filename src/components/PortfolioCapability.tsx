@@ -107,9 +107,9 @@ export function PortfolioCapability() {
                       return (
                         <td key={c.domain.id}>
                           <button type="button" id={cellId(r.solution.id, c.domain.id)} className={`pc-cell ${tone(c)}${on ? ' on' : ''}`}
-                            aria-pressed={on} aria-controls="pc-panel" aria-label={`${r.solution.name}, ${c.domain.name}: ${w.spoken}`}
+                            aria-pressed={on} aria-controls="pc-panel"
                             onClick={() => on ? close() : setOpen({ solutionId: r.solution.id, domainId: c.domain.id })}>
-                            <b>{w.main}</b>
+                            <span className="sr-only">{r.solution.name}, {c.domain.name}: </span><b>{w.main}</b>
                             <small>{w.detail}</small>
                             {w.unknown && <span className="pc-unk">{w.unknown}</span>}
                           </button>

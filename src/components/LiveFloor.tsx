@@ -261,7 +261,7 @@ export function LiveFloor({ plan, active, talking, talked, onTalk, onAsset, onWo
               return (
                 <button key={a} type="button" className={`tok is-${started ? s.doing : 'waiting'}${s.why === 'credits' ? ' no-credits' : ''}${b.moving ? ' is-moving' : ''}${speaks ? ' speaks' : ''}${replies ? ' replies' : ''}${pose === 'seat' ? ' is-seated' : ''}${pose === 'sofa' ? ' is-sofa' : ''}`}
                   style={{ ...xy(b.p), zIndex: z(b.p[1]), '--d': `${-i * 0.37}s`, '--walk': `${b.t}s` } as React.CSSProperties}
-                  onClick={() => setSel(a)} aria-label={`${PERSON[a].name}, ${AGENTS[a].name}. ${AI_TAG}. ${w.state}: ${w.line}. Open ${PERSON[a].name}’s panel.`}>
+                  onClick={() => setSel(a)} aria-label={`${PERSON[a].name} ${AI_TAG}, ${AGENTS[a].name}. ${w.state}: ${w.line}. Open ${PERSON[a].name}’s panel.`}>
                   {started && s.doing === 'working' && pose === 'seat' && <span className="tok-say" aria-hidden="true"><b>{s.verb}<i className="typing"><i /><i /><i /></i></b><em>{short(s.asset!)}</em></span>}
                   {speaks && <span className="tok-say" aria-hidden="true"><em>“{short(s.asset!, 28)}” is not there yet, {PERSON[s.with!].name}.</em></span>}
                   {replies && <span className="tok-say late" aria-hidden="true"><em>Understood, {PERSON[s.with!].name}. I’ll rework it.</em></span>}

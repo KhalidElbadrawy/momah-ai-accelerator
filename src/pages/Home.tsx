@@ -110,7 +110,7 @@ export function Home() {
           <ol className="stages">
             {STAGES.map(([name, text, n], i) => (
               <li key={name} data-reveal style={{ '--i': i } as React.CSSProperties}>
-                <Link className="stage-link" to={latest ? stepPath(latest.id, n) : '/initiatives/new'} aria-label={latest ? `${name}: open this stage in your latest initiative` : `${name}: start an initiative to reach this stage`}>
+                <Link className="stage-link" to={latest ? stepPath(latest.id, n) : '/initiatives/new'}>
                   <i aria-hidden="true">{i + 1}</i>
                   <b>{name}</b><span>{text}</span>
                   <em>{latest ? 'Open this stage' : 'Start an initiative'} <Icon name="arrow" flip /></em>

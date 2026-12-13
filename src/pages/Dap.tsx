@@ -196,7 +196,7 @@ function Dap() {
                   <span className="body-sm muted">{n.need === 'journey' ? 'A journey has a guided item for this task.' : n.need === 'mode' ? 'A guided learning mode was chosen for this task.' : 'Nothing guided uses this task.'}</span>
                 </div>
                 <span className={n.need ? 'tag warn' : 'tag neutral'}>{n.need ? <><Icon name="warn" /> Needed</> : 'Optional'}</span>
-                <button className={n.need ? 'btn btn-primary btn-sm' : 'btn btn-outline btn-sm'} type="button" onClick={() => add(n.taskId)} aria-label={`Add a record for ${taskName(n.taskId)}`}><Icon name="plus" /> Add record</button>
+                <button className={n.need ? 'btn btn-primary btn-sm' : 'btn btn-outline btn-sm'} type="button" onClick={() => add(n.taskId)} aria-label={`Add record for ${taskName(n.taskId)}`}><Icon name="plus" /> Add record</button>
               </li>
             ))}
           </ul>
