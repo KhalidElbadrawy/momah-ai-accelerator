@@ -106,3 +106,26 @@ The layout of the "continue" card, the progress ring and the stage bar.
 ## Left alone
 
 The card layout, the progress bars and the "Start an initiative" button on each solution.
+
+# Design packages page
+
+## Remaining
+
+| # | Change | Why |
+|---|--------|-----|
+| P1 | Add actions on each row: download the package (JSON) and open the design document | The row only links to the initiative's Handoff tab, so the page lists packages but you cannot get one from it. |
+| P2 | Show whether each package is current or out of date | A package is a snapshot. If the design changed after it was generated, nothing on this page says so, and someone could hand over an old one. |
+| P3 | Show the caveats themselves, not only a count | "3" tells the reader nothing. Expand the row, or show the first caveat with "+2 more". |
+| P4 | Group by initiative, with the latest version on top and older versions folded away | A flat newest-first list mixes versions of different initiatives. People look for "the latest package for X". |
+| P5 | Make the empty state list every initiative with how far it is from a package | The single button opens the first initiative only, which is arbitrary once there are several. Each line says "ready to generate" or what is still missing, with a link. |
+| P6 | Use shorter dates with the time, and show the solution name under the initiative | Same date format as S5. Two packages generated on the same day are otherwise indistinguishable. |
+
+## Order
+
+P2 first: handing over an out-of-date package is the only real risk on this page.
+
+## Left alone
+
+- The page stays a read-only register. Generating a package stays in the Handoff tab, after review.
+- "Not recorded" for a missing recipient.
+- The page title "Design packages" (the menu label becomes "Packages", see M5).
