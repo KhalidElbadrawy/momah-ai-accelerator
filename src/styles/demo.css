@@ -32,9 +32,7 @@
 .guide-pill b { color: #b9e36a; }
 .guide-pill .icon { width: 18px; height: 18px; }
 body.walk-on .site-footer { padding-block-end: 132px; }
-body.walk-on .rafeeq { inset-block-end: 124px; }
 body.walk-small .site-footer { padding-block-end: 84px; }
-body.walk-small .rafeeq { inset-block-end: 20px; }
 @media (max-width: 1100px) {
   .guide-in { grid-template-columns: minmax(0, 1fr) auto; gap: var(--s-2) var(--s-4); padding: var(--s-3) var(--s-4); }
   .guide-where { flex-direction: row; gap: var(--s-3); grid-column: 1 / -1; }
@@ -42,13 +40,11 @@ body.walk-small .rafeeq { inset-block-end: 20px; }
   .guide-say { grid-column: 1 / -1; }
   .guide-acts { grid-column: 1 / -1; flex-wrap: wrap; }
   body.walk-on .site-footer { padding-block-end: 220px; }
-  body.walk-on .rafeeq { inset-block-end: 200px; }
 }
 @media (max-width: 560px) {
   .guide-notice { font-size: 13px; line-height: 18px; }
   .guide-acts .guide-next { margin-inline-start: auto; }
   body.walk-on .site-footer { padding-block-end: 280px; }
-  body.walk-on .rafeeq { inset-block-end: 250px; }
 }
 @media print { .guide-strip { display: none; } }
 

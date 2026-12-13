@@ -1,0 +1,112 @@
+/* Rafeeq: the robot in the corner and its panel, floating or docked to the side.
+   The drafts Rafeeq writes (.sg-*) are in journey.css. */
+/* Small and close to the corner: from 1360 px wide it sits in the page margin, beside the content
+   rather than on it. The journey builder keeps its canvas clear of this strip. */
+.rafeeq { --rq-b: 20px; position: fixed; inset-block-end: var(--rq-b); inset-inline-end: 8px; z-index: 200; }
+.rafeeq-anchor { position: relative; touch-action: none; }
+.rafeeq-btn { position: relative; display: block; width: 48px; height: 48px; padding: 0; border-radius: 50%; border: 2px solid #fff; background: linear-gradient(150deg, var(--teal-950), var(--primary-900)); cursor: grab; box-shadow: 0 10px 28px -8px #09291e99, 0 0 0 1px #026b6833; transition: transform .16s var(--ease-out); }
+.rafeeq-btn:active { cursor: grabbing; transform: scale(.97); }
+.rafeeq-btn::before { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 2px solid var(--momah-green); opacity: 0; animation: rafeeq-ring 3.2s var(--ease-out) infinite; pointer-events: none; }
+@keyframes rafeeq-ring { from { transform: scale(.92); opacity: .7; } 60%, to { transform: scale(1.25); opacity: 0; } }
+.rafeeq-btn img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; pointer-events: none; }
+.rafeeq-btn:focus-visible { outline: 3px solid var(--primary-600); outline-offset: 3px; }
+.rafeeq-count { position: absolute; inset-block-start: -4px; inset-inline-end: -4px; min-width: 22px; height: 22px; padding-inline: 5px; border-radius: 11px; background: var(--warning-600); color: #fff; font: 600 12px/22px var(--font); text-align: center; border: 2px solid #fff; }
+.rafeeq-panel { position: absolute; inset-block-end: 60px; inset-inline-end: 0; width: min(380px, calc(100vw - 32px)); max-height: min(560px, calc(100vh - var(--rq-b, 20px) - 76px)); max-height: min(560px, calc(100dvh - var(--rq-b, 20px) - 76px)); display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--shadow-lg); transform-origin: 100% 100%; overflow: hidden; cursor: auto; }
+.rafeeq-panel.left { inset-inline-end: auto; inset-inline-start: 0; transform-origin: 0 100%; }
+.rafeeq-panel.below { inset-block-end: auto; inset-block-start: 60px; transform-origin: 100% 0; }
+.rafeeq-panel.left.below { transform-origin: 0 0; }
+.rafeeq-panel > header { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-4); background: linear-gradient(140deg, var(--teal-950), var(--primary-900)); color: #fff; }
+.rafeeq-panel > header img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; border: 1px solid #ffffff55; }
+.rafeeq-panel > header div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.rafeeq-panel > header b { font-size: 16px; line-height: 22px; }
+.rafeeq-panel > header span { font-size: 12px; line-height: 18px; color: #ffffffb8; }
+.rafeeq-panel > header .btn { color: #fff; min-height: 36px; padding: var(--s-2); }
+.rafeeq-panel > header .btn:hover { background: #ffffff1f; color: #fff; }
+.rafeeq-body { padding: var(--s-4); overflow-y: auto; display: flex; flex-direction: column; gap: var(--s-3); font-size: 14px; line-height: 20px; }
+.rafeeq-body h3 { font: 600 14px/20px var(--font); margin: var(--s-1) 0 0; }
+.rafeeq-obs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s-2); }
+.rafeeq-obs li { display: flex; gap: var(--s-3); padding: var(--s-3); border: 1px solid var(--border); border-inline-start: 3px solid var(--info-600); border-radius: var(--r-md); background: var(--surface); animation: rise .3s var(--ease-out) both; animation-delay: calc(var(--i) * 40ms); }
+.rafeeq-obs li.warn { border-inline-start-color: var(--warning-600); } .rafeeq-obs li.warn > .icon { color: var(--warning-700); }
+.rafeeq-obs li.ok { border-inline-start-color: var(--success-600); } .rafeeq-obs li.ok > .icon { color: var(--success-700); }
+.rafeeq-obs li.info > .icon { color: var(--info-700); }
+.rafeeq-obs p { margin: 0 0 2px; }
+.rafeeq-obs a { display: inline-flex; align-items: center; gap: 4px; font-weight: 500; margin-block-start: 4px; min-height: 28px; }
+.rafeeq-obs a .icon { width: 16px; height: 16px; }
+.rafeeq-idle { display: flex; flex-direction: column; gap: var(--s-3); align-items: flex-start; }
+.rafeeq-idle p { margin: 0; color: var(--text-secondary); }
+.rafeeq-panel > footer { display: flex; justify-content: space-between; gap: var(--s-3); padding: var(--s-2) var(--s-4); border-block-start: 1px solid var(--border); font-size: 12px; line-height: 18px; color: var(--text-tertiary, var(--text-secondary)); background: var(--surface-muted); }
+.linkish { background: none; border: 0; padding: 0; font: inherit; color: var(--primary-700); text-decoration: underline; cursor: pointer; white-space: nowrap; }
+
+/* The robot sits above the guided-demo strip, whatever height the strip takes at this width. */
+body.walk-on:not(.walk-small) .rafeeq { --rq-b: calc(var(--guide-h, 112px) + 12px); }
+/* How to move it, shown on hover and on keyboard focus while the panel is closed. */
+.rafeeq-btn[data-hint]::after { content: attr(data-hint); position: absolute; inset-inline-end: calc(100% + 10px); inset-block-start: 50%; transform: translateY(-50%); width: max-content; max-width: min(230px, calc(100vw - 84px)); padding: 6px 10px; border-radius: var(--r-sm); background: var(--teal-950); color: #fff; font: 400 12px/16px var(--font); text-align: start; opacity: 0; pointer-events: none; transition: opacity .15s var(--ease-out); }
+.rafeeq-btn[data-hint]:focus-visible::after { opacity: 1; }
+@media (hover: hover) { .rafeeq-btn[data-hint]:hover::after { opacity: 1; transition-delay: .5s; } }
+
+/* Inside the panel */
+.rafeeq-body section { display: flex; flex-direction: column; gap: var(--s-2); }
+.rafeeq-body h3 { margin: 0; font: 600 12px/18px var(--font); letter-spacing: .04em; text-transform: uppercase; color: var(--text-tertiary); }
+.rq-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); flex-wrap: wrap; }
+.rq-ai { cursor: pointer; font-family: var(--font); }
+.rq-ai .icon:last-child { opacity: .7; }
+.rq-ai:hover { filter: brightness(.97); }
+.rq-ai:focus-visible, .rq-note:focus-visible, .rq-toggle:focus-visible { outline: 3px solid var(--primary-600); outline-offset: 2px; }
+.rq-dock { min-height: 32px; padding: 4px var(--s-2); font-size: 13px; }
+.rq-dock .icon { width: 16px; height: 16px; }
+.rq-sum { margin: 0; font-size: 15px; line-height: 22px; }
+.rq-none { margin: 0; }
+.rafeeq-obs li > div { flex: 1; min-width: 0; }
+.rafeeq-obs li.noted { background: var(--surface-muted); border-inline-start-color: var(--gray-400, #9da4ae); }
+.rafeeq-obs li.noted > .icon { color: var(--text-tertiary); }
+.rq-acts { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2) var(--s-3); flex-wrap: wrap; margin-block-start: 6px; }
+.rq-acts a { margin-block-start: 0; }
+.rq-here { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; font: 500 13px/18px var(--font); color: var(--text-secondary); white-space: nowrap; }
+.rq-here .icon { width: 14px; height: 14px; color: var(--momah-teal); }
+.rq-note { display: inline-flex; align-items: center; gap: 4px; min-height: 30px; padding: 2px 10px; border: 1px solid var(--border); border-radius: var(--r-full); background: var(--surface); color: var(--text-secondary); font: 500 13px/18px var(--font); cursor: pointer; transition: background-color .15s var(--ease-out); }
+.rq-note:hover { background: var(--surface-muted); color: var(--text-primary, #111927); }
+.rq-note .icon { width: 14px; height: 14px; }
+.rq-toggle { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 2px 4px; border: 0; border-radius: var(--r-sm); background: none; color: var(--primary-700); font: 500 13px/18px var(--font); cursor: pointer; }
+.rq-toggle:hover { text-decoration: underline; }
+.rq-toggle .icon { width: 16px; height: 16px; }
+.rq-tools { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--r-md); }
+.rq-tools li { display: flex; gap: var(--s-3); padding: 10px var(--s-3); }
+.rq-tools li + li { border-block-start: 1px solid var(--border); }
+.rq-tools li > .icon { flex: none; width: 18px; height: 18px; margin-block-start: 2px; color: var(--momah-teal); }
+.rq-tools li > div { flex: 1; min-width: 0; }
+.rq-tools p { margin: 0; }
+.rq-tool { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); flex-wrap: wrap; }
+.rq-tool a { display: inline-flex; align-items: center; gap: 4px; font-weight: 500; min-height: 24px; }
+.rq-tool a .icon { width: 16px; height: 16px; }
+.rq-tools .caption { color: var(--text-secondary); }
+.rq-tools .caption.faint { color: var(--text-tertiary); }
+.rq-tools .caption b { font-weight: 600; }
+
+/* Docked: a column beside the page. The page gives up the same width, so nothing is covered.
+   Offered from 1100 px wide; below that the switch is hidden and the panel floats. */
+.rafeeq-panel.rafeeq-dock { position: fixed; inset-block: 0; inset-inline: auto 0; width: 360px; max-height: none; border: 0; border-inline-start: 1px solid var(--border); border-radius: 0; box-shadow: -12px 0 32px -24px #012b2a59; z-index: 200; animation: rq-dock-in .2s var(--ease-out) both; }
+@keyframes rq-dock-in { from { opacity: 0; transform: translateX(16px); } }
+.rafeeq-dock .rafeeq-body { flex: 1; }
+body.rafeeq-docked { padding-inline-end: 360px; }
+/* The header has 360 px less. It drops the product name sooner, and below 1260 px it uses the
+   folded menu it already has for narrow screens (the same rules as app.css at 900 px). */
+@media (max-width: 1460px) { body.rafeeq-docked .brand-name { display: none; } }
+@media (max-width: 1260px) {
+  body.rafeeq-docked .site-header .wrap { gap: var(--s-2); }
+  body.rafeeq-docked .brand { margin-inline-end: auto; }
+  body.rafeeq-docked .btn.menu-btn { display: inline-flex; }
+  body.rafeeq-docked .main-nav { display: none; position: absolute; inset-inline: 0; top: 100%; flex-direction: column; align-items: stretch; gap: 0; background: #fffffff5; border-block-end: 1px solid var(--border); box-shadow: var(--shadow-md); padding-block: var(--s-2); }
+  body.rafeeq-docked .main-nav.open { display: flex; }
+  body.rafeeq-docked .main-nav a { padding: var(--s-3) var(--s-6); border-inline-start: 4px solid transparent; }
+  body.rafeeq-docked .main-nav a::after { display: none; }
+  body.rafeeq-docked .main-nav a[aria-current="page"] { border-inline-start-color: var(--primary-600); }
+  body.rafeeq-docked .main-nav a.nav-end { margin-inline-start: 0; }
+  body.rafeeq-docked .main-nav a.nav-start { margin: var(--s-2) var(--s-6); justify-content: center; border: 0; }
+  body.rafeeq-docked .save-state span { display: none; }
+}
+/* It ends where the guided-demo strip begins. */
+body.walk-on:not(.walk-small) .rafeeq-panel.rafeeq-dock { inset-block-end: var(--guide-h, 112px); }
+
+@media (max-width: 700px) { .rafeeq { --rq-b: 12px; } .rafeeq-btn { width: 44px; height: 44px; } .rafeeq-panel { inset-block-end: 54px; } }
+@media (prefers-reduced-motion: reduce) { .rafeeq-btn::before, .rafeeq-obs li, .rafeeq-panel.rafeeq-dock { animation: none; } .rafeeq-btn[data-hint]::after, .rq-note { transition: none; } }
+@media print { .rafeeq-dock { display: none !important; } body.rafeeq-docked { padding-inline-end: 0; } }

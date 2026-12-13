@@ -23,6 +23,7 @@ import './styles/preview.css';
 import './styles/guides.css';
 import './styles/summary.css';
 import './styles/packages.css';
+import './styles/rafeeq.css';
 import { App } from './App.tsx';
 
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);
