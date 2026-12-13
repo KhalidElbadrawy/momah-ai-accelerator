@@ -47,6 +47,81 @@ describe('DAP readiness (DAP-01 to DAP-03)', () => {
   });
 });
 
+describe('guidance register: checklist, fields, needed tasks, removal', async () => {
+  const { dapChecklist, dapFieldGroups, dapTaskNeeds, dapDependents, removeDapRecord, dapUnlinked, linkDapRecord } = await import('../shared/rules/dap.ts');
+  const states = ['notAssessed', 'unavailable', 'planned', 'unvalidated', 'validated'] as DapState[];
+  it('the checklist ticks each condition as it is met, and all four met is delivery-ready', () => {
+    const met = (c: DapCoverage) => dapChecklist(c).filter(x => x.met).map(x => x.key);
+    expect(dapChecklist(coverage('planned')).map(x => x.key)).toEqual(['implemented', 'validated', 'launch', 'access']);
+    expect(met(coverage('planned'))).toEqual([]);
+    expect(met(coverage('unvalidated'))).toEqual(['implemented']);
+    expect(met(coverage('validated'))).toEqual(['implemented', 'validated']);
+    expect(met(coverage('planned', { launchUrl: 'https://example.invalid/launch', accessApproved: true }))).toEqual(['launch', 'access']);
+    for (const s of states) for (const launchUrl of ['', 'https://example.invalid/launch']) for (const accessApproved of [false, true]) {
+      const c = coverage(s, { launchUrl, accessApproved });
+      expect(dapChecklist(c).every(x => x.met), `${s} ${launchUrl} ${accessApproved}`).toBe(dapReadiness(c).deliveryReady);
+    }
+  });
+  it('the checklist says what is planned and whether evidence is recorded', () => {
+    expect(dapChecklist(coverage('planned', { plannedDate: '2027-03-01', owner: 'System administrators' }))[0].note).toBe('Planned for 2027-03-01, owned by System administrators.');
+    expect(dapChecklist(coverage('validated'))[1].note).toMatch(/No validation evidence/);
+    expect(dapChecklist(coverage('validated', { validationEvidence: 'Pilot run', validationDate: '2027-04-01' }))[1].note).toBe('Evidence: Pilot run (2027-04-01)');
+  });
+  it('fields appear as the state moves forward and stay while they hold something', () => {
+    expect(dapFieldGroups(coverage('notAssessed'))).toEqual([]);
+    expect(dapFieldGroups(coverage('unavailable'))).toEqual([]);
+    expect(dapFieldGroups(coverage('planned'))).toEqual(['plan']);
+    expect(dapFieldGroups(coverage('unvalidated'))).toEqual(['plan', 'launch']);
+    expect(dapFieldGroups(coverage('validated'))).toEqual(['plan', 'launch', 'validation']);
+    expect(dapFieldGroups(coverage('notAssessed', { owner: 'Someone' }))).toEqual(['plan']);
+    expect(dapFieldGroups(coverage('planned', { validationEvidence: 'Pilot run', accessApproved: true }))).toEqual(['plan', 'launch', 'validation']);
+  });
+  it('only a task with a guided walkthrough needs a record', () => {
+    const demo = twoRoleDesign();
+    const needs = dapTaskNeeds(demo);
+    expect(needs.map(n => n.taskId)).toEqual(demo.tasks.map(t => t.id));
+    expect(needs.filter(n => n.need).map(n => [n.taskId, n.need, n.hasRecord])).toEqual([['t-review', 'journey', true]]);
+    // With the record gone and the journey item unlinked, the task is still needed: the activity is a walkthrough.
+    const bare = { ...demo, dap: [], journeys: demo.journeys.map(j => ({ ...j, nodes: j.nodes.map(n => ({ ...n, dapCoverageId: null })) })) };
+    expect(dapTaskNeeds(bare).filter(n => n.need).map(n => [n.taskId, n.need, n.hasRecord])).toEqual([['t-review', 'journey', false]]);
+    // Chosen as a learning mode only: needed, for the mode.
+    const modeOnly = { ...bare, journeys: [] };
+    expect(dapTaskNeeds(modeOnly).find(n => n.taskId === 't-review')!.need).toBe(demo.interventions.some(x => x.modality === 'guidedWalkthrough') ? 'mode' : null);
+    expect(dapTaskNeeds({ ...modeOnly, interventions: [] }).every(n => n.need === null)).toBe(true);
+  });
+  it('a record that something depends on cannot be removed, and the design is left as it was', () => {
+    const demo = twoRoleDesign();
+    const dep = dapDependents(demo, 'd-review');
+    expect(dep.nodes).toEqual([{ journeyId: demo.journeys.find(j => j.nodes.some(n => n.id === 'n-walkthrough'))!.id, nodeId: 'n-walkthrough' }]);
+    const before = JSON.stringify(demo);
+    expect(removeDapRecord(demo, 'd-review')).toBe(false);
+    expect(JSON.stringify(demo)).toBe(before);
+    // A record added by mistake, with nothing pointing at it, goes; nothing else changes.
+    demo.dap.push(coverage('notAssessed', { id: 'd-extra', taskId: demo.tasks[0].id }));
+    expect(removeDapRecord(demo, 'd-extra')).toBe(true);
+    expect(JSON.stringify(demo)).toBe(before);
+    expect(removeDapRecord(demo, 'd-missing')).toBe(false);
+    // Once the dependencies are taken off, the record can go and no reference to it is left.
+    for (const j of demo.journeys) for (const n of j.nodes) if (n.dapCoverageId === 'd-review') { n.dapCoverageId = null; n.fallbackNodeId = null; }
+    for (const x of demo.interventions) if (x.dapCoverageId === 'd-review') x.dapCoverageId = null;
+    const unlinked = dapUnlinked(demo, demo.dap.find(d => d.id === 'd-review')!);
+    expect(unlinked.nodes.map(n => n.nodeId)).toEqual(['n-walkthrough']);
+    expect(unlinked.modeIds.length).toBe(demo.interventions.filter(x => x.modality === 'guidedWalkthrough').length);
+    linkDapRecord(demo, 'd-review');
+    expect(dapDependents(demo, 'd-review').nodes.map(n => n.nodeId)).toEqual(['n-walkthrough']);
+    expect(dapUnlinked(demo, demo.dap.find(d => d.id === 'd-review')!)).toEqual({ nodes: [], modeIds: [] });
+    expect(removeDapRecord(demo, 'd-review')).toBe(false);
+    for (const j of demo.journeys) for (const n of j.nodes) if (n.dapCoverageId === 'd-review') n.dapCoverageId = null;
+    for (const x of demo.interventions) if (x.dapCoverageId === 'd-review') x.dapCoverageId = null;
+    confirmBasis(demo);
+    demo.journeys.flatMap(j => j.nodes).find(n => n.id === 'n-walkthrough')!.basis!['dap:d-review'] = 'stale';
+    expect(removeDapRecord(demo, 'd-review')).toBe(true);
+    expect(needsReview(demo)).toEqual([]);
+    expect(demo.dap.some(d => d.id === 'd-review')).toBe(false);
+    expect(demo.journeys.flatMap(j => j.nodes).some(n => n.dapCoverageId === 'd-review') || demo.interventions.some(x => x.dapCoverageId === 'd-review')).toBe(false);
+  });
+});
+
 describe('journey graph', () => {
   const officer = () => twoRoleDesign().journeys[0];
   it('the demonstration journeys are valid and the blocked walkthrough has its fallback', () => {
