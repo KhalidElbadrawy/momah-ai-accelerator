@@ -2,6 +2,25 @@
 
 Status on 13 December 2026. Nothing below is built until it is agreed.
 
+# Build order
+
+Five rounds. Each round ends tested and pushed, so the live site always works. Each part below keeps its own "Order" note for what comes first inside it.
+
+| Round | What gets built | Items | What exists at the end |
+|-------|-----------------|-------|------------------------|
+| 1. The data underneath | The seven domains, the full five-role demo initiative, the Demo tag, load and reset, the updated automated checks, Settings tabs with the Installation tab | C1–C6, DM1–DM3, DM8, T1, T4 | The finished demo initiative, open and editable in the tool |
+| 2. The guided walk | The four other solutions, the Demo page, the guide strip, the authoring floor as the main thing, the dashboard's "Capability across solutions" view, the menu and the landing page | DM4–DM6, E1–E8, D7, M1–M5, landing page items | The demo can be presented end to end |
+| 3. The screens the walk passes through, in story order | Design steps, journey builder, learner preview, Arabic text, design review, handoff, design document, manifest demoted, the guidance readiness tab bug | I1–I7, J1–J7, V1–V6, DM7, R1–R6, H1–H6, Y1–Y6, X1–X3, G1 | The demo looks finished at every stage |
+| 4. The pages around an initiative | Solutions, the rest of the dashboard, start an initiative, initiative summary, design packages | S1–S6, D1–D6, N1–N7, U1–U6, P1–P6 | The tool holds up with many solutions |
+| 5. Reference and assistant | Foundations, the rest of Settings, the Rafeeq panel, the rest of guidance readiness | F1–F6, T2, T3, T5, T6, K1–K6, G2–G6 | Everything in the plan is done |
+
+Why this order:
+
+- Round 1 comes first because the seven domains and the new demo data change what almost every screen shows: wider tables, five roles, five journeys. Screens polished before that would be polished against data that is about to change, and the automated checks, which are tied to today's demo data, are rewritten once. Inside the round: the seven domains, then the demo initiative, then tag, load and reset.
+- The walk comes before the polish so the demo can be presented after round 2, even if some screens are still rough. Round 3 then improves them in the order the audience sees them, so if time runs short the cut falls furthest from the demo.
+
+Not in any round: F7 (the optional Foundations diagram) and the items listed as "To decide" in each part.
+
 # Landing page
 
 ## Done
