@@ -494,3 +494,30 @@ Landing page item 2 (show the virtual office) can link straight to this floor.
 ## Left alone
 
 The simulation itself with play, speed and credits, the disabled "Send to authoring engine" button with its reason, and the filters by role and journey on the work plan.
+
+# Design document
+
+Read on screen and printed to PDF (13 pages for the demo design). Complete and honest, but not yet a document a ministry would circulate.
+
+## Remaining
+
+| # | Change | Why |
+|---|--------|-----|
+| Y1 | Add a cover page, a contents list and page footers | The PDF starts straight into the title with no cover, logo, contents or page numbers. The footer carries the initiative name, the version, "Draft" where it applies, and "page 3 of 13". Use the existing logo file; it is not redrawn. |
+| Y2 | Fix the page breaks | Page 3 holds one two-row table and is otherwise blank; page 4 is half empty. Let tables continue across pages with their header row repeated. |
+| Y3 | Move the delivery standards to an appendix | Their full text takes almost a quarter of the document, between the activity catalogue and the journeys. Keep one line per standard in the body, with exceptions shown. |
+| Y4 | Clean up empty and repeated content | Empty fields print as bare labels ("AI:", "Exceptions:"). One table repeats the same rationale sentence in all ten rows. Show "Not recorded" and state a shared rationale once above the table. |
+| Y5 | Number the sections consistently and format the leadership summary | Headings run "5", "5–6", "7", "7a", "8–9", then several with no number. The leadership summary has no space between paragraphs and no bold lead words (same as U3). |
+| Y6 | Draw each journey, and use one date format | Journeys appear only as tables; the document has two pictures, both capability charts. Add a simple path of milestones and items per journey. Dates mix "Sunday, 13 December 2026" with "2026-12-01". |
+
+## Order
+
+Y1 and Y2 first: they are what a reader notices before reading a word.
+
+## Seen here, already planned
+
+"taxonomy version" should read "framework version" (T5). "DAP" should be said in plain words (K5).
+
+## Left alone
+
+"Read this first" with the caveats at the top, the two capability charts with their legend, the source column on every table, the sentence that the JSON package is the authoritative version, and printing through the browser.
