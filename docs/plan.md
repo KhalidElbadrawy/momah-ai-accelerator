@@ -521,3 +521,97 @@ Y1 and Y2 first: they are what a reader notices before reading a word.
 ## Left alone
 
 "Read this first" with the caveats at the top, the two capability charts with their legend, the source column on every table, the sentence that the JSON package is the authoritative version, and printing through the browser.
+
+# Guided demo
+
+A complete, end-to-end example inside the tool, built on synthetic data, for presenting the studio to a client. It is two things over the same records: a finished initiative that can be opened and edited like any other, and a guided walk that takes a presenter through it in the tool's own order. There is no video and there are no static pictures: every screen in the walk is the live screen.
+
+Owner decisions: the storyline follows the order a user works through the tool; a short cold open keeps the hook; the demo follows the tool's own structure (five user types, seven capability domains), not the team's earlier table.
+
+## The scenario
+
+All of it is synthetic and labelled so. People are roles; no personal names are invented.
+
+- Solution: Permit & Licensing Agent, Municipalities. Pilot in three municipalities, 174 people. Illustrative value: a permit review goes from 9 to 4 working days.
+- Six changed tasks and six change impacts, each rated.
+- Five roles, one per user type:
+
+| Role | User type | People |
+|------|-----------|--------|
+| Licensing Officer | End User | 120 |
+| Senior Licensing Reviewer | Approver | 25 |
+| Licensing Section Head | People Manager | 18 |
+| Permit System Administrator | Administrator | 6 |
+| Director of Licensing Services | Executive Leader | 5 |
+
+- Target levels on the seven domains (Aw Awareness, Ap Application, Ma Mastery, Ad Advocacy, – not required), in the order Literacy, Prompting, Data judgement, Responsible AI, Workflow redesign, Decision-making, Leadership:
+
+| Role | Levels |
+|------|--------|
+| Licensing Officer | Ap, Ap, Ap, Ap, Aw, Ap, – |
+| Senior Licensing Reviewer | Ap, Aw, Ma, Ma, Aw, Ma, Aw |
+| Licensing Section Head | Ap, Aw, Ap, Ma, Ap, Ma, Ap |
+| Permit System Administrator | Ma, Ma, Ap, Ap, Ma, Aw, – |
+| Director of Licensing Services | Aw, –, Aw, Ap, Ap, Ap, Ad |
+
+- Current levels come from evidence only. Some cells stay Unknown and lead to a diagnostic.
+- Persona mix per group, from the pulse survey (Skeptics / Learners / Practitioners / Role models): Officers in the pilot, 34 of 40 answered, 30/45/20/5; other officers not assessed; Senior Reviewers, 21 of 25, 50/30/20/0; Section Heads, 15 of 18, 20/40/30/10; Administrators not reported because the group is too small; Directors not surveyed.
+- About 12 objectives and 30 activities, with foundation activities shared between roles.
+- Five complete journeys: Officer about 3.5 hours, Senior Reviewer about 3, Section Head about 2, Administrator about 4, Director about 1. They include a fast track, support tracks, and one guided walkthrough that is blocked with a lab as its alternative.
+- Reinforcement, and the readiness evidence design.
+- Design review: "Returned for changes", then "Approved". Package version 1 generated, then one change made so it shows as out of date.
+- The thread: one item, the Sandbox review lab in the Officer's journey, with a clean trail back to one objective ("Verify the agent's output before approving a permit"), one gap (Data judgement) and one change ("Officers move from checking documents by hand to verifying AI output").
+- Portfolio: five synthetic solutions at different stages. Permit & licensing agent complete; Citizen enquiry assistant midway; Inspection triage model just started; Land & asset data copilot and Housing programme analytics with a profile only.
+
+## The storyline
+
+About 12 minutes. One lesson is questioned at the start and answered at stage 5.
+
+| # | Where | What the presenter shows and does | The point | Time |
+|---|-------|-----------------------------------|-----------|------|
+| Open | Learner preview | The Licensing Officer's finished journey, full screen. Open the Sandbox review lab. | "Why is this lesson here, for this person, at this point?" Left unanswered. | 30 s |
+| 1 | Solution and business | What the agent does, the pilot, the 174 people, the 9-to-4-day target. | The design starts from the solution, not from a course list. | 1 min |
+| 2 | Change impact | The six changes, each rated. Pause on the change behind the thread. | First part of the answer. | 1 min |
+| 3 | People and capability | Roles and target levels, current levels with Unknown cells, the survey mix per group. | Unknown is not zero. Support follows the survey, not the job title. Second part of the answer. | 2.5 min |
+| 4 | Learning design | Objectives and activities, each tied to a change. Open the thread's objective. | Nothing is taught without a reason. Third part of the answer. | 1 min |
+| 5 | Learning journey | Ask Rafeeq for a draft, live; accept or edit it. Open the Officer's journey and the Sandbox review lab: it names the change, the gap and the objective. Then the phone and Arabic view. | Rafeeq drafts, a person decides. The opening question is answered. | 2.5 min |
+| 6 | Readiness and handoff | Readiness evidence and the design review. Go back, change one rating to High, return: the review flags it. Then the handoff package and the design document. | The design reacts. The studio says how readiness will be assessed and never claims it is achieved. | 2 min |
+| 7 | Authoring engine | Press "Play the day" on the floor. | From design to production, labelled as a simulation. | 1 min |
+| Finish | Solutions, then ministry view | Five solutions at different stages. Start a second initiative from the approved architecture. Close on the view across all solutions. | The second solution is faster. | 1 min |
+
+Stage 6 holds the only backward step, and it is deliberate.
+
+## Remaining
+
+| # | Change | Why |
+|---|--------|-----|
+| DM1 | Enter the scenario as a normal, complete initiative | Every step filled from stage 1 to the handoff, all five journeys built, on the seven domains (needs C1–C6). It replaces today's two-role demo and opens from Solutions like any other initiative. |
+| DM2 | Tag it "Demo", next to "Synthetic data" | The tag shows on the solution, the initiative and its packages. A "Hide demo" switch takes demo records out of the lists. |
+| DM3 | "Load demo data" and "Reset demo data" | On the Settings Installation tab (T4) and on the Demo page. They touch only records tagged Demo, so a presenter can change things live and put them back. |
+| DM4 | Add the four other synthetic solutions | The portfolio at different stages, for the finish and for the Solutions and Dashboard pages. Tagged Demo. |
+| DM5 | A Demo page | A menu item and a "Take the guided demo" button on the landing page. The page gives the story in one sentence, a picture of the finished journey, the stages with a "Show me" link each, and "Start the demo". |
+| DM6 | The guide strip | A bar at the bottom of the live screen during the walk: the stage, what to notice, progress, Back and Next. It starts with "Before we start" for the cold open, marks the three parts of the answer, and can be left and resumed at the same step. Keyboard reachable, announced to screen readers, and closable. |
+| DM7 | Write the Arabic text for the Officer's journey | Stage 5 shows the Arabic view; today 1 of 44 lines is filled. |
+| DM8 | Update the automated checks | The end-to-end checks are tied to today's two-role demo data. This is the largest part of the work in DM1. |
+
+## Order
+
+1. C1–C6, DM1, DM2, DM3, DM8: the seven domains and the finished initiative.
+2. DM4, DM5, DM6, and the authoring floor as the main thing (E1–E8).
+3. DM7 and the polish the stages rely on: V1 (full-screen preview), V5, N1–N2, Y1–Y2, G1.
+4. The ministry-wide view, if approved.
+
+## Depends on
+
+- Stage 5 needs the AI key set on the server. Without it Rafeeq cannot draft live and the presenter shows a draft made earlier.
+- The opening and stage 5 use the full-screen preview (V1). Stage 7 uses the floor as the main thing (E1, E7).
+
+## To decide
+
+- The ministry-wide view (capability across every solution) is a new screen. If it is not approved, the finish ends on starting the second initiative.
+- Whether the "what to notice" notes on the strip show to the room or only to the presenter.
+- Whether to add finished sample assets (a storyboard, a scenario assessment with its rubric, a job aid, narration in English and Arabic), labelled as synthetic samples, so a signed-off asset can be opened.
+
+## Rules that stay
+
+Demo data is synthetic and labelled. Simulated progress is labelled. Persona mix comes from the survey per group and never from a job title. The floor is a simulation of an engine that is not connected. Nothing is published, enrolled or tracked.
