@@ -278,3 +278,28 @@ The Arabic view and the end-of-journey screen.
 ## Left alone
 
 The dark theme, the pictures and the welcome screen, the "Learner preview… simulated" bar (kept in some form in every mode), "Simulate a pass" and "Simulate not yet passed", the fast-track tick box and persona selector, and the collapsed "Your path" bar on the phone.
+
+# Design review
+
+## Remaining
+
+| # | Change | Why |
+|---|--------|-----|
+| R1 | Keep the decision panel in view while scrolling | The page is about two screens long. The panel scrolls away while the findings it depends on are read. |
+| R2 | Say what is being decided, and link to it | The page says "a decision applies to one version of the record" but does not show which version. Show the version and date, and add "Read the design document". |
+| R3 | Give every finding a link to where it is fixed | Incomplete steps are links. The "second reading" findings are not: the "Journey builder" tag goes nowhere. The "Needs review" item has only "Still correct", with no way to open it. |
+| R4 | State all the reasons a button is off at once | The hint first says "Enter the reviewer name"; once a name is typed it changes to "Approval is unavailable until the open points are resolved", and the other two buttons still wait for a note. Show each button's reason beside it from the start. |
+| R5 | Make "Needs review" explain the change | "Changed since it was confirmed: Licensing officers, pilot group" does not say what changed, from what to what. |
+| R6 | Match the page header to the other steps | The title sits above the group bar and the breadcrumb says "Review". On other steps the title sits below the bar and the breadcrumb names the group and step. |
+
+## Order
+
+R3 first: a reviewer who finds a problem should be one click from fixing it.
+
+## Seen here, already planned
+
+The Rafeeq button sits on top of "Approve this design" (J7). The journey checks say "pass" while a mandatory item waits on optional ones (V5).
+
+## Left alone
+
+The three decisions and the rule that a return or exception needs a note, "Advice only: it never blocks approval" with Add to note and Dismiss, the separation of the studio's rules from Rafeeq, the typed reviewer name with its explanation (until sign-in exists), and the decision log.
