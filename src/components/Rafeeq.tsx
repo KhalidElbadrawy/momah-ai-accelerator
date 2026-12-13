@@ -1,5 +1,6 @@
 // Rafeeq, the optional assistant. Three parts:
-//   RafeeqRobot      the movable robot on every screen, with what needs attention and why
+//   RafeeqRobot      the movable robot on every screen: what needs attention on this page and
+//                    elsewhere, what Rafeeq can do and where, floating or docked to the side
 //   DraftJourney     drafts a journey for a role (Claude when switched on, the studio's rules when not)
 //   NarrationTools   writes a narration script
 // Rafeeq only proposes. Every suggestion shows where it came from and what it assumed, and
@@ -12,11 +13,14 @@ import { Cover } from './Cover.tsx';
 import { Select, Text } from './Form.tsx';
 import { api, errorMessage } from '../api.ts';
 import { useApp } from '../state.tsx';
-import { newId } from '../view.ts';
+import { newId, viewOf } from '../view.ts';
 import { imageUrl, rafeeqImage } from '../media.ts';
 import type { Initiative } from '../../shared/model.ts';
 import { taxonomyNeedsReview } from '../../shared/taxonomy.ts';
-import { draftToJourney, observations, type JourneyDraft, type Suggestion } from '../../shared/rafeeq.ts';
+import { draftToJourney, observations, type JourneyDraft, type Observation, type Suggestion } from '../../shared/rafeeq.ts';
+import { arrange, attentionList, isHere, markNoted, notedStore, pagePoints, parseNoted, pointKey, tools } from '../../shared/rules/rafeeqPanel.ts';
+import { attentionOf } from '../../shared/rules/attention.ts';
+import { progress } from '../../shared/rules/gates.ts';
 import { confirmBasis } from '../../shared/rules/review.ts';
 import { minutes } from '../../shared/names.ts';
 
@@ -167,92 +171,242 @@ export function NarrationTools({ initiativeId, journeyId, milestoneId, script: _
 
 
 // ---------- The robot ----------
-const POS_KEY = 'momah.rafeeq.pos';
-const readPos = () => { try { const p = JSON.parse(localStorage.getItem(POS_KEY) || ''); if (Number.isFinite(p.x) && Number.isFinite(p.y)) return p as { x: number; y: number }; } catch { /* first visit */ } return { x: 0, y: 0 }; };
-// Keeps the robot on screen. x and y are offsets from its home in the bottom corner.
-const clamp = (p: { x: number; y: number }) => ({ x: Math.max(-(window.innerWidth - 64), Math.min(0, p.x)), y: Math.max(-(window.innerHeight - 80), Math.min(0, p.y)) });
+const POS_KEY = 'momah.rafeeq.pos', DOCK_KEY = 'momah.rafeeq.dock', OPEN_KEY = 'momah.rafeeq.open';
+// Docking needs room for the page beside the panel.
+const WIDE = '(min-width: 1100px)';
+const stored = (key: string) => { try { return localStorage.getItem(key); } catch { return null; } };
+const store = (key: string, value: string | null) => { try { if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value); } catch { /* private mode */ } };
+const readPos = () => { try { const p = JSON.parse(stored(POS_KEY) || ''); if (Number.isFinite(p.x) && Number.isFinite(p.y)) return p as { x: number; y: number }; } catch { /* first visit */ } return { x: 0, y: 0 }; };
+// Keeps the robot on screen. x and y are offsets from its home in the bottom corner; home is where
+// the style sheet puts it, which is higher while the guided-demo strip is showing.
+const clamp = (p: { x: number; y: number }, home = { right: 8, bottom: 20, size: 48 }) => ({
+  x: Math.max(-(window.innerWidth - home.size - home.right - 8), Math.min(0, p.x)),
+  y: Math.max(-Math.max(0, window.innerHeight - home.size - home.bottom - 8), Math.min(0, p.y))
+});
+const AI_OFF = 'With AI drafting off, my suggestions come from the studio\'s rules. An administrator switches it on with a key set on the server.';
+const AI_ON = 'AI drafting is on. Drafts come from the AI model and are always shown as suggestions for a person to accept.';
+const MOVE_HINT = 'Drag to move, or hold Shift and press an arrow key.';
+const things = (n: number) => `${n} thing${n === 1 ? '' : 's'} to look at`;
 
 export function RafeeqRobot() {
-  const { status, initiatives, solutions, loading, taxonomy } = useApp();
-  const { pathname } = useLocation();
+  const { status, initiatives, solutions, loading, taxonomy, taxonomyRecord } = useApp();
+  const { pathname, search } = useLocation();
   const reduce = useReducedMotion();
-  const [open, setOpen] = useState(false);
+  const [wide, setWide] = useState(() => window.matchMedia(WIDE).matches);
+  const [docked, setDocked] = useState(() => stored(DOCK_KEY) === '1');
+  // A docked panel stays open from page to page and across a reload; a floating one closes.
+  const [open, setOpen] = useState(() => stored(DOCK_KEY) === '1' && stored(OPEN_KEY) === '1' && window.matchMedia(WIDE).matches);
   const [pos, setPos] = useState(() => clamp(readPos()));
+  const [aiNote, setAiNote] = useState(false);
+  const [showNoted, setShowNoted] = useState(false);
+  const [notedAt, setNotedAt] = useState(0);
+  const [said, setSaid] = useState('');
   const dragged = useRef(false);
+  const root = useRef<HTMLDivElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
-  const place = (p: { x: number; y: number }) => { const c = clamp(p); setPos(c); try { localStorage.setItem(POS_KEY, JSON.stringify(c)); } catch { /* private mode */ } };
-  useEffect(() => { setOpen(false); }, [pathname]);
-  useEffect(() => { const f = () => setPos(p => clamp(p)); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f); }, []);
+  const notedBtn = useRef<HTMLButtonElement>(null);
+  const dockBtn = useRef<HTMLButtonElement>(null);
+  const refocus = useRef(false);
+  const home = () => {
+    const el = root.current, b = btn.current;
+    if (!el) return undefined;
+    const cs = getComputedStyle(el);
+    return { right: parseFloat(cs.right) || 8, bottom: parseFloat(cs.bottom) || 20, size: b?.offsetWidth || 48 };
+  };
+  const place = (p: { x: number; y: number }) => { const c = clamp(p, home()); setPos(c); store(POS_KEY, JSON.stringify(c)); };
+  const side = docked && wide;
+  const sideNow = useRef(side); sideNow.current = side;
+  useEffect(() => { if (!sideNow.current) setOpen(false); setSaid(''); }, [pathname]);
   useEffect(() => {
-    if (!open) return;
+    const f = () => setPos(p => clamp(p, home()));
+    const mq = window.matchMedia(WIDE), g = () => setWide(mq.matches);
+    window.addEventListener('resize', f); mq.addEventListener('change', g);
+    return () => { window.removeEventListener('resize', f); mq.removeEventListener('change', g); };
+  }, []);
+  useEffect(() => {
+    if (!open || side) return;
     const f = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); btn.current?.focus(); } };
     window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f);
-  }, [open]);
+  }, [open, side]);
+  useEffect(() => { store(OPEN_KEY, open && docked ? '1' : null); }, [open, docked]);
+  // The learner preview and the printable document show the design, not the designer's tools.
+  const hidden = loading || /\/preview$|\/document$/.test(pathname);
+  const sideOpen = side && open && !hidden;
+  // While the panel is docked the page gives up a column for it, so nothing is covered.
+  useEffect(() => {
+    document.body.classList.toggle('rafeeq-docked', sideOpen);
+    return () => { document.body.classList.remove('rafeeq-docked'); };
+  }, [sideOpen]);
+  // After the docked panel closes, the robot is back on the page: return the focus to it.
+  useEffect(() => { if (!open && refocus.current) { refocus.current = false; btn.current?.focus(); } }, [open]);
 
   const id = /^\/i\/([^/]+)/.exec(pathname)?.[1];
   const row = initiatives.find(i => i.id === id);
-  const obs = useMemo(() => {
+  const points = useMemo(() => {
     if (!row) return [];
-    const list = observations(row.data, solutions.find(s => s.id === row.data.solutionId)?.data);
+    const solution = solutions.find(s => s.id === row.data.solutionId)?.data;
+    const list = [...pagePoints(row.data.id, progress(row.data, solution), pathname), ...observations(row.data, solution)];
     if (!taxonomyNeedsReview(row.data, taxonomy)) return list;
-    return [{ tone: 'warn' as const, text: `The capability taxonomy moved to version ${taxonomy.version}. This initiative still uses version ${row.data.taxonomyVersion}.`, why: 'An initiative keeps the taxonomy it was built with until someone decides.', to: `/i/${row.data.id}`, action: 'Review the change' }, ...list.filter(o => o.tone !== 'ok')];
-  }, [row, solutions, taxonomy]);
-  const attention = obs.filter(o => o.tone !== 'ok').length;
-  // The learner preview and the printable document show the design, not the designer's tools.
-  if (loading || /\/preview$|\/document$/.test(pathname)) return null;
+    return [{ id: 'taxonomy', tone: 'warn' as const, text: `The capability taxonomy moved to version ${taxonomy.version}. This initiative still uses version ${row.data.taxonomyVersion}.`, why: 'An initiative keeps the taxonomy it was built with until someone decides.', to: `/i/${row.data.id}/summary`, action: 'Review the change' }, ...list.filter(o => o.tone !== 'ok')];
+  }, [row, solutions, taxonomy, pathname]);
+  const noted = useMemo(() => row ? parseNoted(stored(notedStore(row.id))) : [], [row?.id, notedAt]);
+  const lists = useMemo(() => arrange(points, pathname, noted), [points, pathname, noted]);
+  const kit = useMemo(() => row ? tools(row.data, pathname) : [], [row, pathname]);
+  // With no initiative open: the initiatives that need someone, as the dashboard counts them.
+  const waiting = useMemo(() => row ? [] : attentionList(initiatives.map(r => {
+    const v = viewOf(r, solutions, taxonomyRecord), pending = taxonomyNeedsReview(r.data, taxonomy);
+    return { id: r.id, name: r.data.name, attention: attentionOf(r.data, v.progress, pending), taxonomyPending: pending, next: v.progress.current ? { n: v.progress.current.step.n, title: v.progress.current.step.title } : null };
+  })), [row, initiatives, solutions, taxonomy, taxonomyRecord]);
+
+  if (hidden) return null;
   const ai = !!status?.rafeeq.ai;
+  const attention = lists.count;
   const left = pos.x < -(window.innerWidth / 2 - 48), top = pos.y < -(window.innerHeight / 2 - 48);
   const onKey = (e: React.KeyboardEvent) => {
     const d = { ArrowLeft: [-32, 0], ArrowRight: [32, 0], ArrowUp: [0, -32], ArrowDown: [0, 32] }[e.key];
     if (d && e.shiftKey) { e.preventDefault(); place({ x: pos.x + d[0], y: pos.y + d[1] }); }
   };
+  const close = () => { if (side) refocus.current = true; setOpen(false); if (!side) btn.current?.focus(); };
+  // The panel is drawn again in its new place, so the focus is put back on the switch.
+  const dock = (on: boolean) => { setDocked(on); store(DOCK_KEY, on ? '1' : null); setTimeout(() => dockBtn.current?.focus(), 60); };
+  // A floating panel covers the page, so following a link closes it. A docked one stays.
+  const follow = () => { if (!side) setOpen(false); };
+  const note = (o: Observation, on: boolean) => {
+    if (!row) return;
+    const next = markNoted(noted, pointKey(o), on);
+    store(notedStore(row.id), next.length ? JSON.stringify(next) : null);
+    setNotedAt(n => n + 1);
+    const left = lists.count + (on ? -1 : 1);
+    setSaid(on ? `Noted. ${left ? things(left) : 'Nothing new to look at'}.` : `Back on the list. ${things(left)}.`);
+    if (on) { setTimeout(() => notedBtn.current?.focus(), 0); } else if (next.length === 0) setShowNoted(false);
+  };
+  const point = (o: Observation, i: number, isNoted = false) => (
+    <li key={pointKey(o)} className={`${o.tone}${isNoted ? ' noted' : ''}`} style={{ '--i': i } as React.CSSProperties}>
+      <Icon name={o.tone === 'warn' ? 'warn' : o.tone === 'ok' ? 'check' : 'info'} />
+      <div>
+        <p>{o.text}</p>
+        <p className="caption faint">Why I say this: {o.why}</p>
+        <div className="rq-acts">
+          {isHere(o.to, pathname, search) ? <span className="rq-here"><Icon name="flag" /> You are here</span> : <Link to={o.to} onClick={follow}>{o.action} <Icon name="arrow" flip /></Link>}
+          {o.tone !== 'ok' && (isNoted
+            ? <button type="button" className="rq-note" onClick={() => note(o, false)} aria-label={`Undo noted: ${o.text}`}><Icon name="restore" /> Undo</button>
+            : <button type="button" className="rq-note" onClick={() => note(o, true)} aria-label={`Noted: ${o.text}`}><Icon name="check" /> Noted</button>)}
+        </div>
+      </div>
+    </li>
+  );
+  const body = (
+    <>
+      <header>
+        <img src={rafeeqImage} alt="" />
+        <div><b>Rafeeq</b><span>Design assistant · suggests, never decides</span></div>
+        <button className="btn btn-ghost btn-sm" type="button" aria-label="Close Rafeeq" onClick={close}><Icon name="x" /></button>
+      </header>
+      <div className="rafeeq-body">
+        <div className="rq-bar">
+          <button type="button" className={`${ai ? 'tag' : 'tag neutral'} rq-ai`} aria-expanded={aiNote} aria-controls="rq-ai-note" title={ai ? AI_ON : AI_OFF} onClick={() => setAiNote(v => !v)}>
+            <Icon name={ai ? 'check' : 'circle'} /> AI drafting {ai ? 'on' : 'off'} <Icon name="info" />
+          </button>
+          {wide && <button type="button" ref={dockBtn} className="btn btn-ghost btn-sm rq-dock" aria-pressed={docked} onClick={() => dock(!docked)}><Icon name={docked ? 'copy' : 'layers'} /> {docked ? 'Float' : 'Dock to the side'}</button>}
+        </div>
+        {aiNote && <p className="caption faint" id="rq-ai-note">{ai ? AI_ON : AI_OFF}</p>}
+        <p className="sr-only" role="status">{said}</p>
+        {row ? (
+          <>
+            <p className="rq-sum"><b>{attention ? things(attention) : lists.noted.length ? 'Nothing new to look at' : 'All clear'}</b> <span className="faint">· {row.data.name}</span></p>
+            <section aria-labelledby="rq-here-h">
+              <h3 id="rq-here-h">On this page</h3>
+              {lists.here.length ? <ul className="rafeeq-obs">{lists.here.map((o, i) => point(o, i))}</ul> : <p className="caption faint rq-none">Nothing to point out on this page.</p>}
+            </section>
+            {(lists.elsewhere.length > 0 || lists.clear) && (
+              <section aria-labelledby="rq-else-h">
+                <h3 id="rq-else-h">Elsewhere in this initiative</h3>
+                <ul className="rafeeq-obs">{lists.clear ? point(lists.clear, 0) : lists.elsewhere.map((o, i) => point(o, lists.here.length + i))}</ul>
+              </section>
+            )}
+            {lists.noted.length > 0 && (
+              <section aria-label="Noted points">
+                <button type="button" ref={notedBtn} className="rq-toggle" aria-expanded={showNoted} aria-controls="rq-noted" onClick={() => setShowNoted(v => !v)}>
+                  <Icon name={showNoted ? 'up' : 'down'} /> {showNoted ? 'Hide' : 'Show'} noted ({lists.noted.length})
+                </button>
+                {showNoted && <ul className="rafeeq-obs" id="rq-noted">{lists.noted.map((o, i) => point(o, i, true))}</ul>}
+              </section>
+            )}
+            <section aria-labelledby="rq-can-h">
+              <h3 id="rq-can-h">What Rafeeq can do</h3>
+              <ul className="rq-tools">
+                {kit.map(t => (
+                  <li key={t.id}>
+                    <Icon name="sparkle" />
+                    <div>
+                      {isHere(t.to, pathname, search)
+                        ? <p className="rq-tool"><b>{t.title}</b> <span className="rq-here"><Icon name="flag" /> You are here</span></p>
+                        : <p className="rq-tool"><Link to={t.to} onClick={follow}>{t.title} <Icon name="arrow" flip /></Link></p>}
+                      <p className="caption faint">{t.where}</p>
+                      {ai ? <p className="caption">{t.withoutAi} With AI: {t.withAi}</p>
+                        : <><p className="caption"><b>Works without AI:</b> {t.withoutAi}</p><p className="caption faint"><b>Needs AI:</b> {t.withAi}</p></>}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </>
+        ) : (
+          <>
+            <section aria-labelledby="rq-wait-h">
+              <h3 id="rq-wait-h">Initiatives that need attention</h3>
+              {waiting.length ? (
+                <>
+                  <ul className="rafeeq-obs">
+                    {waiting.slice(0, 5).map((w, i) => (
+                      <li key={w.id} className="info" style={{ '--i': i } as React.CSSProperties}>
+                        <Icon name="route" />
+                        <div><p><b>{w.name}</b></p><p className="caption">{w.reasons.join('. ')}.</p><div className="rq-acts"><Link to={w.to} onClick={follow} aria-label={`${w.action}: ${w.name}`}>{w.action} <Icon name="arrow" flip /></Link></div></div>
+                      </li>
+                    ))}
+                  </ul>
+                  {waiting.length > 5 && <p className="caption faint rq-none">And {waiting.length - 5} more. {pathname === '/dashboard' ? 'They are in the list on this page.' : <Link to="/dashboard" onClick={follow}>Open the dashboard</Link>}</p>}
+                </>
+              ) : initiatives.length ? <p className="caption faint rq-none">No initiative needs attention. Every design is complete and approved.</p>
+                : <div className="rafeeq-idle"><p>There is no initiative yet. Open one and I will point out what needs attention, and why.</p><Link className="btn btn-outline btn-sm" to="/solutions" onClick={follow}>Open an initiative</Link></div>}
+            </section>
+            <section aria-labelledby="rq-can-h">
+              <h3 id="rq-can-h">What Rafeeq can do</h3>
+              <p className="caption rq-none">Inside an initiative I can draft a journey, a narration script, a practice scenario, Arabic for learner text, a second reading of the design, the leadership summary and support messages. Open an initiative and this list links to each one.</p>
+              {initiatives.length > 0 && pathname !== '/solutions' && <Link className="btn btn-outline btn-sm" to="/solutions" onClick={follow}>Open an initiative</Link>}
+            </section>
+          </>
+        )}
+      </div>
+      {!side && (pos.x !== 0 || pos.y !== 0) && <footer><span>{MOVE_HINT}</span><button type="button" className="linkish" onClick={() => place({ x: 0, y: 0 })}>Put it back</button></footer>}
+    </>
+  );
   return (
-    <div className="rafeeq">
-      <motion.div className="rafeeq-anchor" drag={!reduce} dragMomentum={false} dragElastic={0} animate={{ x: pos.x, y: pos.y }} transition={{ type: 'spring', duration: .35, bounce: 0 }}
-        onDragStart={() => { dragged.current = true; }}
-        onDragEnd={(_, info) => { place({ x: pos.x + info.offset.x, y: pos.y + info.offset.y }); setTimeout(() => { dragged.current = false; }, 0); }}>
-        <AnimatePresence>
-          {open && (
-            <motion.section className={`rafeeq-panel${left ? ' left' : ''}${top ? ' below' : ''}`} role="dialog" aria-label="Rafeeq, design assistant"
-              initial={{ opacity: 0, transform: 'scale(.96)' }} animate={{ opacity: 1, transform: 'scale(1)' }} exit={{ opacity: 0, transform: 'scale(.97)' }} transition={{ duration: .18, ease: [0.23, 1, 0.32, 1] }}
-              onPointerDownCapture={e => e.stopPropagation()}>
-              <header>
-                <img src={rafeeqImage} alt="" />
-                <div><b>Rafeeq</b><span>Design assistant · suggests, never decides</span></div>
-                <button className="btn btn-ghost btn-sm" type="button" aria-label="Close Rafeeq" onClick={() => { setOpen(false); btn.current?.focus(); }}><Icon name="x" /></button>
-              </header>
-              <div className="rafeeq-body">
-                <div className="row">
-                  <span className={ai ? 'tag' : 'tag neutral'}><Icon name={ai ? 'check' : 'circle'} /> AI drafting {ai ? 'on' : 'off'}</span>
-                </div>
-                {!ai && <p className="caption faint">With AI drafting off, my suggestions come from the studio's rules. An administrator switches it on with a key set on the server.</p>}
-                {row ? (
-                  <>
-                    <h3>{attention ? `${attention} thing${attention === 1 ? '' : 's'} to look at` : 'All clear'} <span className="faint">· {row.data.name}</span></h3>
-                    <ul className="rafeeq-obs">
-                      {obs.map((o, i) => (
-                        <li key={i} className={o.tone} style={{ '--i': i } as React.CSSProperties}>
-                          <Icon name={o.tone === 'warn' ? 'warn' : o.tone === 'ok' ? 'check' : 'info'} />
-                          <div><p>{o.text}</p><p className="caption faint">Why I say this: {o.why}</p><Link to={o.to} onClick={() => setOpen(false)}>{o.action} <Icon name="arrow" flip /></Link></div>
-                        </li>
-                      ))}
-                    </ul>
-                  </>
-                ) : (
-                  <div className="rafeeq-idle"><p>Open an initiative and I will point out what needs attention, and why. In the journey builder I can draft a journey and write its narration.</p><Link className="btn btn-outline btn-sm" to="/solutions" onClick={() => setOpen(false)}>Open an initiative</Link></div>
-                )}
-              </div>
-              <footer><span>Hold Shift and press an arrow key on the robot to move it.</span>{(pos.x !== 0 || pos.y !== 0) && <button type="button" className="linkish" onClick={() => place({ x: 0, y: 0 })}>Put it back</button>}</footer>
-            </motion.section>
-          )}
-        </AnimatePresence>
-        <button ref={btn} type="button" className="rafeeq-btn" aria-expanded={open} aria-label={`Rafeeq, design assistant${attention ? `: ${attention} thing${attention === 1 ? '' : 's'} to look at` : ''}. Drag to move.`}
-          onClick={() => { if (!dragged.current) setOpen(o => !o); }} onKeyDown={onKey}>
-          <img src={rafeeqImage} alt="" draggable={false} />
-          {attention > 0 && <span className="rafeeq-count" aria-hidden="true">{attention}</span>}
-        </button>
-      </motion.div>
-    </div>
+    <>
+      {sideOpen && <aside className="rafeeq-panel rafeeq-dock" aria-label="Rafeeq, design assistant">{body}</aside>}
+      {!sideOpen && (
+        <div className="rafeeq" ref={root}>
+          <motion.div className="rafeeq-anchor" drag={!reduce} dragMomentum={false} dragElastic={0} animate={{ x: pos.x, y: pos.y }} transition={{ type: 'spring', duration: .35, bounce: 0 }}
+            onDragStart={() => { dragged.current = true; }}
+            onDragEnd={(_, info) => { place({ x: pos.x + info.offset.x, y: pos.y + info.offset.y }); setTimeout(() => { dragged.current = false; }, 0); }}>
+            <AnimatePresence>
+              {open && !side && (
+                <motion.section className={`rafeeq-panel${left ? ' left' : ''}${top ? ' below' : ''}`} role="dialog" aria-label="Rafeeq, design assistant"
+                  initial={{ opacity: 0, transform: 'scale(.96)' }} animate={{ opacity: 1, transform: 'scale(1)' }} exit={{ opacity: 0, transform: 'scale(.97)' }} transition={{ duration: .18, ease: [0.23, 1, 0.32, 1] }}
+                  onPointerDownCapture={e => e.stopPropagation()}>
+                  {body}
+                </motion.section>
+              )}
+            </AnimatePresence>
+            <button ref={btn} type="button" className="rafeeq-btn" aria-expanded={open} data-hint={open ? undefined : MOVE_HINT}
+              aria-label={`Rafeeq, design assistant${attention ? `: ${things(attention)}` : ''}. ${MOVE_HINT}`}
+              onClick={() => { if (!dragged.current) setOpen(o => !o); }} onKeyDown={onKey}>
+              <img src={rafeeqImage} alt="" draggable={false} />
+              {attention > 0 && <span className="rafeeq-count" aria-hidden="true">{attention}</span>}
+            </button>
+          </motion.div>
+        </div>
+      )}
+    </>
   );
 }
-
