@@ -90,7 +90,6 @@ export function Home() {
           </div>
           <video className="video-frame" src={introFilm.src} poster={introFilm.poster} controls playsInline preload="metadata" data-reveal
             aria-label="Introduction video, 45 seconds, with music and no speech. It opens on the number 15, for the fifteen steps from an AI solution to a learning journey. Three chapters follow, each over screens of the studio: it maps impact, it designs journeys, and it runs production with six AI agents. It closes on the name of the studio." />
-          <p className="film-note body-sm" data-reveal>Music, no speech, so it reads the same with the sound off. Every figure comes from the demonstration design. The six steps below go through it in detail.</p>
         </div>
       </section>
 
