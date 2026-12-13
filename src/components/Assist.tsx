@@ -149,6 +149,7 @@ export function SecondReviewer({ init, onAdd }: { init: Initiative; onAdd: (text
         <div className="row">
           <button className="btn btn-outline btn-sm" type="button" disabled={added.has(key)} onClick={() => { onAdd(noteText(x)); setAdded(new Set(added).add(key)); }}><Icon name="plus" /> {added.has(key) ? 'Added to the note' : 'Add to the decision note'}<span className="sr-only">: {x.title}</span></button>
           <button className="btn btn-ghost btn-sm" type="button" onClick={() => setGone(new Set(gone).add(key))}>Dismiss<span className="sr-only">: {x.title}</span></button>
+          <Link className="btn btn-ghost btn-sm assist-open" to={stepPath(init.id, x.step)}>Fix it in {STEPS.find(s => s.n === x.step)?.title ?? `step ${x.step}`} <Icon name="arrow" flip /><span className="sr-only">: {x.title}</span></Link>
         </div>
       </li>
     );
