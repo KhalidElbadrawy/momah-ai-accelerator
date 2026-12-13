@@ -56,7 +56,7 @@ export function HelpPage() {
       </section>
       <section className="card help-cta" aria-labelledby="h-try">
         <div><h2 className="heading-sm" id="h-try">Start with an AI solution</h2><p className="body-sm muted">Choose a solution and start an initiative for it. The flow takes it from there.</p></div>
-        <Link className="btn btn-primary" to="/solutions">Open Solutions <Icon name="arrow" flip /></Link>
+        <Link className="btn btn-primary" to="/solutions">Open Initiatives <Icon name="arrow" flip /></Link>
       </section>
     </div>
   );

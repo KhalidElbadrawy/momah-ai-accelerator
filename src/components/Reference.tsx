@@ -17,7 +17,7 @@ export function RefButton({ kind, children, persona, solution, className = 'link
   return (
     <>
       <button className={className} type="button" onClick={() => setOpen(true)}>{children}</button>
-      <Drawer open={open} wide={kind === 'framework'} kicker="Foundations · read only" title={TITLE[kind]} onClose={() => setOpen(false)}
+      <Drawer open={open} wide={kind === 'framework'} kicker="Guides · read only" title={TITLE[kind]} onClose={() => setOpen(false)}
         footer={<Link className="btn btn-outline btn-sm" to={PAGE[kind]} target="_blank" rel="noopener">Open the full page in a new tab <Icon name="arrow" flip /></Link>}>
         {open && (kind === 'framework' ? <Framework embedded /> : kind === 'personas' ? <PersonaList only={persona} /> : <TypeList solution={solution} />)}
       </Drawer>

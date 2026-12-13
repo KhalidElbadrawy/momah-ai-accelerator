@@ -7,13 +7,17 @@ import logo from '../assets/momah-logo.png';
 import { useReveal } from './Motion.tsx';
 import { useApp } from '../state.tsx';
 import { RafeeqRobot } from './Rafeeq.tsx';
+import { GuideStrip } from './GuideStrip.tsx';
 
+// The logo leads to the landing page, so Home is not repeated here. Help opens the studio guide,
+// which is one tab of Guides; the menu marks whichever of the two was asked for.
+const HELP = '/foundations/studio';
 const NAV = [
-  { to: '/home', label: 'Home', also: [] as string[] },
   { to: '/dashboard', label: 'Dashboard', also: [] as string[] },
-  { to: '/solutions', label: 'Solutions', also: ['/i/'] },
-  { to: '/packages', label: 'Design packages', also: [] as string[] },
-  { to: '/foundations', label: 'Foundations', also: [] as string[] }
+  { to: '/solutions', label: 'Initiatives', also: ['/i/'] },
+  { to: '/packages', label: 'Packages', also: [] as string[] },
+  { to: '/foundations', label: 'Guides', also: [] as string[] },
+  { to: '/demo', label: 'Demo', also: [] as string[] }
 ];
 
 function SaveStatus() {
@@ -32,7 +36,8 @@ export function Layout() {
   const main = useRef<HTMLElement>(null);
   useReveal(main);
   const starting = pathname === '/initiatives/new';
-  const on = (n: { to: string; also: string[] }) => !starting && (pathname.startsWith(n.to) || n.also.some(a => pathname.startsWith(a)));
+  const help = pathname === HELP;
+  const on = (n: { to: string; also: string[] }) => !starting && !help && (pathname.startsWith(n.to) || n.also.some(a => pathname.startsWith(a)));
 
   return (
     <>
@@ -52,7 +57,8 @@ export function Layout() {
           </Link>
           <nav className={open ? 'main-nav open' : 'main-nav'} id="main-nav" aria-label="Main">
             {NAV.map(n => <Link key={n.to} to={n.to} aria-current={on(n) ? 'page' : undefined}>{n.label}</Link>)}
-            <NavLink className="nav-end" to="/settings">Settings</NavLink>
+            <Link className="nav-end" to={HELP} aria-current={help ? 'page' : undefined}>Help</Link>
+            <NavLink to="/settings">Settings</NavLink>
             <Link className="btn btn-primary btn-sm nav-start" to="/initiatives/new" aria-current={starting ? 'page' : undefined}><Icon name="plus" /> Start an initiative</Link>
           </nav>
           <SaveStatus />
@@ -82,6 +88,7 @@ export function Layout() {
         </div>
       </footer>
       <RafeeqRobot />
+      <GuideStrip />
     </>
   );
 }

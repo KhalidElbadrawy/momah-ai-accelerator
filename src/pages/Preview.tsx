@@ -1,7 +1,7 @@
 // The learner preview: the journey as a learner would meet it. Progress, passes and prior
 // proficiency are simulated on this screen only; nothing is recorded and nobody is enrolled.
 import { useMemo, useState, type ReactNode } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Icon, type IconName } from '../components/Icon.tsx';
 import { Ready } from '../components/Layout.tsx';
@@ -34,7 +34,9 @@ function Preview() {
   const taxonomy = useTaxonomy(init);
   const reduce = useReducedMotion();
   const [sim, setSim] = useState<SimState>(emptySim);
-  const [stage, setStage] = useState<Stage>({ type: 'welcome' });
+  // ?item=<id> opens the preview on that item, so a link can point at one lesson.
+  const [params] = useSearchParams();
+  const [stage, setStage] = useState<Stage>(() => params.get('item') ? { type: 'node', id: params.get('item')! } : { type: 'welcome' });
   const [menu, setMenu] = useState(false);
   // The journey's own text in Arabic, where a person has confirmed it. Anything else stays in English.
   const [arabic, setArabic] = useState(false);

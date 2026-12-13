@@ -43,7 +43,7 @@ export function NewInitiative() {
   return (
     <Ready>
       <div className="wrap page" style={{ maxWidth: 760 }}>
-        <nav className="crumbs" aria-label="Breadcrumb"><Link to="/solutions">Solutions</Link><span aria-hidden="true">/</span><span>New initiative</span></nav>
+        <nav className="crumbs" aria-label="Breadcrumb"><Link to="/solutions">Initiatives</Link><span aria-hidden="true">/</span><span>New initiative</span></nav>
         <h1 className="heading-xl">Start an initiative</h1>
         <p className="muted" style={{ marginBlock: '8px 32px' }}>Choose the AI solution this design is for. Nothing is assumed about people: current levels and adoption needs always start empty.</p>
         {solutions.length === 0 ? (

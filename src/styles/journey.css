@@ -586,3 +586,8 @@ label.btn.disabled { opacity: .6; cursor: progress; }
 .ref-levels div { display: flex; justify-content: space-between; gap: var(--s-4); border-block-end: 1px dashed var(--border); padding-block: 2px; }
 .ref-levels dt { color: var(--text-secondary); } .ref-levels dd { margin: 0; font-weight: 500; }
 @media (max-width: 520px) { .ref-two { grid-template-columns: 1fr; } }
+.trace-why { margin: var(--s-2) 0 0; display: grid; gap: var(--s-2); }
+.trace-why div { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: var(--s-2); padding: var(--s-2) var(--s-3); border-radius: var(--r-md); background: var(--bg); border: 1px solid var(--border); }
+.trace-why dt { font: 600 12px/20px var(--font); letter-spacing: .04em; text-transform: uppercase; color: var(--brand-heading); }
+.trace-why dd { margin: 0; color: var(--text-primary); }
+.trace-why .tag { margin-inline-start: 4px; }

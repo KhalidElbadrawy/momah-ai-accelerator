@@ -15,6 +15,7 @@ import { DapPage } from './pages/Dap.tsx';
 import { ReviewPage } from './pages/Review.tsx';
 import { DocumentPage, HandoffPage, PackagesPage } from './pages/Handoff.tsx';
 import { SettingsPage } from './pages/Settings.tsx';
+import { DemoPage } from './pages/Demo.tsx';
 import { FoundationsPage, ToFoundations } from './pages/Foundations.tsx';
 
 function NotFound() {
@@ -24,7 +25,7 @@ function NotFound() {
         <Icon name="search" />
         <h1 className="heading-sm">This page does not exist</h1>
         <p>The address may be mistyped.</p>
-        <Link className="btn btn-primary" to="/home">Go to Home</Link>
+        <Link className="btn btn-primary" to="/dashboard">Go to the dashboard</Link>
       </div>
     </div>
   );
@@ -55,6 +56,7 @@ export function App() {
             <Route path="/i/:id/authoring" element={<AuthoringPage />} />
             <Route path="/i/:id/document" element={<DocumentPage />} />
             <Route path="/packages" element={<PackagesPage />} />
+            <Route path="/demo" element={<DemoPage />} />
             <Route path="/foundations" element={<FoundationsPage />} />
             <Route path="/foundations/:tab" element={<FoundationsPage />} />
             <Route path="/framework" element={<ToFoundations tab="framework" />} />

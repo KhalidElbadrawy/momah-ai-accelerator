@@ -1,0 +1,38 @@
+// The guided demo points at records of the demonstration set. If a seed id changes, this fails.
+import { describe, expect, it } from 'vitest';
+import { WALK, WALK_INITIATIVE, WALK_ITEM, WALK_JOURNEY, onStep } from '../src/demo/walk.ts';
+import { DEMO_INITIATIVE_ID, DEMO_THREAD, permitLicensingInitiative } from '../shared/seed/permitLicensing.ts';
+
+describe('the guided demo walk', () => {
+  const init = permitLicensingInitiative();
+  it('points at the demonstration initiative, the thread journey and the thread item', () => {
+    expect(WALK_INITIATIVE).toBe(DEMO_INITIATIVE_ID);
+    expect(WALK_JOURNEY).toBe(DEMO_THREAD.journeyId);
+    expect(WALK_ITEM).toBe(DEMO_THREAD.nodeId);
+    expect(init.journeys.find(j => j.id === WALK_JOURNEY)?.nodes.some(n => n.id === WALK_ITEM)).toBe(true);
+  });
+  it('has unique step ids, and every address is inside the tool', () => {
+    expect(new Set(WALK.map(s => s.id)).size).toBe(WALK.length);
+    for (const s of WALK) for (const to of [s.to, s.more?.to].filter(Boolean) as string[]) {
+      expect(to.startsWith('/')).toBe(true);
+      const step = to.match(/\/steps\/(\d+)/);
+      if (step) expect(+step[1]).toBeGreaterThanOrEqual(1), expect(+step[1]).toBeLessThanOrEqual(15);
+      const j = to.match(/\/journeys\/([\w-]+)/);
+      if (j) expect(init.journeys.some(x => x.id === j[1])).toBe(true);
+    }
+  });
+  it('opens with the question, finds the three parts in order, then answers it', () => {
+    expect(WALK[0].stage).toBe('Before we start');
+    expect(WALK.filter(s => s.answer).map(s => s.answer)).toEqual([1, 2, 3, 4]);
+  });
+  it('follows the order of the tool, with one deliberate step back', () => {
+    const steps = WALK.map(s => s.to.match(/\/steps\/(\d+)/)).filter(Boolean).map(m => +m![1]);
+    const back = steps.filter((n, k) => k > 0 && n < steps[k - 1]);
+    expect(back).toEqual([3]);
+  });
+  it('knows when the presenter is on the step, whatever the query', () => {
+    expect(onStep(WALK[0], `/i/${WALK_INITIATIVE}/journeys/${WALK_JOURNEY}/preview`)).toBe(true);
+    expect(onStep(WALK[1], `/i/${WALK_INITIATIVE}/steps/2`)).toBe(true);
+    expect(onStep(WALK[1], '/dashboard')).toBe(false);
+  });
+});

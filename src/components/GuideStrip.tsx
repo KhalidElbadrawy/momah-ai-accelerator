@@ -1,0 +1,72 @@
+// The guide strip: a bar along the bottom of the live screen while the guided demo runs. It names
+// the stage, says what to notice, and moves the presenter to the next screen. It never covers the
+// work with a picture: every step is the real page underneath.
+import { useEffect, useRef } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Icon } from './Icon.tsx';
+import { ANSWER_PARTS, WALK, onStep, setWalk, useWalk } from '../demo/walk.ts';
+
+export function GuideStrip() {
+  const walk = useWalk();
+  const nav = useNavigate();
+  const { pathname } = useLocation();
+  const step = WALK[walk.step];
+  const live = useRef<HTMLParagraphElement>(null);
+
+  // The page leaves room for the strip so nothing at the bottom is hidden behind it.
+  useEffect(() => {
+    document.body.classList.toggle('walk-on', walk.on);
+    document.body.classList.toggle('walk-small', walk.on && walk.small);
+    return () => { document.body.classList.remove('walk-on', 'walk-small'); };
+  }, [walk.on, walk.small]);
+
+  if (!walk.on || !step) return null;
+  const go = (n: number) => { const k = Math.min(Math.max(0, n), WALK.length - 1); setWalk({ step: k }); nav(WALK[k].to); };
+  const here = onStep(step, pathname);
+  const last = walk.step === WALK.length - 1;
+  // Parts of the answer reached so far: the highest mark on any step up to this one.
+  const reached = WALK.slice(0, walk.step + 1).reduce((m, s) => Math.max(m, s.answer ?? 0), 0);
+
+  if (walk.small) {
+    return (
+      <aside className="guide-strip small" aria-label="Guided demo">
+        <button className="guide-pill" type="button" onClick={() => setWalk({ small: false })} aria-expanded="false">
+          <Icon name="play" /> <span>Guided demo · step {walk.step + 1} of {WALK.length}</span> <b>Show</b>
+        </button>
+      </aside>
+    );
+  }
+
+  return (
+    <aside className="guide-strip" aria-label="Guided demo">
+      <div className="guide-bar" role="progressbar" aria-label="Demo progress" aria-valuemin={1} aria-valuemax={WALK.length} aria-valuenow={walk.step + 1}><i style={{ inlineSize: `${((walk.step + 1) / WALK.length) * 100}%` }} /></div>
+      <div className="guide-in">
+        <div className="guide-where">
+          <span className="guide-stage">{step.stage}</span>
+          <span className="guide-count">Step {walk.step + 1} of {WALK.length}</span>
+        </div>
+        <div className="guide-say" aria-live="polite" aria-atomic="true">
+          <p className="guide-title" ref={live}><b>{step.title}</b>
+            {step.answer && <span className="guide-answer">{step.answer === 4 ? <><Icon name="check" /> The question is answered</> : <>Answer, part {step.answer} of 3: {ANSWER_PARTS[step.answer - 1].toLowerCase()}</>}</span>}
+          </p>
+          <p className="guide-notice">{step.notice}</p>
+        </div>
+        <ol className="guide-parts" aria-label="Parts of the answer found so far">
+          {ANSWER_PARTS.map((p, k) => (
+            <li key={p} className={reached > k ? 'got' : undefined}><i aria-hidden="true">{reached > k ? <Icon name="check" /> : k + 1}</i><span>{p}</span><span className="sr-only">{reached > k ? ': found' : ': not yet'}</span></li>
+          ))}
+        </ol>
+        <div className="guide-acts">
+          {!here && <Link className="btn btn-sm guide-btn" to={step.to}><Icon name="back" flip /> Back to this step</Link>}
+          {here && step.more && <Link className="btn btn-sm guide-btn" to={step.more.to}>{step.more.label}</Link>}
+          <button className="btn btn-sm guide-btn" type="button" disabled={walk.step === 0} onClick={() => go(walk.step - 1)}><Icon name="back" flip /> Back</button>
+          {last
+            ? <button className="btn btn-sm guide-next" type="button" onClick={() => setWalk({ on: false, step: 0 })}><Icon name="check" /> Finish</button>
+            : <button className="btn btn-sm guide-next" type="button" onClick={() => go(walk.step + 1)}>Next <Icon name="arrow" flip /></button>}
+          <button className="btn btn-sm guide-icon" type="button" aria-label="Minimise the guide" title="Minimise" onClick={() => setWalk({ small: true })}><Icon name="down" /></button>
+          <button className="btn btn-sm guide-icon" type="button" aria-label="Leave the guided demo. You can resume it from the Demo page." title="Leave the demo" onClick={() => setWalk({ on: false })}><Icon name="x" /></button>
+        </div>
+      </div>
+    </aside>
+  );
+}

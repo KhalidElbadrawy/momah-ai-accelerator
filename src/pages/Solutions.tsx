@@ -31,7 +31,7 @@ export function Solutions() {
       <div className="wrap page">
         <div className="page-head">
           <div>
-            <h1 className="heading-xl">Solutions</h1>
+            <h1 className="heading-xl">Initiatives</h1>
             <p className="muted">Each AI solution, with the initiatives designed for it. There is no sign-in yet, so everyone with the link sees and can change the same work.</p>
           </div>
           <button className="btn btn-outline" type="button" onClick={() => setEdit({ data: blank(), version: null })}><Icon name="plus" /> Add a solution</button>

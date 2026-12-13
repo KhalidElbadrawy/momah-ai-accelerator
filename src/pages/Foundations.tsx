@@ -34,7 +34,7 @@ export function FoundationsPage() {
   return (
     <Ready>
       <div className="fd-bar">
-        <nav className="wrap" aria-label="Foundations">
+        <nav className="wrap" aria-label="Guides">
           {TABS.map(t => <Link key={t.id} to={t.id === 'overview' ? '/foundations' : `/foundations/${t.id}`} aria-current={t.id === tab ? 'page' : undefined}><Icon name={t.icon} /> {t.label}</Link>)}
         </nav>
       </div>
@@ -64,7 +64,7 @@ function Overview() {
   ];
   return (
     <div className="wrap page fd">
-      <div className="page-head"><div><h1 className="heading-xl">Foundations</h1><p className="muted">Three ideas carry every design in the studio. They answer three different questions about a person and are never worked out from one another.</p></div></div>
+      <div className="page-head"><div><h1 className="heading-xl">Guides</h1><p className="muted">Three ideas carry every design in the studio. They answer three different questions about a person and are never worked out from one another.</p></div></div>
       <div className="fd-cards">
         {cards.map((c, i) => (
           <article className="card fd-card" key={c.title} data-reveal style={{ '--i': i } as React.CSSProperties}>

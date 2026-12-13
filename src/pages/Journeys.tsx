@@ -25,7 +25,7 @@ import type { Activity, Edge, Initiative, Journey, JourneyNode, LevelId, Milesto
 import { DAP_MODALITIES } from '../../shared/model.ts';
 import { dapBlocked, journeyDuration, journeyNodeOrder, validateJourney, type GraphFinding } from '../../shared/rules/graph.ts';
 import { confirmBasis } from '../../shared/rules/review.ts';
-import { JOURNEY_STATUS_NAMES, MODALITY_NAMES, NODE_KIND_NAMES, minutes } from '../../shared/names.ts';
+import { JOURNEY_STATUS_NAMES, MODALITY_NAMES, NODE_KIND_NAMES, SEVERITY_NAMES, minutes } from '../../shared/names.ts';
 import { domainName, levelName } from '../../shared/taxonomy.ts';
 
 export const KIND_ICON: Record<NodeKind, IconName> = { activity: 'book', assessment: 'target', practice: 'hand', support: 'life' };
@@ -174,7 +174,9 @@ function Builder() {
   const { jid } = useParams();
   const taxonomy = useTaxonomy(init);
   const { adoption } = useApp();
-  const [sel, setSel] = useState<Sel>(null);
+  const [linked] = useSearchParams();
+  // ?item=<id> opens the builder with that item's panel showing.
+  const [sel, setSel] = useState<Sel>(() => linked.get('item') ? { type: 'node', id: linked.get('item')! } : null);
   const [said, setSaid] = useState('');
   // Folded while everything passes, so the canvas comes first; open when something needs attention.
   const [showChecksSet, setShowChecks] = useState<boolean | null>(null);
@@ -573,7 +575,18 @@ function NodeEditor({ node, journey, init, change, onDelete, taxonomy }: { node:
         {a && a.objectiveIds.length ? (
           <ul className="trace">
             {a.objectiveIds.map(oid => { const o = init.objectives.find(x => x.id === oid); if (!o) return null; return (
-              <li key={oid}><b>{o.action}</b><span>{domainName(taxonomy, o.domainId)} · task: {init.tasks.find(t => t.id === o.taskId)?.name ?? 'removed'}</span></li>
+              <li key={oid}>
+                <b>{o.action}</b><span>{domainName(taxonomy, o.domainId)} · task: {init.tasks.find(t => t.id === o.taskId)?.name ?? 'removed'}</span>
+                <dl className="trace-why">
+                  {init.impacts.filter(c => c.taskId === o.taskId && (!c.roleId || c.roleId === journey.roleId)).map(c => (
+                    <div key={c.id}><dt>The change</dt><dd>{c.description} <span className="tag neutral">Rated {SEVERITY_NAMES[c.severity]}</span></dd></div>
+                  ))}
+                  {(() => { const g = architecture(init, taxonomy).rows.find(r => r.role.id === journey.roleId)?.cells.find(c => c.domain.id === o.domainId)?.gap; if (!g || g.kind === 'unset' || g.kind === 'notRequired') return null; return (
+                    <div><dt>The gap</dt><dd>{domainName(taxonomy, o.domainId)}: target {levelName(taxonomy, g.target)}, {g.kind === 'unknown' ? 'current level Unknown, so a diagnostic comes first' : `current ${levelName(taxonomy, g.current)}${g.kind === 'gap' ? `, ${g.levels} ${g.levels === 1 ? 'level' : 'levels'} to close` : ', target already met on the evidence'}`}</dd></div>
+                  ); })()}
+                  <div><dt>The objective</dt><dd>{o.action}</dd></div>
+                </dl>
+              </li>
             ); })}
           </ul>
         ) : <p className="body-sm faint">Not linked to an objective. Link it to a catalogue activity to trace it back to a capability and a task.</p>}
