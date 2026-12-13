@@ -465,3 +465,32 @@ The header sits above the group bar, unlike the step pages (R6).
 ## Left alone
 
 "Only the last state, with a launch address and approved access, is delivery-ready", "This tool never opens it" on the launch address, the "Depends on this record" list with its link to the journey item, the alternative and risk fields, and hiding this page until a design uses a guided walkthrough.
+
+# Authoring engine concept
+
+Decision by the owner: the simulated floor is the main thing on this page. Today the page is about nine screens long and mixes a real work plan with a concept simulation. The target is about two screens: the floor, then tabs for the work plan and the rules.
+
+## Remaining
+
+| # | Change | Why |
+|---|--------|-----|
+| E1 | Open the page on the floor | The floor sits full width directly under a one-line header. The six "How it would work" steps shrink to a thin strip above it. The work plan moves to a second tab, "Work plan · 27 assets". |
+| E2 | Move the download into the page header | "Download production brief" is the only thing a team can use today and sits at the very bottom. As a header button it is on the first screen without pushing the floor down. |
+| E3 | Shorten the work plan table and link it to the floor | The table runs to about four screens for 27 rows because every row repeats the full journey name. Group by journey and milestone. Selecting an asset in "What just happened" opens its row in the work plan. |
+| E4 | Show the six agents only on the floor | They appear three times: on the floor, in a status table, and as photo cards in "Meet the team". Selecting an agent opens a side panel with the portrait, what they do, their queue and "Talk to". The grid goes; the status table becomes a narrow strip beside the floor. |
+| E5 | Label the team clearly as AI agents | Human names, realistic portraits and "Talk to Noura" could be taken for ministry staff. An "AI agent" tag on every portrait and in the chat panel. Required with this change, not polish. |
+| E6 | One fixed label on the floor in place of six notices | "Simulation · the engine is not connected", always visible on the floor. The other notices go. Required with this change, not polish. |
+| E7 | Give the floor the screen, and add a full-screen mode | It fills the first screen with the counters and controls laid over it, and has a present mode like V1 in the learner preview. |
+| E8 | Move the rules into the floor's side panel | "Sign-off desk", "What stays with people" and "What the engine would ask" are the rules of the simulation. As separate sections they make the page long again. |
+
+## Risk
+
+The floor simulates something that does not exist yet. Putting it first makes it easier for a visitor to believe the engine is running. E5 and E6 carry that weight.
+
+## Links to other parts
+
+Landing page item 2 (show the virtual office) can link straight to this floor.
+
+## Left alone
+
+The simulation itself with play, speed and credits, the disabled "Send to authoring engine" button with its reason, and the filters by role and journey on the work plan.
