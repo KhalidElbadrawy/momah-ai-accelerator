@@ -17,6 +17,7 @@ import './styles/authoring.css';
 import './styles/guidance.css';
 import './styles/lists.css';
 import './styles/builder.css';
+import './styles/steps.css';
 import { App } from './App.tsx';
 
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);

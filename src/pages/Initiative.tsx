@@ -124,29 +124,19 @@ function Step() {
   // The journey builder, the design review and the handoff are screens of their own.
   if (n === 11 || n === 14 || n === 15) return <Navigate to={stepPath(v.row.id, n)} replace />;
   const i = v.row.data;
-  const group = v.stages.find(g => g.name === st.step.stage)!;
-  const pos = group.steps.findIndex(s => s.step.n === n) + 1;
+  // The group bar and the step tabs already say where this step sits, so the page starts with its
+  // title. What is still needed is listed by the editor, which can offer the fix beside each line.
   return (
-    <div className="wrap page">
-      <Crumbs init={i} trail={[{ label: st.step.stage }, { label: st.step.title }]} />
+    <div className="wrap page step-page">
+      <Crumbs init={i} trail={[{ label: `Step ${n} of ${v.progress.steps.length}` }]} />
       <InitTabs view={v} at={n} />
       <div className="step-body">
-        <header className="stack-sm">
-          <span className="caption faint">{st.step.stage}{group.steps.length > 1 ? ` · ${pos} of ${group.steps.length}` : ''}</span>
-          <h1 className="heading-xl">{st.step.title}</h1>
-          <div className="row"><StepTag state={st.state} /><span className="body-sm muted">Output: {st.step.output}</span></div>
+        <header className="step-head">
+          <h1 className="heading-lg">{st.step.title}</h1>
+          <StepTag state={st.state} />
+          <p className="body-sm muted">Output: {st.step.output}</p>
         </header>
-
-        {st.state === 'complete' ? (
-          <div className="alert ok" role="status"><Icon name="check" /><div><b>This step is complete</b>Its gate passes with the data recorded so far.</div></div>
-        ) : (
-          <section className="card" aria-labelledby="need-h">
-            <h2 className="heading-sm" id="need-h" style={{ marginBlockEnd: 8 }}>Still needed to complete this step</h2>
-            <ul className="checklist">{st.missing.map(m => <li key={m}><Icon name="warn" /><span>{m}</span></li>)}</ul>
-          </section>
-        )}
-
-        <StepEditor n={n} init={i} view={v} update={update} />
+        <StepEditor n={n} init={i} view={v} update={update} status={st} />
         <FlowFoot id={i.id} n={n} />
       </div>
     </div>

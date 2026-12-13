@@ -2,7 +2,7 @@
 // confirmed against earlier decisions is marked "Needs review" when those decisions change, and its
 // values are kept until a person confirms or edits it.
 import { RefButton } from '../components/Reference.tsx';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AdoptionStep } from './AdoptionStep.tsx';
 import { ArchitectureStep, Looks } from './ArchitectureStep.tsx';
@@ -23,9 +23,9 @@ import {
 } from '../../shared/model.ts';
 import { MODALITY_NAMES, PRIORITY_NAMES, SEVERITY_NAMES, minutes } from '../../shared/names.ts';
 import { SEGMENT_NAMES, behaviours, domainName, levelName } from '../../shared/taxonomy.ts';
-import { capabilityGap, needsLearning } from '../../shared/rules/gap.ts';
 import { dapReadiness } from '../../shared/rules/dap.ts';
 import { confirmBasis, entries, needsReview, type Kind, type ReviewFlag } from '../../shared/rules/review.ts';
+import type { Need, NeedItem, StepStatus } from '../../shared/rules/gates.ts';
 
 export interface Ctx {
   init: Initiative;
@@ -73,8 +73,39 @@ export function ReviewNote({ ctx, flag }: { ctx: Ctx; flag: ReviewFlag }) {
   );
 }
 
+// Says, inside an edit panel, that nothing has to be saved by hand. The header shows the same
+// state; here it is next to the fields being changed. "Saved" stays once a save has gone through.
+export function SaveNote({ on }: { on: boolean }) {
+  const { save } = useApp();
+  const [seen, setSeen] = useState(false);
+  useEffect(() => { if (!on) setSeen(false); else if (save.kind === 'saved') setSeen(true); }, [on, save.kind]);
+  if (save.kind === 'saving') return <><span className="spinner" style={{ width: 14, height: 14, borderWidth: 2 }} /> Saving…</>;
+  if (save.kind === 'error') return <span className="danger-text"><Icon name="error" /> Not saved. See the message at the top of the page.</span>;
+  if (save.kind === 'saved' || seen) return <span className="saved"><Icon name="check" /> Saved</span>;
+  return <>Changes are saved as you make them.</>;
+}
+
+// Moves the keyboard to one field of the open panel, by its label, opening any folded part it is in.
+function focusField(label: string) {
+  const l = [...document.querySelectorAll<HTMLLabelElement>('.drawer label')].find(x => (x.textContent ?? '').replace(/\s*\*$/, '').trim() === label);
+  if (!l) return;
+  for (let d = l.closest('details'); d; d = d.parentElement?.closest('details') ?? null) d.open = true;
+  const el = l.htmlFor ? document.getElementById(l.htmlFor) : null;
+  el?.focus();
+  el?.scrollIntoView({ block: 'center' });
+}
+
+// What the "Still needed" list can do on a step: add an item, open one, or open a cell of the matrix.
+// The second argument names the field to start in.
+export interface NeedsApi {
+  add?: (item: never, focus?: string) => void;
+  open?: (id: string, focus?: string) => void;
+  addNew?: () => void;
+  openCell?: (roleId: string, domainId: string) => void;
+}
+
 interface Card { title: string; sub?: string; tags?: ReactNode }
-export function Records<T extends { id: string }>({ ctx, kind, list, noun, icon, intro, empty, make, blocked, card, form, extra, filter, filterNote, tools, above }: {
+export function Records<T extends { id: string }>({ ctx, kind, list, noun, icon, intro, empty, make, blocked, card, form, extra, filter, filterNote, tools, above, needs }: {
   ctx: Ctx; kind: Kind; list: keyof Initiative; noun: string; icon: IconName; intro?: ReactNode; empty: string;
   make: () => T; blocked?: string; card: (item: T) => Card;
   form: (item: T, set: (change: (item: T) => void) => void) => ReactNode;
@@ -83,18 +114,31 @@ export function Records<T extends { id: string }>({ ctx, kind, list, noun, icon,
   filter?: (item: T) => boolean; filterNote?: ReactNode;
   // Other ways to add items, shown beside the Add button. A list that has them shows where each item came from.
   tools?: ReactNode; above?: ReactNode;
+  // What the step still needs, shown first, with this list's ways to fix it.
+  needs?: (api: NeedsApi) => ReactNode;
 }) {
   const every = ctx.init[list] as unknown as T[];
   const items = filter ? every.filter(filter) : every;
   const [sel, setSel] = useState<string | null>(null);
+  const [focus, setFocus] = useState<string | null>(null);
   const cur = every.find(x => x.id === sel) ?? null;
-  const add = (item: T) => {
+  const open = (id: string, field?: string) => { setSel(id); setFocus(field ?? null); };
+  const add = (item: T, field?: string) => {
     ctx.update(d => { (d[list] as unknown as T[]).push(item); confirmBasis(d, new Set([`${kind}:${item.id}`])); });
-    setSel(item.id);
+    open(item.id, field);
   };
+  const shown = !!cur;
+  useEffect(() => {
+    if (!shown || !focus) return;
+    const t = window.setTimeout(() => { focusField(focus); setFocus(null); }, 80);
+    return () => window.clearTimeout(t);
+  }, [shown, sel, focus]);
   const flag = cur ? ctx.flags.get(`${kind}:${cur.id}`) : undefined;
+  // Previous and next follow the list as it is shown, so a filtered list is walked as filtered.
+  const at = cur ? items.findIndex(x => x.id === cur.id) : -1;
   return (
     <section className="stack-sm" aria-label={`${noun} list`}>
+      {needs?.({ add: add as NeedsApi['add'], open, addNew: blocked ? undefined : () => add(make()) })}
       {intro}
       {above}
       {extra?.(add)}
@@ -107,14 +151,14 @@ export function Records<T extends { id: string }>({ ctx, kind, list, noun, icon,
             const c = card(item), f = ctx.flags.get(`${kind}:${item.id}`);
             return (
               <li key={item.id}>
-                <button type="button" className={`rec${f ? ' flagged' : ''}`} onClick={() => setSel(item.id)}>
+                <button type="button" className={`rec${f ? ' flagged' : ''}`} onClick={() => open(item.id)}>
                   <span className="rec-icon"><Icon name={icon} /></span>
                   <span className="rec-text">
                     <b><span className="sr-only">Edit {noun}: </span>{c.title}</b>
                     {c.sub && <small>{c.sub}</small>}
                     <span className="node-tags">{f && <span className="tag warn"><Icon name="warn" /> Needs review</span>}{c.tags}{tools && <OriginTag origin={(item as { origin?: Origin }).origin} />}</span>
                   </span>
-                  <Icon name="edit" />
+                  <span className="rec-open" aria-hidden="true"><Icon name="edit" /> Edit</span>
                 </button>
               </li>
             );
@@ -129,6 +173,8 @@ export function Records<T extends { id: string }>({ ctx, kind, list, noun, icon,
         {blocked && <p className="body-sm faint" style={{ marginBlockStart: 8 }}>{blocked}</p>}
       </div>
       <Drawer open={!!cur} kicker={noun.charAt(0).toUpperCase() + noun.slice(1)} title={cur ? card(cur).title : ''} onClose={() => setSel(null)}
+        nav={at >= 0 ? { index: at, total: items.length, noun, onPrev: at > 0 ? () => open(items[at - 1].id) : undefined, onNext: at < items.length - 1 ? () => open(items[at + 1].id) : undefined } : undefined}
+        status={<SaveNote on={!!cur} />}
         footer={<button className="btn btn-primary" type="button" onClick={() => setSel(null)}>Done</button>}>
         {cur && <>
           {flag && <ReviewNote ctx={ctx} flag={flag} />}
@@ -140,6 +186,104 @@ export function Records<T extends { id: string }>({ ctx, kind, list, noun, icon,
           </div>
         </>}
       </Drawer>
+    </section>
+  );
+}
+
+// "Still needed to complete this step": every line the gate gives, the records it is about by name,
+// and the way to fix each one beside it.
+const NEED_LIMIT = 5;
+export function StepNeeds({ ctx, status, api = {} }: { ctx: Ctx; status?: StepStatus; api?: NeedsApi }) {
+  const { init, taxonomy } = ctx;
+  const [all, setAll] = useState<string[]>([]);
+  if (!status || status.state === 'complete' || status.needs.length === 0) return null;
+  const named = status.needs.some(n => n.items.length > 0);
+  const needs = status.needs.filter(n => !(n.general && named));
+  const add = api.add as ((item: unknown, focus?: string) => void) | undefined;
+  const btn = (label: string, on: (() => void) | undefined, icon: IconName = 'plus', title?: string) => on && <button className="btn btn-outline btn-sm" type="button" title={title} onClick={on}><Icon name={icon} /> {label}</button>;
+  const cell = (it: NeedItem) => `${it.label}: ${domainName(taxonomy, it.domainId ?? '')}`;
+  const firstDomain = taxonomy.domains.find(d => !d.retired)?.id ?? '';
+  const row = (need: Need, it: NeedItem): { label: string; actions: ReactNode } => {
+    switch (need.code) {
+      case 'taskName': return { label: it.label, actions: btn('Name it', api.open && (() => api.open!(it.id, 'Task name')), 'edit') };
+      case 'taskSource': return { label: it.label, actions: btn('Add the source', api.open && (() => api.open!(it.id, 'Source')), 'edit') };
+      case 'impactSource': return { label: it.label, actions: btn('Add the source', api.open && (() => api.open!(it.id, 'Source')), 'edit') };
+      case 'roleTasks': return { label: it.label, actions: btn('Link its tasks', api.open && (() => api.open!(it.id)), 'edit') };
+      case 'roleTargets': return { label: it.label, actions: btn('Set its targets', api.openCell && firstDomain ? () => api.openCell!(it.id, firstDomain) : undefined, 'edit') };
+      case 'cells': return { label: cell(it), actions: btn('Set the level', api.openCell && (() => api.openCell!(it.roleId!, it.domainId!)), 'edit') };
+      case 'confirm': {
+        const t = init.targets.find(x => x.id === it.id);
+        return { label: `${cell(it)}${t ? `, ${levelName(taxonomy, t.level)}` : ''}`, actions: btn('Review and confirm', api.openCell && (() => api.openCell!(it.roleId!, it.domainId!)), 'edit') };
+      }
+      case 'current': return { label: cell(it), actions: <>
+        {btn('Record the level', api.openCell && (() => api.openCell!(it.roleId!, it.domainId!)), 'edit')}
+        {btn('Record as Unknown', () => ctx.update(d => {
+          if (d.evidence.some(e => e.roleId === it.roleId && e.domainId === it.domainId)) return;
+          const id = newId('ev');
+          d.evidence.push({ id, roleId: it.roleId!, domainId: it.domainId!, current: 'unknown', method: '', evidenceDate: '' });
+          confirmBasis(d, new Set([`evidence:${id}`]));
+        }), 'search', 'Use this when there is no evidence. Unknown is never treated as a level, and a diagnostic is recommended before learning is assigned.')}
+      </> };
+      case 'roleCohort': return { label: it.label, actions: btn('Add a cohort', add && (() => add({ id: newId('co'), roleId: it.id, name: '', segment: 'unassessed', evidence: '', confidence: null, supportNeed: '' }, 'Cohort name'))) };
+      case 'cohortEvidence': return { label: it.label, actions: btn('Add the evidence', api.open && (() => api.open!(it.id, 'Evidence')), 'edit') };
+      case 'cohortMix': return { label: it.label, actions: btn('Fix the mix', api.open && (() => api.open!(it.id)), 'edit') };
+      case 'gaps': {
+        const t = init.targets.find(x => x.id === it.id), r = init.roles.find(x => x.id === it.roleId);
+        const taskId = t?.taskId ?? r?.taskLinks[0]?.taskId ?? init.tasks[0]?.id ?? '';
+        const blank = { id: newId('o'), roleId: it.roleId!, taskId, domainId: it.domainId!, action: '', criterion: '', priority: 'standard' as const, mandatory: true };
+        const can = !!add && !!taskId;
+        return { label: `${cell(it)}${t ? `, target ${levelName(taxonomy, t.level)}` : ''}`, actions: <>
+          {t && t.level !== 'excluded' && behaviours(taxonomy, t.domainId, t.level).length > 0 && btn('Draft from the framework', can ? () => add!({ ...blank, ...draftObjective(taxonomy, t.domainId, t.level as LevelId, init.tasks.find(x => x.id === taskId)?.name ?? '') }) : undefined, 'sparkle', 'Starts from the behaviours the capability framework gives for the target level. Edit the wording to fit the task.')}
+          {btn('Write an objective', can ? () => add!(blank, 'The person will be able to') : undefined)}
+        </> };
+      }
+      case 'modes': {
+        const x = init.interventions.find(v => v.objectiveId === it.id);
+        return { label: it.label, actions: x
+          ? btn('Add the assessment', api.open && (() => api.open!(x.id, 'Assessment')), 'edit')
+          : btn('Choose a mode', add && (() => add({ id: newId('iv'), objectiveId: it.id, modality: 'elearning', assessment: '', rationale: '', dapCoverageId: null, fallbackModality: null }, 'Learning mode'))) };
+      }
+      case 'alternative': return { label: it.label, actions: btn('Choose an alternative', api.open && (() => api.open!(it.id, 'Alternative while it is not ready')), 'edit') };
+      case 'activities': {
+        const mode = init.interventions.find(v => v.objectiveId === it.id)?.modality ?? 'elearning';
+        return { label: it.label, actions: btn('Add an activity', add && (() => add({ id: newId('a'), title: '', type: mode, level: 'awareness', roleIds: it.roleId ? [it.roleId] : [], objectiveIds: [it.id], durationMin: 15, assetUrl: '', language: 'English', owner: '', status: 'draft' }, 'Title'))) };
+      }
+      case 'barriers': {
+        const x = init.reinforcement.find(r => r.impactId === it.id);
+        const go = (field: string) => x ? api.open && (() => api.open!(x.id, field)) : add && (() => add({ id: newId('rf'), impactId: it.id, cohortId: null, intervention: '', owner: '', timing: '', channel: '', indicator: '', exception: '' }, field));
+        return { label: it.label, actions: <>
+          {btn('Add an action', go('Reinforcement action'))}
+          {btn('Record an exception', go('Exception'), 'edit', 'For a barrier that is knowingly left unaddressed. The reason is recorded and shown in the design review.')}
+        </> };
+      }
+      case 'evidence': {
+        const x = init.evidenceDesign.find(e => e.objectiveId === it.id);
+        return { label: it.label, actions: x
+          ? btn(x.rubric.trim() ? 'Add who collects it' : 'Add the rubric', api.open && (() => api.open!(x.id, x.rubric.trim() ? 'Collected by' : 'Rubric')), 'edit')
+          : btn('Design the evidence', add && (() => add({ id: newId('ed'), objectiveId: it.id, assessment: '', rubric: '', threshold: '', artifact: '', timing: '', collector: '' }, 'Assessment'))) };
+      }
+      default: return { label: it.label, actions: null };
+    }
+  };
+  return (
+    <section className="card needs" aria-labelledby="need-h">
+      <h2 className="heading-sm" id="need-h">Still needed to complete this step</h2>
+      <ul className="needs-list">
+        {needs.map(need => {
+          const open = all.includes(need.code), rows = open ? need.items : need.items.slice(0, NEED_LIMIT), more = need.items.length - rows.length;
+          return (
+            <li key={need.code + need.message}>
+              <div className="needs-msg"><Icon name="warn" /><span>{need.message}</span>{need.general && api.addNew && btn('Add the first one', api.addNew)}</div>
+              {rows.length > 0 && (
+                <ul className="needs-items">
+                  {rows.map(it => { const r = row(need, it); return <li key={it.id}><span>{r.label}</span>{r.actions && <span className="needs-acts">{r.actions}</span>}</li>; })}
+                </ul>
+              )}
+              {(more > 0 || (open && need.items.length > NEED_LIMIT)) && <button className="btn btn-ghost btn-sm needs-more" type="button" aria-expanded={open} onClick={() => setAll(a => open ? a.filter(c => c !== need.code) : [...a, need.code])}>{open ? `Show the first ${NEED_LIMIT}` : `Show ${more} more`}</button>}
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }
@@ -162,7 +306,8 @@ const provTag = (p: Provenance) => p.validation === 'validated'
 
 // ---- Step 1 ----
 const SOL_STATUS: Opt[] = [['unknown', 'Status unknown'], ['planned', 'Planned'], ['pilot', 'In pilot'], ['live', 'Live']];
-export function SolutionForm({ start, version, onSaved }: { start: Solution; version: number | null; onSaved?: (s: Solution) => void }) {
+//   grouped  the step page: the same fields in folding sections. The Solutions page keeps the flat form.
+export function SolutionForm({ start, version, onSaved, grouped = false }: { start: Solution; version: number | null; onSaved?: (s: Solution) => void; grouped?: boolean }) {
   const { saveSolution, taxonomy, userTypes: standard } = useApp();
   const [s, setS] = useState(start);
   const types = s.userTypes ?? [], roles = s.roles ?? [];
@@ -180,14 +325,13 @@ export function SolutionForm({ start, version, onSaved }: { start: Solution; ver
       roles: roles.filter(r => r.name.trim()).map(r => ({ ...r, name: r.name.trim() })) };
     if (await saveSolution(data, version)) onSaved?.(data);
   };
-  return (
-    <form className="stack-sm" onSubmit={e => { e.preventDefault(); if (valid) save(); }}>
-      <SolutionImport current={s} onFill={patch => { setS(x => ({ ...x, ...patch })); if (patch.expectedUsers) setUsers(patch.expectedUsers.join(', ')); }} />
+  const basics = <>
       <Text label="Solution name" required value={s.name} onChange={v => set('name', v)} />
       <Text label="Sector" required value={s.sector} onChange={v => set('sector', v)} />
       <Text label="Purpose" required multiline value={s.purpose} onChange={v => set('purpose', v)} />
       <Check label="The purpose wording is confirmed" hint="Until it is, the wording is shown as to be confirmed." checked={s.purposeConfirmed} onChange={v => set('purposeConfirmed', v)} />
-      <More note="owner, status, rollout date, expected users, planning note" open={!!(start.owner || start.rolloutDate || start.planningNote || start.expectedUsers.length || start.status !== 'unknown')}>
+  </>;
+  const detail = <>
         <Text label="Owner" value={s.owner} onChange={v => set('owner', v)} />
         <div className="grid-2">
           <Select label="Status" value={s.status} options={SOL_STATUS} onChange={v => set('status', v as Solution['status'])} />
@@ -195,9 +339,8 @@ export function SolutionForm({ start, version, onSaved }: { start: Solution; ver
         </div>
         <Text label="Expected primary users" hint="Separate with commas. These are proposals for “Affected roles”, not confirmed roles." value={users} onChange={setUsers} />
         <Text label="Planning note" hint="A planning assumption only. It never fills in adoption data." multiline value={s.planningNote} onChange={v => set('planningNote', v)} />
-      </More>
-      <fieldset className="editor-section sol-part">
-        <legend className="label">User types</legend>
+  </>;
+  const typeList = <>
         <p className="body-sm muted">The ways people use this solution. The list is the same for every solution and is kept in <Link to="/settings/user-types">Settings</Link>. Tick the types that apply here, then set the level each one needs on this solution. A role is given a type in “Affected roles” and starts from these levels; its own tasks still decide.</p>
         {standard.map(st => {
           const u = types.find(t => standardOf(t, standard)?.id === st.id);
@@ -229,9 +372,8 @@ export function SolutionForm({ start, version, onSaved }: { start: Solution; ver
             <div><button className="btn btn-outline btn-sm" type="button" onClick={() => setS(x => ({ ...x, userTypes: (x.userTypes ?? []).filter(t => t.id !== u.id), roles: (x.roles ?? []).map(r => r.userTypeId === u.id ? { ...r, userTypeId: null } : r) }))}><Icon name="trash" /> Remove {u.name || 'this type'}</button></div>
           </div>
         ))}
-      </fieldset>
-      <fieldset className="editor-section sol-part">
-        <legend className="label">Roles that use this solution</legend>
+  </>;
+  const roleList = <>
         <p className="body-sm muted">Defined once here, then brought into each initiative in “Affected roles”, where their tasks are linked.</p>
         {roles.map((r, i) => (
           <div className="sol-role" key={r.id}>
@@ -242,35 +384,90 @@ export function SolutionForm({ start, version, onSaved }: { start: Solution; ver
           </div>
         ))}
         <div><button className="btn btn-outline btn-sm" type="button" onClick={() => setS(x => ({ ...x, roles: [...(x.roles ?? []), { id: newId('sr'), name: '', function: '', userTypeId: null }] }))}><Icon name="plus" /> Add a role</button></div>
+  </>;
+  const detailOpen = !!(start.owner || start.rolloutDate || start.planningNote || start.expectedUsers.length || start.status !== 'unknown');
+  const named = roles.filter(r => r.name.trim());
+  const foot = (
+    <div className="row sol-save">
+      <button className="btn btn-primary" type="submit" disabled={!dirty || !valid}><Icon name="check" /> Save solution profile</button>
+      {!valid && <span className="body-sm faint">A name, sector and purpose are needed.</span>}
+      {valid && dirty && grouped && <span className="tag warn"><Icon name="progress" /> Unsaved changes</span>}
+      {valid && !dirty && version !== null && <span className="body-sm faint">No unsaved changes.</span>}
+    </div>
+  );
+  // On the step page the same fields sit in four sections; the long optional ones start folded and
+  // say what they hold. Nothing is left out.
+  if (grouped) {
+    return (
+      <form className="stack-sm sol-grouped" onSubmit={e => { e.preventDefault(); if (valid) save(); }}>
+        <SolutionImport current={s} onFill={patch => { setS(x => ({ ...x, ...patch })); if (patch.expectedUsers) setUsers(patch.expectedUsers.join(', ')); }} />
+        <Fold title="Name and purpose" note="Required" open>{basics}</Fold>
+        <Fold title="Owner, status and rollout" note={[s.owner.trim(), SOL_STATUS.find(o => o[0] === s.status)?.[1], s.rolloutDate && `rollout ${s.rolloutDate}`].filter(Boolean).join(' · ') || 'Optional. Nothing recorded yet.'}>{detail}</Fold>
+        <Fold title="User types" note={types.length ? `${types.length} of ${standard.length} apply: ${types.map(u => u.name || 'Unnamed type').join(', ')}` : 'Optional. None chosen yet.'}>{typeList}</Fold>
+        <Fold title="Roles that use this solution" note={named.length ? `${named.length} role${named.length === 1 ? '' : 's'}: ${named.map(r => r.name.trim()).join(', ')}` : 'Optional. None defined yet.'}>{roleList}</Fold>
+        {foot}
+      </form>
+    );
+  }
+  return (
+    <form className="stack-sm" onSubmit={e => { e.preventDefault(); if (valid) save(); }}>
+      <SolutionImport current={s} onFill={patch => { setS(x => ({ ...x, ...patch })); if (patch.expectedUsers) setUsers(patch.expectedUsers.join(', ')); }} />
+      {basics}
+      <More note="owner, status, rollout date, expected users, planning note" open={detailOpen}>
+        {detail}
+      </More>
+      <fieldset className="editor-section sol-part">
+        <legend className="label">User types</legend>
+        {typeList}
       </fieldset>
-      <div className="row">
-        <button className="btn btn-primary" type="submit" disabled={!dirty || !valid}><Icon name="check" /> Save solution profile</button>
-        {!valid && <span className="body-sm faint">A name, sector and purpose are needed.</span>}
-        {valid && !dirty && version !== null && <span className="body-sm faint">No unsaved changes.</span>}
-      </div>
+      <fieldset className="editor-section sol-part">
+        <legend className="label">Roles that use this solution</legend>
+        {roleList}
+      </fieldset>
+      {foot}
     </form>
   );
 }
+// One section of the solution profile on the step page. The line under the title says what is
+// inside, so a folded section can be read without opening it.
+function Fold({ title, note, open = false, children }: { title: string; note: string; open?: boolean; children: ReactNode }) {
+  const [on, setOn] = useState(open);
+  return (
+    <details className="sol-sec" open={on} onToggle={e => setOn((e.currentTarget as HTMLDetailsElement).open)}>
+      <summary><span><b>{title}</b><small>{note}</small></span><Icon name="chevron" /></summary>
+      <div className="stack-sm">{children}</div>
+    </details>
+  );
+}
 function SolutionStep({ ctx }: { ctx: Ctx }) {
-  const { solutions } = useApp();
+  const { solutions, initiatives } = useApp();
   const row = solutions.find(s => s.id === ctx.init.solutionId);
   const others = solutions.filter(s => s.id !== ctx.init.solutionId).length;
+  const shared = row ? initiatives.filter(x => x.data.solutionId === row.id && x.id !== ctx.init.id).length : 0;
   return (
     <div className="stack">
-      <section className="card stack-sm">
-        <Select label="AI solution for this initiative" hint={others ? 'Changing the solution keeps everything already recorded.' : 'More solutions can be added on the Solutions page.'}
-          value={ctx.init.solutionId} options={[...(row ? [] : [NONE]), ...solutions.map(s => [s.id, s.data.name] as Opt)]}
-          onChange={v => ctx.update(d => { d.solutionId = v; })} />
-        <Text label="Initiative owner" value={ctx.init.owner} onChange={v => ctx.update(d => { d.owner = v; })} />
+      <section className="card stack-sm" aria-labelledby="this-h">
+        <div>
+          <h2 className="heading-sm" id="this-h">This initiative</h2>
+          <p className="body-sm muted">These two belong to this initiative only, and are saved as you change them.</p>
+        </div>
+        <div className="grid-2">
+          <Select label="AI solution for this initiative" hint={others ? 'Changing the solution keeps everything already recorded.' : 'More solutions can be added on the Solutions page.'}
+            value={ctx.init.solutionId} options={[...(row ? [] : [NONE]), ...solutions.map(s => [s.id, s.data.name] as Opt)]}
+            onChange={v => ctx.update(d => { d.solutionId = v; })} />
+          <Text label="Initiative owner" value={ctx.init.owner} onChange={v => ctx.update(d => { d.owner = v; })} />
+        </div>
       </section>
       {row && (
         <section className="card stack-sm" aria-labelledby="sol-h">
           <div className="row" style={{ justifyContent: 'space-between' }}>
             <h2 className="heading-sm" id="sol-h">Solution profile</h2>
-            <span className="tag neutral">Version {row.version}</span>
+            <span className="row"><span className="tag info"><Icon name="layers" /> Shared</span><span className="tag neutral">Version {row.version}</span></span>
           </div>
-          <p className="body-sm muted">The profile is shared by every initiative that uses this solution.</p>
-          <SolutionForm key={`${row.id}-${row.version}`} start={row.data} version={row.version} />
+          <div className="alert info" role="note"><Icon name="info" /><div><b>You are editing the shared profile of {row.data.name}</b>
+            {shared > 0 ? `${shared} other initiative${shared === 1 ? ' uses' : 's use'} this solution. ` : 'No other initiative uses this solution yet. '}
+            A change here applies to every initiative that uses it, not only this one. It is kept as a new version when you choose “Save solution profile”. The same profile can be edited on the <Link to="/solutions">Solutions page</Link>.</div></div>
+          <SolutionForm key={`${row.id}-${row.version}`} start={row.data} version={row.version} grouped />
         </section>
       )}
     </div>
@@ -278,7 +475,7 @@ function SolutionStep({ ctx }: { ctx: Ctx }) {
 }
 
 // ---- The step switch ----
-export function StepEditor({ n, init, view, update }: { n: number; init: Initiative; view: InitiativeView; update: (change: (draft: Initiative) => void) => void }) {
+export function StepEditor({ n, init, view, update, status }: { n: number; init: Initiative; view: InitiativeView; update: (change: (draft: Initiative) => void) => void; status?: StepStatus }) {
   const taxonomy = useTaxonomy(init);
   const ctx = useMemo<Ctx>(() => ({
     init, view, update, taxonomy,
@@ -298,12 +495,13 @@ export function StepEditor({ n, init, view, update }: { n: number; init: Initiat
   const objOpts: Opt[] = init.objectives.map(o => [o.id, short(or(o.action, 'Unwritten objective'), 80)]);
   const name = (opts: Opt[], id: string | null) => opts.find(o => o[0] === id)?.[1] ?? 'Not chosen';
   const need = (cond: boolean, why: string) => cond ? undefined : why;
+  const needs = (api: NeedsApi) => <StepNeeds ctx={ctx} status={status} api={api} />;
 
   switch (n) {
-    case 1: return <SolutionStep ctx={ctx} />;
+    case 1: return <><StepNeeds ctx={ctx} status={status} /><SolutionStep ctx={ctx} /></>;
 
     case 2: return (
-      <Records<Task> ctx={ctx} kind="task" list="tasks" noun="task" icon="route" tools={<><ImportButton ctx={ctx} kind="tasks" /><ExportButton ctx={ctx} kind="tasks" /></>}
+      <Records<Task> ctx={ctx} kind="task" list="tasks" noun="task" icon="route" needs={needs} tools={<><ImportButton ctx={ctx} kind="tasks" /><ExportButton ctx={ctx} kind="tasks" /></>}
         empty="Add each task the AI solution changes: how it is done today, how it will be done, where the AI acts and where a person must check."
         make={() => ({ id: newId('t'), process: '', name: '', currentState: '', futureState: '', aiTouchpoint: '', humanCheckpoint: '', exception: '', expectedOutcome: '', provenance: { source: '', validation: 'provisional' } })}
         card={t => ({ title: or(t.name, 'Unnamed task'), sub: [t.process, t.aiTouchpoint && `AI: ${short(t.aiTouchpoint, 60)}`].filter(Boolean).join(' · '), tags: provTag(t.provenance) })}
@@ -323,11 +521,11 @@ export function StepEditor({ n, init, view, update }: { n: number; init: Initiat
     );
 
     case 3: return (
-      <Records<ChangeImpact> ctx={ctx} kind="impact" list="impacts" noun="change impact" icon="warn" above={<ChangeStudio ctx={ctx} />} tools={init.tasks.length > 0 && <><ImportButton ctx={ctx} kind="impacts" /><ExportButton ctx={ctx} kind="impacts" /></>}
+      <Records<ChangeImpact> ctx={ctx} kind="impact" list="impacts" noun="change impact" icon="warn" needs={needs} above={<ChangeStudio ctx={ctx} />} tools={init.tasks.length > 0 && <><ImportButton ctx={ctx} kind="impacts" /><ExportButton ctx={ctx} kind="impacts" /></>}
         blocked={need(init.tasks.length > 0, 'Add a task in “Business process and value” first: every change impact belongs to a task.')}
         empty="Record what changes for people on each task, how severe it is, and what might get in the way."
         make={() => ({ id: newId('ci'), taskId: init.tasks[0].id, roleId: null, description: '', severity: 'medium', barrier: '', provenance: { source: '', validation: 'provisional' } })}
-        card={x => ({ title: or(short(x.description), 'Undescribed impact'), sub: `${name(taskOpts, x.taskId)}${x.roleId ? ` · ${name(roleOpts, x.roleId)}` : ''}`, tags: <><span className={`tag ${x.severity === 'high' ? 'warn' : 'neutral'}`}>{SEVERITY_NAMES[x.severity]} severity</span>{provTag(x.provenance)}</> })}
+        card={x => ({ title: or(x.description, 'Undescribed impact'), sub: `${name(taskOpts, x.taskId)}${x.roleId ? ` · ${name(roleOpts, x.roleId)}` : ''}`, tags: <><span className={`tag ${x.severity === 'high' ? 'warn' : 'neutral'}`}>{SEVERITY_NAMES[x.severity]} severity</span>{provTag(x.provenance)}</> })}
         form={(x, set) => <>
           <Text label="What changes" required multiline value={x.description} onChange={v => set(i => { i.description = v; })} />
           <Select label="Task" value={x.taskId} options={taskOpts} onChange={v => set(i => { i.taskId = v; })} />
@@ -353,7 +551,7 @@ export function StepEditor({ n, init, view, update }: { n: number; init: Initiat
         setSaid(ut ? `${sr.name} added as ${ut.name}. Its default levels are in the capability architecture, to confirm.` : `${sr.name} added.`);
       };
       return (
-        <Records<Role> ctx={ctx} kind="role" list="roles" noun="role" icon="people" tools={<><ImportButton ctx={ctx} kind="roles" /><ExportButton ctx={ctx} kind="roles" /></>}
+        <Records<Role> ctx={ctx} kind="role" list="roles" noun="role" icon="people" needs={needs} tools={<><ImportButton ctx={ctx} kind="roles" /><ExportButton ctx={ctx} kind="roles" /></>}
           empty="Add each role whose work changes, and link it to the tasks it performs."
           make={() => ({ id: newId('r'), name: '', function: '', cohort: '', taskLinks: [], userTypeId: null })}
           extra={add => <>
@@ -402,38 +600,22 @@ export function StepEditor({ n, init, view, update }: { n: number; init: Initiat
       );
     }
 
-    case 5: return <ArchitectureStep ctx={ctx} mode="target" />;
-    case 6: return <ArchitectureStep ctx={ctx} mode="current" />;
+    case 5: return <ArchitectureStep ctx={ctx} mode="target" needs={needs} />;
+    case 6: return <ArchitectureStep ctx={ctx} mode="current" needs={needs} />;
 
-    case 7: return <AdoptionStep ctx={ctx} />;
+    case 7: return <AdoptionStep ctx={ctx} needs={needs} />;
 
     case 8: {
-      const open = init.targets.filter(t => needsLearning(capabilityGap(t, init.evidence.find(e => e.roleId === t.roleId && e.domainId === t.domainId)))
-        && !init.objectives.some(o => o.roleId === t.roleId && o.domainId === t.domainId && o.action.trim() && o.criterion.trim()));
       const pickedName = picked ? `${name(roleOpts, picked.roleId)}: ${domainName(taxonomy, picked.domainId)}` : '';
       return (
-        <Records<Objective> ctx={ctx} kind="objective" list="objectives" noun="objective" icon="target"
+        <Records<Objective> ctx={ctx} kind="objective" list="objectives" noun="objective" icon="target" needs={needs}
           intro={<ArchStrip init={init} taxonomy={taxonomy} picked={picked} onPick={g => setParams(g ? { role: g.roleId, domain: g.domainId } : {}, { replace: true })} />}
           filter={picked ? o => o.roleId === picked.roleId && o.domainId === picked.domainId : undefined}
           filterNote={<div className="filter-note" role="status"><Icon name="target" /><span>Showing objectives for <b>{pickedName}</b></span><button className="btn btn-ghost btn-sm" type="button" onClick={() => setParams({}, { replace: true })}><Icon name="x" /> Show all</button></div>}
           blocked={need(init.roles.length > 0 && init.tasks.length > 0, 'Objectives need a role and a task. Complete steps 2 and 4 first.')}
           empty="Write a measurable objective for each capability gap: what the person will do, and how you will know."
           make={() => ({ id: newId('o'), roleId: init.roles[0].id, taskId: init.roles[0].taskLinks[0]?.taskId ?? init.tasks[0].id, domainId: domainOpts[0][0], action: '', criterion: '', priority: 'standard', mandatory: true })}
-          extra={add => open.length > 0 && (
-            <div className="alert warn" role="status"><Icon name="warn" /><div><b>{open.length} capability gap{open.length === 1 ? ' has' : 's have'} no measurable objective</b>
-              <ul className="gap-list">{open.map(t => {
-                const r = init.roles.find(x => x.id === t.roleId);
-                const taskId = t.taskId ?? r?.taskLinks[0]?.taskId ?? init.tasks[0]?.id ?? '';
-                const blank = { id: newId('o'), roleId: t.roleId, taskId, domainId: t.domainId, action: '', criterion: '', priority: 'standard' as const, mandatory: true };
-                return <li key={t.id}><span>{r?.name}: {domainName(taxonomy, t.domainId)}, target {levelName(taxonomy, t.level)}</span>
-                  <span className="row">
-                    {t.level !== 'excluded' && behaviours(taxonomy, t.domainId, t.level).length > 0 && <button className="btn btn-outline btn-sm" type="button" title="Starts from the behaviours the capability framework gives for the target level. Edit the wording to fit the task." onClick={() => add({ ...blank, ...draftObjective(taxonomy, t.domainId, t.level as LevelId, init.tasks.find(x => x.id === taskId)?.name ?? '') })}><Icon name="sparkle" /> Draft from the framework</button>}
-                    <button className="btn btn-outline btn-sm" type="button" onClick={() => add(blank)}><Icon name="plus" /> Write an objective</button>
-                  </span></li>;
-              })}</ul>
-            </div></div>
-          )}
-          card={o => ({ title: or(short(o.action), 'Unwritten objective'), sub: `${name(roleOpts, o.roleId)} · ${domainName(taxonomy, o.domainId)}`, tags: <><span className={`tag ${o.priority === 'critical' ? 'warn' : 'neutral'}`}>{PRIORITY_NAMES[o.priority]}</span>{o.mandatory && <span className="tag">Mandatory</span>}{!o.criterion.trim() && <span className="tag warn"><Icon name="warn" /> No criterion</span>}{(init.scenarios ?? []).some(s => s.objectiveId === o.id) && <span className="tag neutral"><Icon name="file" /> {(init.scenarios ?? []).filter(s => s.objectiveId === o.id).length} scenario{(init.scenarios ?? []).filter(s => s.objectiveId === o.id).length === 1 ? '' : 's'}</span>}</> })}
+          card={o => ({ title: or(o.action, 'Unwritten objective'), sub: `${name(roleOpts, o.roleId)} · ${domainName(taxonomy, o.domainId)}`, tags: <><span className={`tag ${o.priority === 'critical' ? 'warn' : 'neutral'}`}>{PRIORITY_NAMES[o.priority]}</span>{o.mandatory && <span className="tag">Mandatory</span>}{!o.criterion.trim() && <span className="tag warn"><Icon name="warn" /> No criterion</span>}{(init.scenarios ?? []).some(s => s.objectiveId === o.id) && <span className="tag neutral"><Icon name="file" /> {(init.scenarios ?? []).filter(s => s.objectiveId === o.id).length} scenario{(init.scenarios ?? []).filter(s => s.objectiveId === o.id).length === 1 ? '' : 's'}</span>}</> })}
           form={(o, set) => <>
             <Text label="The person will be able to" required hint="An observable action on the task." multiline value={o.action} onChange={v => set(x => { x.action = v; })} />
             <Text label="Measured by" required hint="The criterion that shows it has been achieved." multiline rows={2} value={o.criterion} onChange={v => set(x => { x.criterion = v; })} />
@@ -450,7 +632,7 @@ export function StepEditor({ n, init, view, update }: { n: number; init: Initiat
     }
 
     case 9: return (
-      <Records<Intervention> ctx={ctx} kind="intervention" list="interventions" noun="learning mode" icon="layers" intro={<ArchStrip init={init} taxonomy={taxonomy} />}
+      <Records<Intervention> ctx={ctx} kind="intervention" list="interventions" noun="learning mode" icon="layers" needs={needs} intro={<ArchStrip init={init} taxonomy={taxonomy} />}
         blocked={need(init.objectives.length > 0, 'Write objectives in “Objectives” first.')}
         empty="For each objective, choose how it will be learned and how it will be assessed."
         make={() => ({ id: newId('iv'), objectiveId: (init.objectives.find(o => !init.interventions.some(x => x.objectiveId === o.id)) ?? init.objectives[0]).id, modality: 'elearning', assessment: '', rationale: '', dapCoverageId: null, fallbackModality: null })}
@@ -489,7 +671,7 @@ export function StepEditor({ n, init, view, update }: { n: number; init: Initiat
     );
 
     case 10: return (
-      <Records<Activity> ctx={ctx} kind="activity" list="activities" noun="activity" icon="book" tools={<><ImportButton ctx={ctx} kind="activities" /><ExportButton ctx={ctx} kind="activities" /></>} intro={<ArchStrip init={init} taxonomy={taxonomy} />}
+      <Records<Activity> ctx={ctx} kind="activity" list="activities" noun="activity" icon="book" needs={needs} tools={<><ImportButton ctx={ctx} kind="activities" /><ExportButton ctx={ctx} kind="activities" /></>} intro={<ArchStrip init={init} taxonomy={taxonomy} />}
         empty="Add the learning activities that deliver the chosen modes. Each activity names the objectives it serves."
         make={() => ({ id: newId('a'), title: '', type: 'elearning', level: 'awareness', roleIds: [], objectiveIds: [], durationMin: 15, assetUrl: '', language: 'English', owner: '', status: 'draft' })}
         card={a => ({ title: or(a.title, 'Untitled activity'), sub: `${MODALITY_NAMES[a.type]} · ${levelName(taxonomy, a.level)} · ${minutes(a.durationMin)}`, tags: <><span className={`tag ${a.status === 'ready' ? '' : 'neutral'}`}>{a.status === 'ready' ? 'Ready' : 'Draft'}</span>{a.objectiveIds.length === 0 ? <span className="tag warn"><Icon name="warn" /> No objective</span> : <span className="tag neutral">{a.objectiveIds.length} objective{a.objectiveIds.length === 1 ? '' : 's'}</span>}</> })}
@@ -517,17 +699,11 @@ export function StepEditor({ n, init, view, update }: { n: number; init: Initiat
       const cohortOpts: Opt[] = init.cohorts.map(c => [c.id, `${or(c.name, 'Unnamed cohort')} (${SEGMENT_NAMES[c.segment]})`]);
       const impactOpts: Opt[] = init.impacts.map(x => [x.id, short(or(x.barrier, x.description), 80)]);
       return (
-        <Records<Reinforcement> ctx={ctx} kind="reinforcement" list="reinforcement" noun="reinforcement action" icon="life"
+        <Records<Reinforcement> ctx={ctx} kind="reinforcement" list="reinforcement" noun="reinforcement action" icon="life" needs={needs}
           blocked={need(init.impacts.length > 0, 'Record change impacts in “Change assessment” first: reinforcement answers a barrier.')}
           empty="Plan what keeps the new way of working going after the learning: coaching, clinics, prompts and who owns them."
           make={() => ({ id: newId('rf'), impactId: (open[0] ?? init.impacts[0]).id, cohortId: null, intervention: '', owner: '', timing: '', channel: '', indicator: '', exception: '' })}
-          extra={add => open.length > 0 && (
-            <div className="alert warn" role="status"><Icon name="warn" /><div><b>{open.length} high-priority barrier{open.length === 1 ? ' is' : 's are'} not addressed</b>
-              <ul className="gap-list">{open.map(x => <li key={x.id}><span>{x.barrier}</span>
-                <button className="btn btn-outline btn-sm" type="button" onClick={() => add({ id: newId('rf'), impactId: x.id, cohortId: null, intervention: '', owner: '', timing: '', channel: '', indicator: '', exception: '' })}><Icon name="plus" /> Plan reinforcement</button></li>)}</ul>
-            </div></div>
-          )}
-          card={r => ({ title: or(short(r.intervention || (r.exception && `Exception: ${r.exception}`)), 'Unplanned action'), sub: `Barrier: ${name(impactOpts, r.impactId)}`, tags: <>{r.owner && <span className="tag neutral">{r.owner}</span>}{r.exception.trim() && !r.intervention.trim() && <span className="tag warn">Recorded exception</span>}</> })}
+          card={r => ({ title: or(r.intervention || (r.exception && `Exception: ${r.exception}`), 'Unplanned action'), sub: `Barrier: ${name(impactOpts, r.impactId)}`, tags: <>{r.owner && <span className="tag neutral">{r.owner}</span>}{r.exception.trim() && !r.intervention.trim() && <span className="tag warn">Recorded exception</span>}</> })}
           form={(r, set) => <>
             <Select label="Barrier it answers" value={r.impactId} options={impactOpts} onChange={v => set(x => { x.impactId = v; })} />
             <Select label="Adoption cohort" hint="Optional. Cohort evidence shapes support only; it never changes a capability target." value={r.cohortId ?? ''} options={[['', 'All cohorts'], ...cohortOpts]} onChange={v => set(x => { x.cohortId = v || null; })} />
@@ -549,21 +725,12 @@ export function StepEditor({ n, init, view, update }: { n: number; init: Initiat
       const open = init.objectives.filter(o => o.priority === 'critical' && !init.evidenceDesign.some(e => e.objectiveId === o.id && e.rubric.trim() && e.collector.trim()));
       const blank = (objectiveId: string): EvidenceDesign => ({ id: newId('ed'), objectiveId, assessment: '', rubric: '', threshold: '', artifact: '', timing: '', collector: '' });
       return (
-        <Records<EvidenceDesign> ctx={ctx} kind="evidenceDesign" list="evidenceDesign" noun="evidence design" icon="shield"
+        <Records<EvidenceDesign> ctx={ctx} kind="evidenceDesign" list="evidenceDesign" noun="evidence design" icon="shield" needs={needs}
           blocked={need(init.objectives.length > 0, 'Write objectives in “Objectives” first.')}
           intro={<div className="alert info" role="note"><Icon name="info" /><div><b>This defines how readiness will be assessed</b>It records the assessment, rubric, threshold and who collects the evidence. It does not hold results and never reports that readiness has been achieved.</div></div>}
           empty="For each critical objective, define the evidence that would demonstrate readiness."
           make={() => blank((open[0] ?? init.objectives[0]).id)}
-          extra={add => open.length > 0 && (
-            <div className="alert warn" role="status"><Icon name="warn" /><div><b>{open.length} critical objective{open.length === 1 ? ' has' : 's have'} no evidence design with a rubric and an owner</b>
-              <ul className="gap-list">{open.map(o => {
-                const existing = init.evidenceDesign.some(e => e.objectiveId === o.id);
-                return <li key={o.id}><span>{short(o.action, 90)}</span>{existing ? <span className="body-sm faint">Started: add the rubric and who collects it.</span>
-                  : <button className="btn btn-outline btn-sm" type="button" onClick={() => add(blank(o.id))}><Icon name="plus" /> Design the evidence</button>}</li>;
-              })}</ul>
-            </div></div>
-          )}
-          card={e => ({ title: or(short(e.assessment), 'Undefined assessment'), sub: name(objOpts, e.objectiveId), tags: <>{e.collector && <span className="tag neutral">{e.collector}</span>}{(!e.rubric.trim() || !e.collector.trim()) && <span className="tag warn"><Icon name="warn" /> Rubric or owner missing</span>}</> })}
+          card={e => ({ title: or(e.assessment, 'Undefined assessment'), sub: name(objOpts, e.objectiveId), tags: <>{e.collector && <span className="tag neutral">{e.collector}</span>}{(!e.rubric.trim() || !e.collector.trim()) && <span className="tag warn"><Icon name="warn" /> Rubric or owner missing</span>}</> })}
           form={(e, set) => <>
             <Select label="Objective" value={e.objectiveId} options={objOpts} onChange={v => set(x => { x.objectiveId = v; })} />
             <Text label="Assessment" hint="What the person does to show the objective is met." multiline rows={2} value={e.assessment} onChange={v => set(x => { x.assessment = v; })} />

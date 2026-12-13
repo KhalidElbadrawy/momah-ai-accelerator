@@ -86,18 +86,30 @@ export function Multi({ label, hint, values, onChange, options }: Base & { value
 
 // A panel that slides in from the side for editing one thing. Escape closes it, focus moves into
 // it when it opens and back to where it came from when it closes.
-export function Drawer({ open, title, kicker, onClose, children, footer, wide = false }: { open: boolean; title: string; kicker?: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
+//   nav     optional: where this item sits in its list, with a way to the one before and after, so a
+//           list can be worked through without closing the panel. A missing handler disables its arrow.
+//   status  optional: a short line beside the footer buttons, for example that changes are saved.
+export interface DrawerNav { index: number; total: number; noun?: string; onPrev?: () => void; onNext?: () => void }
+export function Drawer({ open, title, kicker, onClose, children, footer, wide = false, nav, status }: { open: boolean; title: string; kicker?: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean; nav?: DrawerNav; status?: ReactNode }) {
   const reduce = useReducedMotion();
   const panel = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null);
   const id = useId();
+  // Moving to another item starts it from the top.
+  const at = nav?.index;
+  useEffect(() => { if (body.current) body.current.scrollTop = 0; }, [at]);
+  // The close handler is read when Escape is pressed, not when the panel opens: a caller that passes
+  // a new function on every render must not make the panel take the focus back from a field.
+  const close = useRef(onClose);
+  useEffect(() => { close.current = onClose; });
   useEffect(() => {
     if (!open) return;
     const before = document.activeElement as HTMLElement | null;
     panel.current?.focus();
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); close.current(); } };
     document.addEventListener('keydown', key);
     return () => { document.removeEventListener('keydown', key); before?.focus?.(); };
-  }, [open, onClose]);
+  }, [open]);
   // Rendered at the end of <body>: the page content sits in an animated container, which would
   // otherwise trap a fixed panel underneath the sticky header.
   return createPortal(
@@ -114,8 +126,15 @@ export function Drawer({ open, title, kicker, onClose, children, footer, wide = 
               <div>{kicker && <span className="caption faint">{kicker}</span>}<h2 className="heading-sm" id={id}>{title}</h2></div>
               <button className="btn btn-ghost btn-sm icon-btn" type="button" onClick={onClose} aria-label="Close panel"><Icon name="x" /></button>
             </div>
-            <div className="drawer-body">{children}</div>
-            {footer && <div className="drawer-foot">{footer}</div>}
+            {nav && nav.total > 1 && (
+              <div className="drawer-nav" role="group" aria-label={`Move between ${nav.noun ?? 'item'}s`}>
+                <button className="btn btn-outline btn-sm" type="button" disabled={!nav.onPrev} onClick={nav.onPrev}><Icon name="back" flip /> Previous<span className="sr-only"> {nav.noun ?? 'item'}</span></button>
+                <span className="caption" aria-live="polite">{nav.index + 1} of {nav.total}</span>
+                <button className="btn btn-outline btn-sm" type="button" disabled={!nav.onNext} onClick={nav.onNext}>Next<span className="sr-only"> {nav.noun ?? 'item'}</span> <Icon name="arrow" flip /></button>
+              </div>
+            )}
+            <div className="drawer-body" ref={body}>{children}</div>
+            {(footer || status) && <div className="drawer-foot">{footer}{status && <span className="drawer-status">{status}</span>}</div>}
           </motion.div>
         </>
       )}
