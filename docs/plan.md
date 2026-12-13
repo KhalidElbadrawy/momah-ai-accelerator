@@ -576,7 +576,7 @@ All of it is synthetic and labelled so. People are roles; no personal names are 
 
 - Current levels come from evidence only. Some cells stay Unknown and lead to a diagnostic.
 - Persona mix per group, from the pulse survey (Skeptics / Learners / Practitioners / Role models): Officers in the pilot, 34 of 40 answered, 30/45/20/5; other officers not assessed; Senior Reviewers, 21 of 25, 50/30/20/0; Section Heads, 15 of 18, 20/40/30/10; Administrators not reported because the group is too small; Directors not surveyed.
-- About 12 objectives and 30 activities, with foundation activities shared between roles.
+- 19 objectives and 36 activities, with foundation activities shared between roles (every gap has an objective).
 - Five complete journeys: Officer about 3.5 hours, Senior Reviewer about 3, Section Head about 2, Administrator about 4, Director about 1. They include a fast track, support tracks, and one guided walkthrough that is blocked with a lab as its alternative.
 - Reinforcement, and the readiness evidence design.
 - Design review: "Returned for changes", then "Approved". Package version 1 generated, then one change made so it shows as out of date.
