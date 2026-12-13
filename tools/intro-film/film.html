@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Film</title>
+<style>
+  :root { --light: #f7f9f8; --dark: #012b2a; --acc: #88b925; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--light); }
+  body { font-family: "Inter Display", "Inter", sans-serif; color: var(--dark); position: relative; }
+  .layer { position: absolute; inset: 0; }
+  #dark { background: var(--dark); clip-path: circle(0px at 0 0); }
+  .sc { position: absolute; inset: 0; opacity: 0; }
+  .on-dark { color: var(--light); }
+  .grey { opacity: .55; font-weight: 400; }
+  b, .bold { font-weight: 800; }
+  .disp { font-weight: 800; letter-spacing: -.04em; line-height: 1; white-space: nowrap; }
+  .i { position: relative; display: inline-block; }
+  .i .tt { position: absolute; left: 50%; top: .095em; width: .19em; height: .19em; margin-left: -.095em; border-radius: 50%; background: currentColor; opacity: 0; }
+  .stop { display: inline-block; width: .19em; height: .19em; margin-left: .045em; border-radius: 50%; }
+  /* hook */
+  #hook .num { position: absolute; left: 0; right: 0; top: 150px; text-align: center; font-size: 520px; }
+  #hook .lab { position: absolute; left: 0; right: 0; top: 690px; text-align: center; font-size: 46px; line-height: 58px; letter-spacing: -.01em; }
+  #ticks { position: absolute; left: 0; right: 0; top: 900px; height: 40px; }
+  #ticks i { position: absolute; top: 12px; width: 16px; height: 16px; border-radius: 50%; background: var(--dark); opacity: .2; }
+  /* hello */
+  #hello1 .disp { position: absolute; left: 0; right: 0; top: 370px; text-align: center; font-size: 330px; }
+  .name { position: absolute; left: 250px; top: 330px; }
+  .name .sm { font-size: 44px; margin-bottom: 26px; }
+  .name .disp { font-size: 136px; line-height: 1.04; }
+  .name .tag { font-size: 40px; margin-top: 40px; letter-spacing: -.01em; }
+  .name .fine { font-size: 27px; margin-top: 18px; }
+  /* chapters */
+  .head { position: absolute; left: 90px; top: 78px; transform-origin: 0 0; }
+  .head .sm { font-size: 30px; line-height: 38px; }
+  .head .kw { font-size: 92px; margin: 2px 0 12px; width: fit-content; }
+  .head .sub { font-size: 27px; line-height: 36px; max-width: 520px; white-space: normal; }
+  .card { position: absolute; left: 690px; top: 236px; width: 1150px; height: 719px; border-radius: 22px; overflow: hidden; background: #fff; box-shadow: 0 0 0 1px #012b2a26, 0 40px 80px -30px #012b2a66; }
+  .on-dark .card { box-shadow: 0 0 0 1px #f7f9f838, 0 40px 90px -30px #000; }
+  .card img, .card canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top left; transform-origin: 30% 40%; }
+  .cap { position: absolute; left: 90px; top: 800px; }
+  .cap .big { font-size: 54px; font-weight: 800; letter-spacing: -.03em; line-height: 64px; }
+  .cap .sm { font-size: 27px; margin-top: 8px; }
+  /* escalation and resolve */
+  #grid { position: absolute; inset: 0; }
+  #esc .n { position: absolute; left: 110px; top: 90px; font-size: 250px; }
+  #esc .l { position: absolute; left: 122px; top: 350px; font-size: 44px; }
+  #esc .f { position: absolute; left: 122px; top: 414px; font-size: 27px; }
+  #res .claim { position: absolute; left: 0; right: 0; top: 808px; text-align: center; font-size: 76px; }
+  #res .ask { position: absolute; left: 0; right: 0; top: 916px; text-align: center; font-size: 40px; }
+  #dot { position: absolute; left: 0; top: 0; width: 2px; height: 2px; }
+  #dot i { position: absolute; border-radius: 50%; background: var(--acc); }
+  #ring { position: absolute; border-radius: 50%; border: 4px solid var(--acc); opacity: 0; }
+</style></head>
+<body>
+<div class="layer" id="dark"></div>
+
+<div class="sc" id="hook">
+  <div class="num disp">15</div>
+  <div class="lab"><b>steps</b> <span class="grey">from an AI solution<br>to a learning journey people can follow</span></div>
+  <div id="ticks"></div>
+</div>
+
+<div class="sc" id="hello1"><div class="disp">Th<span class="i" id="a-hello">ı<span class="tt"></span></span>s is</div></div>
+
+<div class="sc" id="hello2">
+  <div class="name">
+    <div class="sm grey">This is the</div>
+    <div class="disp">AI Capability &amp;<br>Adoption Accelerator<span class="stop" id="a-name"></span></div>
+    <div class="tag grey">A design studio for municipal work</div>
+  </div>
+</div>
+
+<div class="sc ch" id="c1">
+  <div class="head"><div class="sm grey">It maps</div><div class="kw disp"><span class="i">ı<span class="tt"></span></span>mpact</div><div class="sub grey">The tasks and roles an AI solution changes</div></div>
+  <div class="card"><img class="A" src="shots/a1.png"><img class="B" src="shots/a2.png"></div>
+  <div class="cap"><div class="big"><span class="cnt" data-to="5">5</span> tasks · <span class="cnt" data-to="2">2</span> roles</div><div class="sm grey">in the demonstration design</div></div>
+</div>
+
+<div class="sc ch on-dark" id="c2">
+  <div class="head"><div class="sm grey">It designs</div><div class="kw disp"><span class="i">ȷ<span class="tt" style="top:.085em;margin-left:-.06em"></span></span>ourneys</div><div class="sub grey">Learn, practise, support on the job</div></div>
+  <div class="card"><img class="A" src="shots/b1.png"><img class="B" src="shots/b2.png"></div>
+  <div class="cap"><div class="big"><span class="cnt" data-to="5">5</span> milestones<br><span class="cnt" data-to="15">15</span> items</div><div class="sm grey">in one role’s journey</div></div>
+</div>
+
+<div class="sc ch on-dark" id="c3">
+  <div class="head"><div class="sm grey">It runs</div><div class="kw disp">product<span class="i">ı<span class="tt"></span></span>on</div><div class="sub grey">Six AI agents build the assets in a virtual office</div></div>
+  <div class="card"><canvas class="A" width="1150" height="611" style="height:auto;top:54px"></canvas></div>
+  <div class="cap"><div class="big"><span class="cnt" data-to="6">6</span> agents<br><span class="cnt" data-to="27">27</span> assets</div><div class="sm grey">people sign off every one</div></div>
+</div>
+
+<div class="sc on-dark" id="esc">
+  <canvas id="grid" width="1920" height="1080"></canvas>
+  <div class="n disp" id="esc-n">5</div>
+  <div class="l bold" id="esc-l">tasks changed</div>
+  <div class="f grey">in the demonstration design</div>
+</div>
+
+<div class="sc on-dark" id="res">
+  <div class="claim disp">From impact to evidence of readiness</div>
+  <div class="ask grey">Start with one AI solution. Design it for every role it touches.</div>
+</div>
+
+<div class="sc on-dark" id="sign">
+  <div class="name" style="top:300px">
+    <div class="disp">AI Capability &amp;<br>Adoption Accelerator<span class="stop" id="a-sign"></span></div>
+    <div class="tag">Impact · Capability · Journeys · Evidence</div>
+    <div class="fine grey">Demonstration build · synthetic sample data</div>
+  </div>
+</div>
+
+<div id="dot"><i></i><span id="ring"></span></div>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const c01 = p => Math.max(0, Math.min(1, p)), seg = (t, a, b) => c01((t - a) / (b - a));
+const eo = p => 1 - Math.pow(1 - p, 3), ei = p => p * p * p, eio = p => p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+const back = p => { const c = 1.9; return 1 + (c + 1) * Math.pow(p - 1, 3) + c * Math.pow(p - 1, 2); };
+const lerp = (a, b, p) => a + (b - a) * p;
+const END = 43;
+const C = [{ id: 'c1', s: 7.5 }, { id: 'c2', s: 14.5 }, { id: 'c3', s: 21.5 }];
+const ESC = 28.5, RES = 32.5, SIGN = 36.5, LOOP = 40;
+
+/** Text that arrives sharp from a blur with a small rise, and leaves faster than it came. */
+function show(el, t, a, b, o = {}) {
+  const p = eo(seg(t, a, a + (o.dur || .45))), q = b == null ? 0 : ei(seg(t, b - .28, b));
+  el.style.opacity = (p * (1 - q) * (o.max || 1)).toFixed(3);
+  el.style.transform = `translateY(${((1 - p) * (o.y ?? 44) - q * 26).toFixed(1)}px)`;
+  el.style.filter = `blur(${((1 - p) * 16 + q * 12).toFixed(1)}px)`;
+}
+const vis = (el, v) => { el.style.opacity = v ? 1 : 0; };
+
+/* ---------- build ---------- */
+const TICKS = 15, tickX = i => 960 - 7 * 62 + i * 62;
+for (let i = 0; i < TICKS; i++) { const e = document.createElement('i'); e.style.left = tickX(i) - 8 + 'px'; $('#ticks').append(e); }
+const tickEls = $$('#ticks i');
+
+const center = el => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, r: r.width / 2 }; };
+const A = {};
+function measure() {
+  $$('.sc').forEach(s => { s.style.opacity = 1; });
+  A.tick = i => ({ x: tickX(i), y: 920, r: 15 });
+  A.hello = center($('#a-hello .tt')); A.name = center($('#a-name')); A.sign = center($('#a-sign'));
+  for (const c of C) {
+    const sc = $('#' + c.id), head = $('.head', sc), kw = $('.kw', sc), tt = $('.tt', sc);
+    c.sc = sc; c.head = head; c.card = $('.card', sc); c.cap = $('.cap', sc); c.tt = tt;
+    const hr = head.getBoundingClientRect(), kr = kw.getBoundingClientRect();
+    c.K = Math.min(3.3, 1240 / kr.width);
+    // Big state: the keyword's box centred a little above the middle of the frame.
+    c.tx = 960 - (hr.left + c.K * (kr.left + kr.width / 2 - hr.left));
+    c.ty = 500 - (hr.top + c.K * (kr.top + kr.height / 2 - hr.top));
+    c.dock = center(tt);
+    c.big = { x: hr.left + c.tx + c.K * (c.dock.x - hr.left), y: hr.top + c.ty + c.K * (c.dock.y - hr.top), r: c.dock.r * c.K };
+    const cr = c.card.getBoundingClientRect();
+    c.at = (fx, fy) => ({ x: cr.left + fx * cr.width, y: cr.top + fy * cr.height, r: 13 });
+  }
+  $$('.sc').forEach(s => { s.style.opacity = 0; });
+}
+
+/* ---------- the dot's path ---------- */
+let K = [];
+function buildDot() {
+  const k = (t, p, o = {}) => K.push({ t, ...p, ...o });
+  k(0, A.tick(0));
+  for (let i = 1; i < TICKS; i++) { const t = .35 + i * .2; k(t - .15, A.tick(i - 1)); k(t, A.tick(i), { arc: 26 }); }
+  k(3.35, A.tick(14)); k(4.05, A.hello, { arc: 120, land: 1 });
+  k(5.25, A.hello); k(5.9, A.name, { arc: 60, land: 1 });
+  let prev = A.name, pt = 7.15;
+  const targets = {
+    c1: [[.115, .61], [.115, .76], [.10, .79], [.10, .94]],
+    c2: [[.045, .46], [.32, .46], [.30, .84], [.485, .84]],
+    c3: [[.305, .30], [.505, .30], [.305, .70], [.705, .30]],
+  };
+  for (const c of C) {
+    const s = c.s, T = targets[c.id];
+    k(pt, prev); k(s + .42, c.big, { arc: 90, land: 1 });
+    k(s + 1.3, c.big); k(s + 1.9, c.dock);
+    k(s + 2.15, c.dock); k(s + 2.75, c.at(...T[0]), { arc: 40, land: 1, ping: 1 });
+    k(s + 3.25, c.at(...T[0])); k(s + 3.7, c.at(...T[1]), { ping: 1 });
+    k(s + 4.5, c.at(...T[1])); k(s + 5.0, c.at(...T[2]), { ping: 1 });
+    k(s + 5.55, c.at(...T[2])); k(s + 6.0, c.at(...T[3]), { ping: 1 });
+    prev = c.at(...T[3]); pt = s + 6.65;
+  }
+  k(pt, prev); k(ESC + .45, { x: CELL0.x, y: CELL0.y, r: 15 }, { arc: 70, land: 1 });
+  k(RES + .1, { x: CELL0.x, y: CELL0.y, r: 15 }); k(RES + .9, BEACON, { arc: 40, land: 1 });
+  k(SIGN, BEACON); k(SIGN + .75, A.sign, { arc: 80, land: 1 });
+  k(LOOP + .2, A.sign); k(LOOP + 1.0, A.tick(0), { arc: 110, land: 1 });
+  k(END, A.tick(0));
+}
+function dotAt(t) {
+  let i = 0; while (i < K.length - 2 && t >= K[i + 1].t) i++;
+  const a = K[i], b = K[i + 1], raw = seg(t, a.t, b.t), p = eio(raw);
+  const pos = { x: lerp(a.x, b.x, p), y: lerp(a.y, b.y, p) - Math.sin(Math.PI * p) * (b.arc || 0), r: lerp(a.r, b.r, p) };
+  // A small overshoot when it lands, and a stretch while it travels.
+  const since = t - b.t; let sq = 1 + Math.sin(Math.PI * raw) * .12 * (b.arc ? 1 : 0);
+  pos.sx = 1 / sq; pos.sy = sq;
+  if (b.land && raw >= 1 && since < .3) { const w = Math.sin(since / .3 * Math.PI) * .22 * (1 - since / .3); pos.sx = 1 + w; pos.sy = 1 - w; }
+  let ping = 0, j = i + 1; if (K[j].ping && raw >= 1) ping = t - K[j].t; if (a.ping && raw < 1 && t - a.t < .6) ping = t - a.t;
+  pos.ping = ping; return pos;
+}
+
+/* ---------- the dot grid ---------- */
+const G = 40, COLS = 48, ROWS = 27, cells = [];
+for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) cells.push({ c, r, x: c * G + G / 2, y: r * G + G / 2 });
+// The first cells are a tidy block in the middle, so the small counts read as rows of dots.
+const blockOrder = []; for (let r = 0; r < 3; r++) for (let c = 0; c < 9; c++) blockOrder.push((12 + r) * COLS + 20 + c);
+const inBlock = new Set(blockOrder), mid = cells[13 * COLS + 24];
+const rest = cells.map((_, i) => i).filter(i => !inBlock.has(i)).sort((a, b) => Math.hypot(cells[a].x - mid.x, cells[a].y - mid.y) - Math.hypot(cells[b].x - mid.x, cells[b].y - mid.y));
+const order = [...blockOrder, ...rest]; order.forEach((ci, n) => { cells[ci].n = n; });
+const CELL0 = cells[blockOrder[0]];
+// A skyline: [first column, last column, top row]. The ground is row 17.
+const SKY = [[9, 11, 12], [12, 14, 8], [15, 16, 11], [17, 20, 5], [21, 22, 9], [23, 25, 3], [26, 27, 10], [28, 31, 6], [32, 33, 12], [34, 36, 8], [37, 38, 13]];
+const GROUND = 17;
+cells.forEach(k => { k.sky = SKY.some(([a, b, top]) => k.c >= a && k.c <= b && k.r >= top && k.r <= GROUND) || (k.r === GROUND + 1 && k.c >= 7 && k.c <= 40); });
+const BEACON = { x: 24 * G + G / 2, y: 1 * G + G / 2 + 20, r: 17 };
+const gctx = $('#grid').getContext('2d');
+function drawGrid(t) {
+  gctx.clearRect(0, 0, 1920, 1080);
+  if (t < ESC || t > SIGN + .8) return;
+  const steps = [[ESC + .45, 5], [ESC + 1.35, 18], [ESC + 2.25, 27]];
+  let n = 0; for (const [at, v] of steps) if (t >= at) n = v;
+  const fill = seg(t, ESC + 3.05, ESC + 4); if (fill > 0) n = Math.round(27 * Math.pow(cells.length / 27, eio(fill)));
+  const morph = eio(seg(t, RES, RES + 1)), out = ei(seg(t, SIGN - .1, SIGN + .6));
+  gctx.fillStyle = '#f7f9f8';
+  for (const k of cells) {
+    if (k.n === 0 || k.n >= n) continue;
+    let born = 1;
+    for (const [at, v] of steps) if (k.n < v) { born = back(seg(t, at + (k.n % 9) * .02, at + .3 + (k.n % 9) * .02)); break; }
+    const base = lerp(12, 9, fill), target = k.sky ? 16 : (k.r > GROUND + 1 ? 0 : 2.2);
+    const r = lerp(base, target, morph) * Math.max(0, born) * (1 - out);
+    if (r <= .2) continue;
+    gctx.globalAlpha = k.sky || morph < .5 ? 1 : .5;
+    gctx.beginPath(); gctx.arc(k.x, k.y, r, 0, 7); gctx.fill();
+  }
+  gctx.globalAlpha = 1;
+}
+
+/* ---------- office frames ---------- */
+const OFFICE = []; const OFFICE_N = 195;
+const officeCtx = $('#c3 canvas').getContext('2d');
+let lastOffice = -1;
+
+/* ---------- one frame ---------- */
+const dotEl = $('#dot i'), ring = $('#ring'), darkEl = $('#dark');
+function render(t) {
+  t = Math.max(0, Math.min(END, t));
+  const d = dotAt(t);
+
+  // Hook: there from the first frame, gone by the hello, back for the loop.
+  const hook = $('#hook');
+  if (t < 5) { const q = ei(seg(t, 3.5, 3.95)); hook.style.opacity = 1 - q; hook.style.filter = `blur(${q * 14}px)`; hook.style.transform = `translateY(${-q * 30}px)`; }
+  else show(hook, t, LOOP + .95, null, { dur: .6 });
+  tickEls.forEach((e, i) => { e.style.opacity = t < 5 && t > .2 + i * .2 && i > 0 ? .75 : .2; });
+
+  show($('#hello1'), t, 3.75, 5.4);
+  show($('#hello2'), t, 5.3, 7.45);
+
+  for (const c of C) {
+    const u = t - c.s, on = u > -.2 && u < 7.3;
+    c.sc.style.opacity = on ? 1 : 0; if (!on) continue;
+    const p = eio(seg(u, 1.3, 1.9)), K2 = lerp(c.K, 1, p);
+    show(c.head, t, c.s, c.s + 6.95);
+    c.head.style.transform += ` translate(${(c.tx * (1 - p)).toFixed(1)}px, ${(c.ty * (1 - p)).toFixed(1)}px) scale(${K2.toFixed(4)})`;
+    c.head.firstElementChild.style.transformOrigin = '0 100%';
+    $('.sub', c.head).style.opacity = .55 * eo(seg(u, 1.7, 2.2));
+    c.tt.style.opacity = seg(u, 2.2, 2.5);                       // a plain tittle takes over when the dot leaves
+    show(c.card, t, c.s + 1.75, c.s + 6.85, { y: 70, dur: .6 });
+    const A1 = $('.A', c.card), B1 = $('.B', c.card), z = 1 + .05 * seg(u, 1.7, 7);
+    A1.style.transform = `scale(${z})`;
+    if (B1) { const x = seg(u, 4.2, 4.7); B1.style.opacity = x; B1.style.filter = `blur(${(1 - x) * 10}px)`; A1.style.filter = `blur(${x * 10}px)`; B1.style.transform = `scale(${z})`; }
+    show(c.cap, t, c.s + 2.6, c.s + 6.8, { y: 30 });
+    $$('.cnt', c.cap).forEach((e, i) => { const to = +e.dataset.to; e.textContent = Math.round(to * seg(u, 2.7 + i * .25, 3.6 + i * .25)); });
+    if (c.id === 'c3') { const f = Math.min(OFFICE_N - 1, Math.max(0, Math.floor(seg(u, 1.6, 7) * (OFFICE_N - 1)))); if (f !== lastOffice && OFFICE[f]) { officeCtx.drawImage(OFFICE[f], 0, 0, 1150, 611); lastOffice = f; } }
+  }
+
+  // The frame turns dark from the dot outwards on the second chapter, and folds back into the dot for the loop.
+  const grow = eio(seg(t, C[1].s - .25, C[1].s + .55)), fold = eio(seg(t, LOOP + .35, LOOP + 1.05));
+  darkEl.style.clipPath = `circle(${(2300 * grow * (1 - fold)).toFixed(1)}px at ${d.x.toFixed(1)}px ${d.y.toFixed(1)}px)`;
+
+  const esc = $('#esc'); vis(esc, t >= ESC - .1 && t < SIGN + .9); drawGrid(t);
+  const labels = [[ESC + .45, '5', 'tasks changed'], [ESC + 1.35, '18', 'activities'], [ESC + 2.25, '27', 'learning assets']];
+  let cur = labels[0]; for (const l of labels) if (t >= l[0]) cur = l;
+  const from = cur === labels[0] ? 0 : +labels[labels.indexOf(cur) - 1][1];
+  $('#esc-n').textContent = Math.round(lerp(from, +cur[1], eo(seg(t, cur[0], cur[0] + .45)))); $('#esc-l').textContent = cur[2];
+  for (const e of [$('#esc-n'), $('#esc-l'), $('#esc .f')]) show(e, t, ESC + .3, ESC + 3.2, { max: e.classList.contains('grey') ? .55 : 1 });
+
+  vis($('#res'), t >= RES && t < SIGN + .3);
+  show($('#res .claim'), t, RES + 1.0, SIGN + .05);
+  show($('#res .ask'), t, RES + 1.9, SIGN + .05, { max: .6 });
+
+  const sign = $('#sign'); vis(sign, t >= SIGN && t < LOOP + .6);
+  const sn = $('.name', sign).children;
+  show(sn[0], t, SIGN + .55, LOOP + .3); show(sn[1], t, SIGN + .9, LOOP + .3); show(sn[2], t, SIGN + 1.2, LOOP + .3, { max: .55 });
+
+  dotEl.style.cssText = `width:${(d.r * 2).toFixed(1)}px;height:${(d.r * 2).toFixed(1)}px;left:${(d.x - d.r).toFixed(1)}px;top:${(d.y - d.r).toFixed(1)}px;transform:scale(${d.sx.toFixed(3)},${d.sy.toFixed(3)})`;
+  const pg = d.ping > 0 && d.ping < .7 ? d.ping / .7 : 0, rr = d.r + 6 + pg * 34;
+  ring.style.cssText = `width:${rr * 2}px;height:${rr * 2}px;left:${d.x - rr}px;top:${d.y - rr}px;opacity:${pg ? (1 - pg) * .9 : 0}`;
+}
+
+window.ready = (async () => {
+  await document.fonts.ready;
+  await Promise.all($$('img').map(i => i.decode().catch(() => {})));
+  await Promise.all(Array.from({ length: OFFICE_N }, (_, i) => new Promise(res => { const im = new Image(); im.onload = () => { OFFICE[i] = im; res(); }; im.onerror = res; im.src = `office/f${String(i + 1).padStart(3, '0')}.jpg`; })));
+  measure(); buildDot(); render(0); return END;
+})();
+window.render = render;
+if (location.hash === '#play') window.ready.then(() => { const t0 = performance.now(); (function f() { render(((performance.now() - t0) / 1000) % END); requestAnimationFrame(f); })(); });
+</script>
+</body></html>

@@ -1,4 +1,5 @@
 // Home: what the tool does, with Start and Continue immediately visible.
+import { introFilm } from '../media.ts';
 import { HeroCity } from '../components/HeroCity';
 import { Link } from 'react-router-dom';
 import { Icon, type IconName } from '../components/Icon.tsx';
@@ -113,15 +114,13 @@ export function Home() {
       <section className="section band-dark">
         <div className="wrap split">
           <div data-reveal>
-            <span className="kicker">Two-minute tour</span>
+            <span className="kicker">43-second tour</span>
             <h2 className="heading-xl">Introduction video</h2>
-            <p>A short walk through the studio, from choosing an AI solution to handing over the design.</p>
+            <p>A short film of what the studio does: it maps the impact of an AI solution, designs a journey for each role, and runs the production of the learning assets.</p>
+            <p className="body-sm">The film has no sound. Every figure in it comes from the demonstration design.</p>
           </div>
-          <div className="video-slot" role="img" aria-label="Placeholder for the introduction video" data-reveal>
-            <span className="play"><Icon name="play" /></span>
-            <b className="label">The introduction video is not ready yet</b>
-            <span className="body-sm">It will play here once it has been produced.</span>
-          </div>
+          <video className="video-frame" src={introFilm.src} poster={introFilm.poster} controls playsInline preload="metadata" data-reveal
+            aria-label="Introduction video, 43 seconds, no sound. It opens on the number 15, for the fifteen steps from an AI solution to a learning journey. Three chapters follow, each over screens of the studio: it maps impact, it designs journeys, and it runs production with six AI agents. It closes on the name of the studio." />
         </div>
       </section>
 

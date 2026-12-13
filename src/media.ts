@@ -27,6 +27,8 @@ export const imageUrl = (key: string | undefined | null): string | null => !key 
 export const modalityCover = (m: Modality | undefined): string => images[MODALITY_COVER[m ?? 'elearning']];
 export const rafeeqImage = images['rafeeq'];
 export const pathFilm = { src: video['path'], poster: images['path-poster'] };
+// The introduction film on the landing page: type and shapes over stills of the studio itself.
+export const introFilm = { src: video['intro'], poster: images['intro-poster'] };
 export const isClip = (key: string | undefined | null): boolean => !!key && key.startsWith('media:v');
 // The authoring engine team: one illustrated character per agent, each at a desk.
 export const teamImage = (agent: string): string => images[`team-${agent}`];
