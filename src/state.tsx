@@ -77,8 +77,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const a = (settings as unknown as Row<AdoptionRecord>[]).find(r => r.id === ADOPTION_ID);
       setAdo(a ? { version: a.version, data: a.data } : { version: null, data: startingAdoption() });
       const u = (settings as unknown as Row<UserTypesRecord>[]).find(r => r.id === USER_TYPES_ID);
+      const types = (u?.data ?? startingUserTypes()).types;
       setUts(u ? { version: u.version, data: u.data } : { version: null, data: startingUserTypes() });
-      setStatus(st); setSolutions(sols); setInitiatives(inits); setDeleted(del);
+      // A solution saved before a type was renamed is shown with the current name; it is stored that way at its next save.
+      setStatus(st); setSolutions(sols.map(r => ({ ...r, data: alignSolution(r.data, types) ?? r.data }))); setInitiatives(inits); setDeleted(del);
     } catch (e) {
       setLoadError(errorMessage(e));
     } finally { setLoading(false); }

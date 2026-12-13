@@ -1,4 +1,4 @@
-// User types: the ministry-wide list of ways people use an AI solution (Operator, Reviewer and so
+// User types: the ministry-wide list of ways people use an AI solution (End User, Approver and so
 // on). The name and meaning of a type are defined once here. Each solution chooses the types that
 // apply to it and sets its own levels and journey outline for them.
 import type { Id, LevelId, Solution, UserType } from './model.ts';
@@ -9,13 +9,14 @@ export interface StandardUserType { id: Id; name: string; description: string; d
 export interface UserTypesRecord { id: typeof USER_TYPES_ID; name: string; types: StandardUserType[]; changedAt?: string }
 
 const norm = (s: string) => s.trim().toLowerCase();
-const slug = (s: string) => norm(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+// Earlier names of the starting types, so a solution saved with one is still recognised.
+const EARLIER = new Map(STARTER_USER_TYPES.map(u => [norm(u.was), u.id]));
 
-export const startingUserTypes = (): UserTypesRecord => ({ id: USER_TYPES_ID, name: 'User types', types: STARTER_USER_TYPES.map(u => ({ ...structuredClone(u), id: `ut-${slug(u.name)}` })) });
+export const startingUserTypes = (): UserTypesRecord => ({ id: USER_TYPES_ID, name: 'User types', types: STARTER_USER_TYPES.map(({ was: _was, ...u }) => structuredClone(u)) });
 
 // The standard type a solution's type stands for: by its link, or by name for one made before the list was shared.
 export function standardOf(u: Pick<UserType, 'name' | 'standardId'>, list: StandardUserType[]): StandardUserType | undefined {
-  return list.find(s => s.id === u.standardId) ?? list.find(s => norm(s.name) === norm(u.name));
+  return list.find(s => s.id === u.standardId) ?? list.find(s => norm(s.name) === norm(u.name)) ?? list.find(s => s.id === EARLIER.get(norm(u.name)));
 }
 
 // A standard type as a solution starts with it: same meaning, the ministry's starting levels.

@@ -18,10 +18,10 @@ export const PERMIT_SOLUTION: Solution = {
   planningNote: 'Expected adoption focus: Practitioners and Learners. This is a planning assumption, not evidence about any cohort.',
   synthetic: true,
   userTypes: [
-    { id: 'ut-operator', name: 'Operator', description: 'Uses the agent to review applications, case by case.',
+    { id: 'ut-operator', standardId: 'ut-operator', name: 'End User', description: 'An operator who uses the solution to carry out the task, case by case.',
       defaults: { 'ai-fundamentals': 'application', 'responsible-ai': 'application', 'ai-workflow': 'application', 'output-verification': 'application', 'ai-leadership': 'awareness' },
       milestones: ['Understand the agent and the rules', 'Review an application with the agent', 'Check, decide and escalate'] },
-    { id: 'ut-supervisor', name: 'Supervisor', description: 'Oversees officers who use the agent and decides escalated cases.',
+    { id: 'ut-supervisor', standardId: 'ut-supervisor', name: 'People Manager', description: 'A supervisor who oversees a team that uses the solution and leads them through the change.',
       defaults: { 'ai-fundamentals': 'application', 'responsible-ai': 'mastery', 'ai-workflow': 'awareness', 'output-verification': 'mastery', 'ai-leadership': 'advocacy' },
       milestones: ['Understand the agent and the rules', 'Oversee quality and risk', 'Lead the team through the change'] }
   ],

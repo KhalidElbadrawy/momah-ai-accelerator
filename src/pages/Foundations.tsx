@@ -7,7 +7,6 @@ import { Ready } from '../components/Layout.tsx';
 import { Stairs } from '../components/Architecture.tsx';
 import { useApp } from '../state.tsx';
 import { SEGMENT_IDS } from '../../shared/model.ts';
-import { standardOf } from '../../shared/userTypes.ts';
 import { Framework } from './Framework.tsx';
 import { Personas } from './Personas.tsx';
 import { HelpPage } from './Help.tsx';
@@ -54,7 +53,7 @@ function Overview() {
       list: taxonomy.levels.map((l, i) => `${i + 1}. ${l.name}`), scope: 'One framework for the whole ministry' },
     { to: '/foundations/user-types', icon: 'people', kicker: 'How a person uses the solution', title: 'User types',
       text: 'A user type says what someone does with an AI solution. It gives a role its starting level on each domain.',
-      list: userTypes.map(u => u.name), scope: 'One list for the ministry; each solution sets its own levels' },
+      list: userTypes.map(u => u.name), scope: 'One list for the whole ministry' },
     { to: '/foundations/personas', icon: 'life', kicker: 'How a person is meeting the change', title: 'Adoption personas',
       text: 'A persona says what support someone needs to adopt the solution. It comes from evidence, never from a job title.',
       list: SEGMENT_IDS.map(s => adoption.personas[s].name), scope: 'One set for the whole ministry' }
@@ -90,13 +89,13 @@ function Overview() {
 }
 
 function UserTypes() {
-  const { userTypes, solutions, taxonomy } = useApp();
+  const { userTypes, taxonomy } = useApp();
   const domains = taxonomy.domains.filter(d => !d.retired);
   const levelOf = (v: string | undefined) => v === 'excluded' ? { name: 'Not required', n: 0 } : v ? { name: taxonomy.levels.find(l => l.id === v)?.name ?? v, n: taxonomy.levels.findIndex(l => l.id === v) + 1 } : { name: 'Not set', n: 0 };
   return (
     <div className="wrap page fd">
       <div className="page-head">
-        <div><h1 className="heading-xl">User types</h1><p className="muted">The ways people use an AI solution. A type means the same thing on every solution. What changes from one solution to the next is the level a type needs on each capability domain.</p></div>
+        <div><h1 className="heading-xl">User types</h1><p className="muted">The ways people use an AI solution. A type means the same thing on every solution. The levels below are what the ministry expects of each type in general.</p></div>
         <Link className="btn btn-outline" to="/settings#user-types"><Icon name="settings" /> Edit in Settings</Link>
       </div>
       {userTypes.length === 0 ? (
@@ -104,25 +103,22 @@ function UserTypes() {
       ) : (
         <div className="stack">
           {userTypes.map(t => {
-            const on = solutions.map(s => ({ s: s.data, u: (s.data.userTypes ?? []).find(u => standardOf(u, userTypes)?.id === t.id) })).filter(x => x.u);
             return (
               <article className="card stack-sm" key={t.id} aria-labelledby={`fdu-${t.id}`}>
                 <div><h2 className="heading-md" id={`fdu-${t.id}`}>{t.name}</h2><p className="muted">{t.description || 'No description yet.'}</p></div>
                 <div className="table-scroll" tabIndex={0} role="region" aria-label={`Levels for ${t.name}`}>
                   <table className="list fd-levels">
-                    <thead><tr><th scope="col">Where</th>{domains.map(d => <th scope="col" key={d.id}>{d.name}</th>)}</tr></thead>
+                    <thead><tr><th scope="col"><span className="sr-only">Row</span></th>{domains.map(d => <th scope="col" key={d.id}>{d.name}</th>)}</tr></thead>
                     <tbody>
-                      <tr><th scope="row">Starting levels<small>before a solution adjusts them</small></th>{domains.map(d => { const l = levelOf(t.defaults[d.id]); return <td key={d.id}>{l.n > 0 && <Stairs value={l.n} />}<span>{l.name}</span></td>; })}</tr>
-                      {on.map(({ s, u }) => <tr key={s.id}><th scope="row">{s.name}<small>levels set on this solution</small></th>{domains.map(d => { const l = levelOf(u!.defaults[d.id]); return <td key={d.id}>{l.n > 0 && <Stairs value={l.n} />}<span>{l.name}</span></td>; })}</tr>)}
+                      <tr><th scope="row">Level expected</th>{domains.map(d => { const l = levelOf(t.defaults[d.id]); return <td key={d.id}>{l.n > 0 && <Stairs value={l.n} />}<span>{l.name}</span></td>; })}</tr>
                     </tbody>
                   </table>
                 </div>
-                {on.length === 0 && <p className="body-sm faint">No solution uses this type yet.</p>}
                 {t.milestones.length > 0 && <p className="body-sm muted"><b>Starting journey outline:</b> {t.milestones.join(' → ')}</p>}
               </article>
             );
           })}
-          <div className="alert info" role="note"><Icon name="info" /><div><b>A user type proposes, the tasks decide</b>The levels of a user type are where a role starts. In “Capability architecture” every level arrives to confirm, and the role's own tasks can raise or lower it.</div></div>
+          <div className="alert info" role="note"><Icon name="info" /><div><b>A user type proposes, the tasks decide</b>These levels are where a role starts. A solution can adjust them on its own profile. In “Capability architecture” every level arrives to confirm, and the role's own tasks can raise or lower it.</div></div>
         </div>
       )}
     </div>

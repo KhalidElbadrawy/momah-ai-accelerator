@@ -399,7 +399,7 @@ describe('capability framework and architecture', async () => {
     const init = permitLicensingInitiative();
     const pkg = handoffPackage(init, DEFAULT_TAXONOMY, { id: 'p', at: '2026-12-12T00:00:00Z', snapshotVersion: 1, recipient: '', caveats: [] }, { solution: PERMIT_SOLUTION });
     expect(pkg.capabilityArchitecture).toHaveLength(2);
-    expect(pkg.capabilityArchitecture[0].role.userType).toBe('Operator');
+    expect(pkg.capabilityArchitecture[0].role.userType).toBe('End User');
     expect(pkg.capabilityArchitecture[0].domains.every(x => x.expectedBehaviours.length > 0)).toBe(true);
     expect(Object.keys(pkg.capabilityFramework)).toHaveLength(5);
     expect(pkg.journeys[0].capabilityArchitecture).toHaveLength(5);

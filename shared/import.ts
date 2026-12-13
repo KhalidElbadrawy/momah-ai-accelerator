@@ -54,7 +54,7 @@ export const IMPORTS: Record<ImportKind, ImportDef> = {
       { key: 'frequency', label: 'Frequency', hint: 'How often the role performs the task.' },
       { key: 'decisionRights', label: 'Decision rights', hint: 'What the role may decide in this task.' }
     ],
-    example: [['Licensing Officer', 'Licensing', 'Pilot municipalities', 'Operator', 'Check application documents', 'Daily', 'Decides completeness']]
+    example: [['Licensing Officer', 'Licensing', 'Pilot municipalities', 'End User', 'Check application documents', 'Daily', 'Decides completeness']]
   },
   evidence: {
     noun: 'current capability record', plural: 'current capability', needs: 'roles',
@@ -103,7 +103,7 @@ export const IMPORTS: Record<ImportKind, ImportDef> = {
       { key: 'field', label: 'Field', required: true, hint: 'One of: Name, Sector, Owner, Purpose, Status, Rollout date, Planning note, Expected user, User type, Role.' },
       { key: 'value', label: 'Value', required: true, hint: 'For Role: name | function | user type. Repeat Expected user, User type and Role on their own rows.' }
     ],
-    example: [['Name', 'Permit & Licensing Agent'], ['Sector', 'Municipal services'], ['Owner', 'Licensing directorate'], ['Purpose', 'Drafts completeness checks for permit applications'], ['Status', 'Pilot'], ['Rollout date', '2027-03-01'], ['User type', 'Operator'], ['Role', 'Licensing Officer | Licensing | Operator']]
+    example: [['Name', 'Permit & Licensing Agent'], ['Sector', 'Municipal services'], ['Owner', 'Licensing directorate'], ['Purpose', 'Drafts completeness checks for permit applications'], ['Status', 'Pilot'], ['Rollout date', '2027-03-01'], ['User type', 'End User'], ['Role', 'Licensing Officer | Licensing | End User']]
   }
 };
 

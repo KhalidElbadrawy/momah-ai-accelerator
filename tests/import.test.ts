@@ -286,7 +286,7 @@ describe('the solution profile', () => {
   it('fills the form from Field and Value rows and leaves the purpose unconfirmed', () => {
     const rows = rowsOf('solution', [
       { field: 'Name', value: 'Permit Assistant' }, { field: 'Purpose', value: 'Drafts a first review' }, { field: 'Status', value: 'Pilot' },
-      { field: 'Rollout date', value: '01/03/2027' }, { field: 'User type', value: 'Reviewer' }, { field: 'Role', value: 'Licensing Officer | Licensing | Reviewer' },
+      { field: 'Rollout date', value: '01/03/2027' }, { field: 'User type', value: 'Approver' }, { field: 'Role', value: 'Licensing Officer | Licensing | Approver' },
       { field: 'Expected users', value: 'Officers; Managers' }, { field: 'Status', value: 'Soon' }, { field: 'Budget', value: '10' }, { field: 'Owner', value: '' }
     ]);
     const { patch, found, rejected } = planSolution(rows, makeId);

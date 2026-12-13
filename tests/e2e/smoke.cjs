@@ -57,8 +57,8 @@ const unfold = async (page, sel) => { const b = page.locator(sel).first(); await
     // User types, the capability architecture and the framework.
     const newId = page.url().match(/\/i\/(init-[^/]+)/)[1];
     await page.goto(`${BASE}/i/${newId}/steps/4`, { waitUntil: 'networkidle' });
-    ok(await page.getByRole('region', { name: 'User types of this solution' }).getByText('Operator', { exact: true }).isVisible(), 'the user types of the solution are shown before roles are added');
-    await page.getByRole('button', { name: /Licensing Officer · Operator/ }).click();
+    ok(await page.getByRole('region', { name: 'User types of this solution' }).getByText('End User', { exact: true }).isVisible(), 'the user types of the solution are shown before roles are added');
+    await page.getByRole('button', { name: /Licensing Officer · End User/ }).click();
     await page.getByRole('button', { name: 'Edit role: Licensing Officer' }).waitFor();
     await page.goto(`${BASE}/i/${newId}/steps/5`, { waitUntil: 'networkidle' });
     await page.getByRole('heading', { name: 'Capability architecture', exact: true }).waitFor();
@@ -98,7 +98,7 @@ const unfold = async (page, sel) => { const b = page.locator(sel).first(); await
     await page.getByRole('button', { name: 'Discard changes' }).click();
     await page.goto(`${BASE}/solutions`, { waitUntil: 'networkidle' });
     await page.getByRole('button', { name: /^Edit/ }).first().click();
-    ok(await page.getByRole('group', { name: 'User types' }).getByText('Supervisor').first().isVisible() && await page.getByLabel('Role 1 name').inputValue() === 'Licensing Officer', 'user types and roles are defined once on the solution');
+    ok(await page.getByRole('group', { name: 'User types' }).getByText('People Manager').first().isVisible() && await page.getByLabel('Role 1 name').inputValue() === 'Licensing Officer', 'user types and roles are defined once on the solution');
     await page.keyboard.press('Escape');
 
     // The top menu, the Solutions page with its initiatives, and Foundations.
@@ -107,26 +107,26 @@ const unfold = async (page, sel) => { const b = page.locator(sel).first(); await
     ok(await page.getByRole('region', { name: 'Initiatives for Permit & Licensing Agent' }).getByRole('link', { name: /capability and adoption design/ }).first().isVisible(), 'a solution lists its initiatives underneath');
     await page.getByRole('button', { name: /^Edit/ }).first().click();
     const utg = page.getByRole('group', { name: 'User types' });
-    ok(await utg.getByLabel('Operator').isChecked() && !(await utg.getByLabel('Reviewer').isChecked()), 'a solution ticks user types from the ministry list');
+    ok(await utg.getByLabel('End User').isChecked() && !(await utg.getByLabel('Approver').isChecked()), 'a solution ticks user types from the ministry list');
     await page.keyboard.press('Escape');
     await menu.getByRole('link', { name: 'Foundations' }).click();
     await page.getByRole('heading', { name: 'Foundations', exact: true }).waitFor();
     await page.getByRole('navigation', { name: 'Foundations' }).getByRole('link', { name: 'User types' }).click();
-    await page.getByRole('heading', { name: 'Decision-maker' }).waitFor();
-    ok(await page.getByRole('heading', { name: 'Decision-maker' }).isVisible() && await page.getByRole('region', { name: 'Levels for Operator' }).getByText('Permit & Licensing Agent').isVisible(), 'Foundations shows each user type with the levels set on each solution');
+    await page.getByRole('heading', { name: 'Executive Leader' }).waitFor();
+    ok(await page.getByRole('heading', { name: 'Executive Leader' }).isVisible() && await page.getByRole('region', { name: 'Levels for End User' }).getByText('Level expected').isVisible() && !(await page.getByText('levels set on this solution').count()), 'Foundations describes each user type in general, not per solution');
     await page.goto(`${BASE}/settings`, { waitUntil: 'networkidle' });
     const uts = page.locator('#user-types');
-    await uts.locator('summary', { hasText: 'Supervisor' }).click();
-    await uts.getByLabel('Type 3 name').fill('Team lead');
+    await uts.locator('summary', { hasText: 'People Manager' }).click();
+    await uts.getByLabel('Type 2 name').fill('Team lead');
     await uts.getByRole('button', { name: 'Save user types' }).click();
     await uts.getByText(/User types saved/).waitFor();
     await page.goto(`${BASE}/solutions`, { waitUntil: 'networkidle' });
     await page.locator('.sol-more summary').first().click();
-    ok(await page.locator('.sol-facts').first().getByText('Operator, Team lead').isVisible(), 'renaming a user type in Settings renames it on the solutions that use it');
+    ok(await page.locator('.sol-facts').first().getByText('Team lead').isVisible(), 'renaming a user type in Settings renames it on the solutions that use it');
     await page.goto(`${BASE}/settings`, { waitUntil: 'networkidle' });
     await uts.locator('summary', { hasText: 'Team lead' }).click();
     ok(await uts.getByRole('button', { name: 'Remove Team lead' }).isDisabled(), 'a user type in use cannot be removed');
-    await uts.getByLabel('Type 3 name').fill('Supervisor');
+    await uts.getByLabel('Type 2 name').fill('People Manager');
     await uts.getByRole('button', { name: 'Save user types' }).click();
     await uts.getByText(/User types saved/).waitFor();
     await page.goto(`${BASE}/help`, { waitUntil: 'networkidle' });

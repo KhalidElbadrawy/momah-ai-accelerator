@@ -5,29 +5,35 @@ import { progress } from '../shared/rules/gates.ts';
 
 describe('ministry-wide user types', () => {
   const list = startingUserTypes().types;
-  it('starts with the five usual types, each with a stable id', () => {
-    expect(list.map(t => t.name)).toEqual(['Operator', 'Reviewer', 'Supervisor', 'Administrator', 'Decision-maker']);
+  it('starts with the five types, each with a stable id and its earlier name in the description', () => {
+    expect(list.map(t => t.name)).toEqual(['Executive Leader', 'People Manager', 'Approver', 'Administrator', 'End User']);
+    expect(list.find(t => t.name === 'End User')!.description).toBe('An operator who uses the solution to carry out the task, case by case.');
+    expect(list.every(t => !('was' in t))).toBe(true);
     expect(new Set(list.map(t => t.id)).size).toBe(5);
     expect(userTypesProblem({ types: list })).toBeNull();
   });
-  it('matches a solution type made before the list was shared by its name', () => {
+  it('recognises a type saved under its earlier name', () => {
+    expect(standardOf({ name: 'Operator' }, list)?.name).toBe('End User');
+    expect(standardOf({ name: 'decision-maker' }, list)?.name).toBe('Executive Leader');
+    const old = { ...structuredClone(PERMIT_SOLUTION), userTypes: PERMIT_SOLUTION.userTypes!.map(u => ({ ...u, standardId: undefined, name: u.id === 'ut-operator' ? 'Operator' : 'Supervisor' })) };
+    expect(alignSolution(old, list)!.userTypes!.map(u => u.name)).toEqual(['End User', 'People Manager']);
     const sol = structuredClone(PERMIT_SOLUTION);
-    expect(standardOf(sol.userTypes![0], list)?.name).toBe('Operator');
-    expect(solutionsUsing(list[0].id, list, [sol]).length).toBe(1);
-    expect(solutionsUsing(list.find(t => t.name === 'Reviewer')!.id, list, [sol]).length).toBe(0);
+    expect(standardOf(sol.userTypes![0], list)?.name).toBe('End User');
+    expect(solutionsUsing('ut-operator', list, [sol]).length).toBe(1);
+    expect(solutionsUsing(list.find(t => t.name === 'Approver')!.id, list, [sol]).length).toBe(0);
   });
   it('carries a renamed type to the solution and keeps the solution\'s own levels', () => {
     const sol = structuredClone(PERMIT_SOLUTION);
-    const first = alignSolution(sol, list)!;
+    const first = alignSolution(sol, list) ?? sol;
     const levels = first.userTypes![1].defaults;
-    const renamed = list.map(t => t.name === 'Supervisor' ? { ...t, name: 'Team lead', description: 'Leads a team.' } : t);
+    const renamed = list.map(t => t.name === 'People Manager' ? { ...t, name: 'Team lead', description: 'Leads a team.' } : t);
     const next = alignSolution(first, renamed)!;
     expect(next.userTypes![1].name).toBe('Team lead');
     expect(next.userTypes![1].defaults).toEqual(levels);
     expect(alignSolution(next, renamed)).toBeNull();
     // A solution never aligned before is still reached by a rename, through the list as it was.
     const fresh = alignSolution(structuredClone(PERMIT_SOLUTION), renamed, list)!;
-    expect(fresh.userTypes!.map(u => u.name)).toEqual(['Operator', 'Team lead']);
+    expect(fresh.userTypes!.map(u => u.name)).toEqual(['End User', 'Team lead']);
   });
   it('a solution starts a type from the ministry levels', () => {
     const u = fromStandard(list[0], 'ut-x');
