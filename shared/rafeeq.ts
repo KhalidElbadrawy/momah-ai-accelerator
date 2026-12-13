@@ -3,11 +3,12 @@
 // (whoever wrote it), and what Rafeeq points out on a screen. An AI draft is only ever a
 // suggestion; these rules decide what is allowed into the design.
 import { openImpacts } from './rules/impacts.ts';
-import { DAP_MODALITIES, type Activity, type Edge, type Initiative, type Journey, type JourneyNode, type Milestone, type Modality, type NodeKind, type Solution, type Taxonomy } from './model.ts';
+import { DAP_MODALITIES, stepPath, type Activity, type Edge, type Initiative, type Journey, type JourneyNode, type Milestone, type Modality, type NodeKind, type Solution, type Taxonomy } from './model.ts';
 import { MODALITY_NAMES } from './names.ts';
 import { domainName, levelName } from './taxonomy.ts';
 import { capabilityGap, needsLearning } from './rules/gap.ts';
 import { dapReadiness } from './rules/dap.ts';
+import { dapBlocked, validateJourney } from './rules/graph.ts';
 import { needsReview } from './rules/review.ts';
 import { progress } from './rules/gates.ts';
 
@@ -141,22 +142,29 @@ export function draftToJourney(init: Initiative, draft: JourneyDraft, roleId: st
   };
 }
 
-// What Rafeeq points out for an initiative. Each line says which rule it comes from.
-export interface Observation { text: string; why: string; to: string; action: string; tone: 'warn' | 'info' | 'ok' }
+// What Rafeeq points out for an initiative. Each line says which rule it comes from, in plain words.
+// id names the point so a person can mark it "Noted"; pages are the screens the point is about,
+// besides the one its link opens.
+export interface Observation { id: string; text: string; why: string; to: string; action: string; tone: 'warn' | 'info' | 'ok'; pages?: string[] }
 export function observations(init: Initiative, solution: Solution | undefined): Observation[] {
   const out: Observation[] = [], base = `/i/${init.id}`, p = progress(init, solution);
-  if (p.current) out.push({ tone: 'info', text: `Next: step ${p.current.step.n}, ${p.current.step.title}. ${p.current.missing[0]}`, why: 'The first step whose gate does not pass.', to: `${base}/steps/${p.current.step.n}`, action: `Go to step ${p.current.step.n}` });
+  if (p.current) out.push({ id: `step:${p.current.step.n}`, tone: 'info', text: `Next: step ${p.current.step.n}, ${p.current.step.title}. ${p.current.missing[0]}`, why: 'It is the first step that still has something open.', to: stepPath(init.id, p.current.step.n), action: `Go to step ${p.current.step.n}` });
   const review = needsReview(init).length;
-  if (review) out.push({ tone: 'warn', text: `${review} item${review === 1 ? ' needs' : 's need'} review because an earlier decision changed.`, why: 'Each item remembers what it was confirmed against.', to: `${base}/review`, action: 'Open the review' });
-  for (const b of p.blockers.filter(b => b.kind !== 'needsReview')) out.push({ tone: 'warn', text: b.message, why: b.kind === 'dap' ? 'A guided walkthrough is delivery-ready only when its overlay is validated for the exact task.' : 'Journey checks.', to: b.kind === 'dap' ? `${base}/dap` : `${base}/journeys`, action: b.kind === 'dap' ? 'Open the DAP register' : 'Open the journeys' });
+  if (review) out.push({ id: 'review', tone: 'warn', text: `${review} item${review === 1 ? ' needs' : 's need'} review because an earlier decision changed.`, why: 'Each item remembers what it was confirmed against, and asks to be looked at again when that changes.', to: `${base}/review`, action: 'Open the review' });
+  for (const j of init.journeys) {
+    const waiting = j.nodes.filter(n => dapBlocked(n, init.dap)), covered = waiting.filter(n => n.fallbackNodeId).length;
+    if (waiting.length) out.push({ id: `guidance:${j.id}`, tone: 'warn', text: `${j.title}: ${waiting.length} activit${waiting.length === 1 ? 'y is' : 'ies are'} waiting for on-screen guidance that is not ready (${covered} with an alternative in place).`, why: 'A guided walkthrough can be delivered only when the on-screen guidance for that exact task has been checked.', to: `${base}/dap`, action: 'Open guidance readiness', pages: [`${base}/journeys/${j.id}`] });
+    const critical = validateJourney(j, init.dap).filter(f => f.severity === 'critical' && f.code !== 'dapBlockedNoFallback');
+    if (critical.length) out.push({ id: `journey:${j.id}`, tone: 'warn', text: `${j.title}: ${critical[0].message}`, why: 'The journey checks mark this as a problem to fix before the design review.', to: `${base}/journeys/${j.id}`, action: 'Open the journey' });
+  }
   const unknown = init.targets.filter(t => capabilityGap(t, init.evidence.find(e => e.roleId === t.roleId && e.domainId === t.domainId)).kind === 'unknown').length;
-  if (unknown) out.push({ tone: 'info', text: `The current level is unknown for ${unknown} capabilit${unknown === 1 ? 'y' : 'ies'}. A diagnostic is recommended before assigning learning.`, why: 'Unknown is never treated as Awareness.', to: `${base}/steps/6`, action: 'Open current capability' });
+  if (unknown) out.push({ id: 'unknown', tone: 'info', text: `The current level is unknown for ${unknown} capabilit${unknown === 1 ? 'y' : 'ies'}. A diagnostic is recommended before assigning learning.`, why: 'With no evidence a current level stays Unknown. It is never counted as the lowest level.', to: `${base}/steps/6`, action: 'Open current capability' });
   const noJourney = init.roles.filter(r => !init.journeys.some(j => j.roleId === r.id) && init.activities.some(a => a.roleIds.includes(r.id)));
-  for (const r of noJourney) out.push({ tone: 'info', text: `${r.name} has activities in the catalogue but no journey yet. I can draft one.`, why: 'A role with catalogue activities and no journey.', to: `${base}/journeys?draft=${r.id}`, action: 'Draft a journey' });
+  for (const r of noJourney) out.push({ id: `nojourney:${r.id}`, tone: 'info', text: `${r.name} has activities in the catalogue but no journey yet. I can draft one.`, why: 'This role has activities in the catalogue and nothing arranges them yet.', to: `${base}/journeys?draft=${r.id}`, action: 'Draft a journey' });
   for (const j of init.journeys) {
     const open = openImpacts(init, j);
-    if (open.length) out.push({ tone: 'warn', text: `${open.length} high-severity change${open.length === 1 ? ' is' : 's are'} not practised in “${j.title}”.`, why: 'The change assessment rates it high, and no practice or assessment item in the journey works on that task.', to: `${base}/journeys/${j.id}`, action: 'Open the journey' });
+    if (open.length) out.push({ id: `impacts:${j.id}`, tone: 'warn', text: `${open.length} high-severity change${open.length === 1 ? ' is' : 's are'} not practised in “${j.title}”.`, why: 'The change assessment rates it high, and no practice or assessment item in the journey works on that task.', to: `${base}/journeys/${j.id}`, action: 'Open the journey' });
   }
-  if (!out.length) out.push({ tone: 'ok', text: 'Nothing needs attention on this initiative.', why: 'All fifteen step gates pass and nothing is waiting for review.', to: base, action: 'Open the overview' });
+  if (!out.length) out.push({ id: 'ok', tone: 'ok', text: 'Nothing needs attention on this initiative.', why: 'All fifteen steps are complete and nothing is waiting for review.', to: `${base}/summary`, action: 'Open the summary' });
   return out;
 }

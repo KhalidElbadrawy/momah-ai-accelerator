@@ -387,11 +387,11 @@ describe('Rafeeq rules', () => {
     expect(walk!.mandatory).toBe(false);
     expect(walk!.fallbackNodeId).toBeTruthy();
   });
-  it('points out the next step and the DAP blocker, each with its reason', () => {
+  it('points out the next step and the on-screen guidance that is not ready, each with its reason', () => {
     const init = seedInit();
     const o = observations(init, TWO_ROLE_SOLUTION);
     expect(o[0].text).toMatch(/^Next: step 13/);
-    expect(o.some(x => /DAP/.test(x.text))).toBe(true);
+    expect(o.some(x => /on-screen guidance/.test(x.text))).toBe(true);
     expect(o.every(x => x.why.length > 0)).toBe(true);
   });
 });

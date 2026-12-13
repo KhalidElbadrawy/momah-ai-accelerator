@@ -360,7 +360,8 @@ export interface Initiative {
   // The design this one was started from. Everything copied arrived to be confirmed.
   copiedFrom?: { id: Id; name: string; at: string };
   // A one-page summary for leadership. A draft until a person confirms it.
-  brief?: { text: string; source: 'ai' | 'rules'; at: string; confirmed: boolean };
+  // `design` is a fingerprint of the design content when the summary was drafted or last confirmed.
+  brief?: { text: string; source: 'ai' | 'rules'; at: string; confirmed: boolean; design?: string };
   // Where this design departs from a delivery standard, and why. Key: "mode:<modality>" or "track:<segment>".
   standardExceptions?: { key: string; reason: string }[];
   // Practice scenarios and questions for the people who build the learning content.

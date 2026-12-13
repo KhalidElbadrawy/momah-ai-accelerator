@@ -23,7 +23,7 @@ export type Kind = 'task' | 'impact' | 'role' | 'target' | 'evidence' | 'cohort'
 export const KIND_NAMES: Record<Kind, string> = {
   task: 'Task', impact: 'Change impact', role: 'Role', target: 'Capability target', evidence: 'Current capability',
   cohort: 'Adoption cohort', objective: 'Objective', intervention: 'Learning mode', activity: 'Activity',
-  dap: 'DAP coverage', node: 'Journey item', reinforcement: 'Reinforcement', evidenceDesign: 'Readiness evidence'
+  dap: 'On-screen guidance coverage', node: 'Journey item', reinforcement: 'Reinforcement', evidenceDesign: 'Readiness evidence'
 };
 
 interface Entry { kind: Kind; item: Item; label: string; upstream: string[] }

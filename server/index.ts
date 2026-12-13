@@ -361,7 +361,7 @@ async function sevenDomains(store: Store): Promise<void> {
 
 // Adds the synthetic demonstration set, once per database. When the demonstration itself is
 // rebuilt (SEED_REVISION), a database seeded with an earlier one is brought up to date once.
-const SEED_REVISION = 'demo_seed_r6';
+const SEED_REVISION = 'demo_seed_r7';
 export async function seedDemo(store: Store): Promise<boolean> {
   const first = await store.claimSeed();
   const fresh = await store.claimSeed(SEED_REVISION);

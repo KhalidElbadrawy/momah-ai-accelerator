@@ -10,7 +10,7 @@ import { Ready } from '../components/Layout.tsx';
 import { Drawer, Text } from '../components/Form.tsx';
 import { Crumbs, FlowFoot, InitTabs, Missing, useInit } from '../components/InitFrame.tsx';
 import { useApp, useTaxonomy } from '../state.tsx';
-import { newId, formatDate } from '../view.ts';
+import { newId } from '../view.ts';
 import { download } from './Manifest.tsx';
 import type { PackageRecord } from '../../shared/model.ts';
 import { handoffPackage, isDraftPackage, packageCaveats, packageFileName } from '../../shared/package.ts';
@@ -26,6 +26,9 @@ import { STANDARD_PARTS, modeKey, trackKey, usedStandards } from '../../shared/s
 import { StandardView, StandardsStatus } from '../components/Standards.tsx';
 import { DAP_STATE_NAMES, dapReadiness, usesDap } from '../../shared/rules/dap.ts';
 import { journeyDuration, dapBlocked } from '../../shared/rules/graph.ts';
+import { packageGroups, packageStatus, withoutPackage } from '../../shared/rules/packages.ts';
+import { shortDate } from '../../shared/lists.ts';
+import { taxonomyAt } from '../../shared/taxonomy.ts';
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'initiative';
 
@@ -214,23 +217,96 @@ function Handoff() {
   );
 }
 
-// ---- Packages room: every package across initiatives ----
+// ---- Design packages: a read-only register of every package, grouped by initiative ----
+// Generating a package stays in the Handoff tab. From here a package can be downloaded again and
+// its design document opened, and each one says whether it still matches the design.
+const STATE_ICON = { current: 'check', outdated: 'warn', replaced: 'clock' } as const;
+const STATE_TAG = { current: 'tag', outdated: 'tag warn', replaced: 'tag neutral' } as const;
+function Caveats({ list, about }: { list: string[]; about: string }) {
+  if (list.length === 0) return <span className="faint">None</span>;
+  return (
+    <div className="pkg-cav">
+      <p>{list[0]}</p>
+      {list.length > 1 && <details><summary>+{list.length - 1} more<span className="sr-only"> caveat{list.length === 2 ? '' : 's'} for {about}</span></summary><ul>{list.slice(1).map(c => <li key={c}>{c}</li>)}</ul></details>}
+    </div>
+  );
+}
 export function PackagesPage() {
-  const { initiatives } = useApp();
-  const rows = initiatives.flatMap(r => r.data.packages.map(p => ({ r, p }))).sort((a, b) => b.p.at.localeCompare(a.p.at));
+  const { initiatives, solutions, taxonomyRecord, adoption, standards } = useApp();
+  const sols = solutions.map(s => s.data);
+  const groups = packageGroups(initiatives, sols);
+  const without = withoutPackage(initiatives, sols);
+  const count = groups.reduce((sum, g) => sum + 1 + g.older.length, 0);
+  const stale = groups.filter(g => { const r = initiatives.find(x => x.id === g.id)!; return packageStatus(r.data, r.version, g.latest, taxonomyAt(taxonomyRecord, r.data.taxonomyVersion)).state === 'outdated'; }).length;
+  const lines = (
+    <ul className="pkg-todo">{without.map(w => (
+      <li key={w.id}>
+        <div><Link className="title" to={`/i/${w.id}`}>{w.name}</Link>{w.solutionName && <span className="caption faint">{w.solutionName}</span>}</div>
+        <span className={w.ready ? 'tag' : 'tag neutral'}><Icon name={w.ready ? 'check' : 'progress'} /> {w.ready ? 'Ready to generate' : 'Not ready yet'}</span>
+        <p className="body-sm muted">{w.ready ? 'The design is approved.' : w.line}</p>
+        <Link className="btn btn-outline btn-sm" to={w.to} aria-label={`${w.linkLabel}: ${w.name}`}>{w.linkLabel} <Icon name="arrow" flip /></Link>
+      </li>))}</ul>
+  );
   return (
     <Ready>
-      <div className="wrap page">
-        <div className="page-head"><div><h1 className="heading-xl">Packages</h1><p className="muted">Every handoff package that has been generated, newest first.</p></div></div>
-        {rows.length === 0 ? (
-          <div className="state"><Icon name="file" /><h2 className="heading-sm">No package has been generated</h2><p>A package is generated from an initiative's Handoff tab, once its design has been reviewed.</p>
-            {initiatives[0] && <Link className="btn btn-primary" to={`/i/${initiatives[0].id}/handoff`}>Open the handoff for {initiatives[0].data.name}</Link>}</div>
-        ) : (
-          <div className="table-scroll" tabIndex={0} role="region" aria-label="Table"><table className="list">
-            <thead><tr><th scope="col">Initiative</th><th scope="col">Version</th><th scope="col">Generated</th><th scope="col">Recipient</th><th scope="col">Caveats</th></tr></thead>
-            <tbody>{rows.map(({ r, p }) => <tr key={p.id}><td><Link className="title" to={`/i/${r.id}/handoff`}>{r.data.name}</Link></td><td>{p.snapshotVersion}</td><td>{formatDate(p.at)}</td><td>{p.recipient || <span className="faint">Not recorded</span>}</td><td>{p.caveats.length}</td></tr>)}</tbody>
+      <div className="wrap page pkg">
+        <div className="page-head"><div><h1 className="heading-xl">Packages</h1><p className="muted">Every handoff package that has been generated, under its initiative, with the latest version first. A package is generated in an initiative's Handoff tab.</p></div></div>
+        {groups.length === 0 ? (
+          <section className="stack-sm" aria-labelledby="pkg-none">
+            <div className="state"><Icon name="file" /><h2 className="heading-sm" id="pkg-none">No package has been generated</h2>
+              <p>A package is generated from an initiative's Handoff tab, once its design has been reviewed.{without.length > 0 ? ' Each initiative below says how far it is from a package.' : ''}</p>
+              {initiatives.length === 0 && <Link className="btn btn-primary" to="/solutions">Go to Solutions to start an initiative</Link>}</div>
+            {without.length > 0 && <div className="card pkg-card">{lines}</div>}
+            {without.length > 0 && <p className="caption faint">A draft package can be generated before approval, for discussion only. It is stamped as a draft.</p>}
+          </section>
+        ) : (<>
+          <p className="body-sm muted pkg-sum" role="status">{count} package{count === 1 ? '' : 's'} across {groups.length} initiative{groups.length === 1 ? '' : 's'}. {stale === 0 ? 'Every latest package matches its design.' : `${stale} latest package${stale === 1 ? ' is' : 's are'} out of date.`}</p>
+          <div className="table-scroll" tabIndex={0} role="region" aria-label="Design packages by initiative"><table className="list pkg-table">
+            <thead><tr><th scope="col">Initiative</th><th scope="col">Latest package</th><th scope="col">Generated</th><th scope="col">Recipient</th><th scope="col">Caveats</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
+            {groups.map(g => {
+              const r = initiatives.find(x => x.id === g.id)!;
+              const taxonomy = taxonomyAt(taxonomyRecord, r.data.taxonomyVersion);
+              const solution = sols.find(s => s.id === r.data.solutionId);
+              const file = (p: PackageRecord) => download(packageFileName(slug(r.data.name), p), JSON.stringify(handoffPackage(r.data, taxonomy, p, { solution, adoption, standards }), null, 2), 'application/json');
+              const status = packageStatus(r.data, r.version, g.latest, taxonomy);
+              const kind = (p: PackageRecord) => isDraftPackage(p) ? <span className="tag warn"><Icon name="edit" /> Draft</span> : <span className="tag neutral"><Icon name="shield" /> Approved design</span>;
+              return (
+                <tbody key={g.id}>
+                  <tr>
+                    <td className="pkg-init"><Link className="title" to={`/i/${g.id}/handoff`}>{g.name}</Link>{g.solutionName && <span className="caption faint">{g.solutionName}</span>}</td>
+                    <td className="pkg-state">
+                      <span className="row"><b>Version {g.latest.snapshotVersion}</b>{kind(g.latest)}<span className={STATE_TAG[status.state]}><Icon name={STATE_ICON[status.state]} /> {status.label}</span></span>
+                      <span className="caption muted">{status.reason}{status.state === 'outdated' && <> <Link to={`/i/${g.id}/handoff`}>Generate a new one in Handoff<span className="sr-only"> for {g.name}</span></Link>.</>}</span>
+                    </td>
+                    <td data-label="Generated" className="pkg-date">{shortDate(g.latest.at)}</td>
+                    <td data-label="Recipient">{g.latest.recipient || <span className="faint">Not recorded</span>}</td>
+                    <td data-label="Caveats"><Caveats list={g.latest.caveats} about={`${g.name}, version ${g.latest.snapshotVersion}`} /></td>
+                    <td className="pkg-act">
+                      <button className="btn btn-outline btn-sm" type="button" onClick={() => file(g.latest)} aria-label={`Download the package as JSON: ${g.name}, version ${g.latest.snapshotVersion}`}><Icon name="download" /> Download JSON</button>
+                      <Link className="btn btn-ghost btn-sm" to={`/i/${g.id}/document`} aria-label={`Open the design document: ${g.name}`}><Icon name="file" /> Design document</Link>
+                    </td>
+                  </tr>
+                  {g.older.length > 0 && <tr className="pkg-older"><td colSpan={6}>
+                    <details><summary>{g.older.length} older version{g.older.length === 1 ? '' : 's'}<span className="sr-only"> of the package for {g.name}</span></summary>
+                      <ul>{g.older.map(p => (
+                        <li key={p.id}>
+                          <span className="row"><b>Version {p.snapshotVersion}</b>{kind(p)}<span className="tag neutral"><Icon name="clock" /> Replaced</span></span>
+                          <span className="body-sm muted">{shortDate(p.at)} · {p.recipient ? `for ${p.recipient}` : 'Recipient not recorded'}</span>
+                          <Caveats list={p.caveats} about={`${g.name}, version ${p.snapshotVersion}`} />
+                          <button className="btn btn-outline btn-sm" type="button" onClick={() => file(p)} aria-label={`Download the package as JSON: ${g.name}, version ${p.snapshotVersion}`}><Icon name="download" /> Download JSON</button>
+                        </li>))}</ul>
+                    </details>
+                  </td></tr>}
+                </tbody>
+              );
+            })}
           </table></div>
-        )}
+          <p className="caption faint pkg-foot">This page is a register. Downloaded again, a package carries the design as it is now, with the version and caveats recorded when it was generated.</p>
+          {without.length > 0 && <section className="stack-sm pkg-without" aria-labelledby="pkg-w">
+            <h2 className="heading-sm" id="pkg-w">Initiatives without a package ({without.length})</h2>
+            <div className="card pkg-card">{lines}</div>
+          </section>}
+        </>)}
       </div>
     </Ready>
   );
