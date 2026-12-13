@@ -51,14 +51,11 @@ nothing changes until a person accepts it. The studio works the same with Rafeeq
 | Setting | Effect when set | When not set |
 |---|---|---|
 | `ANTHROPIC_API_KEY` | Journey drafts and narration scripts are written by Claude. Rafeeq can read uploaded PDF, Word, PowerPoint and picture files; the file is sent to Claude for that request and is not stored by the studio. Scenarios, the second reading, support wording, the leadership summary and Arabic are drafted by Claude | They come from the studio's rules. Arabic is typed by hand. Documents cannot be read and the import panel says why; CSV and Excel import still works |
-| `ELEVENLABS_API_KEY` | In the journey builder a designer describes a scene and gets a cover picture or a 5-second clip in the house style, without leaving the studio. | Both are unavailable and say why. Uploading a picture or clip still works |
-| `MEDIA_DAILY_LIMIT` | Pictures and clips this server may start in 24 hours (they spend ElevenLabs credits) | 60 |
 
 Keys are set in the hosting environment (on Render: the service's Environment page). They are
 never stored in this repository or shown in the app. Use keys that belong to this tool only.
 What is sent to the AI model is the role, its capability gaps, objectives and activity catalogue.
-What is sent to ElevenLabs is the scene text the designer wrote and, for narration, the script;
-keep real personal or sensitive data out until hosting, privacy and AI-model controls are approved.
+Keep real personal or sensitive data out until hosting, privacy and AI-model controls are approved.
 
 ## Layout
 
@@ -74,7 +71,7 @@ keep real personal or sensitive data out until hosting, privacy and AI-model con
 | `shared/rules/impacts.ts` | How a journey answers the changes the change assessment rates high severity |
 | `shared/files.ts` | Reading Excel, Word and PowerPoint files, file-kind checks and size limits |
 | `shared/rafeeq.ts` | Rafeeq's rule-based drafts and the checks applied to every draft |
-| `server/rafeeq.ts` | Calls to Claude and ElevenLabs |
+| `server/rafeeq.ts` | Calls to Claude |
 | `shared/rules/` | Deterministic rules as pure functions, used by the browser and the tests |
 | `shared/seed/` | The synthetic demonstration scenario |
 | `server/` | Web server and storage (PostgreSQL, or memory when no database is set) |

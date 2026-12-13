@@ -7,7 +7,7 @@ import { Pentagon } from '../components/Architecture.tsx';
 import { architecture, journeyCoverage, rank, roleSeries } from '../../shared/rules/architecture.ts';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { DraftJourney, MediaMaker, NarrationTools } from '../components/Rafeeq.tsx';
+import { DraftJourney, NarrationTools } from '../components/Rafeeq.tsx';
 import { Reorder, useDragControls } from 'motion/react';
 import { ArabicPanel } from '../components/Assist.tsx';
 import { ChangeCover } from '../components/ChangeCover.tsx';
@@ -323,7 +323,7 @@ function Builder() {
         <Text label="Outcomes" multiline value={journey.outcomes} onChange={v => change(j => { j.outcomes = v; })} hint="What a learner can do at the end." />
         <Text label="Language" value={journey.language} onChange={v => change(j => { j.language = v; })} />
         <Select label="Status" value={journey.status === 'approved' ? 'inReview' : journey.status} onChange={v => change(j => { j.status = v; })} options={[['draft', 'Draft'], ['inReview', 'In review']]} hint="Approval is given in the design review, not here." />
-        <CoverPicker label="Cover picture" value={journey.cover} onChange={v => change(j => { j.cover = v; })} initiativeId={init.id} journeyId={journey.id} milestoneId={null} />
+        <CoverPicker label="Cover picture" value={journey.cover} onChange={v => change(j => { j.cover = v; })} />
         <Text label="Welcome narration" multiline rows={5} value={journey.welcome ?? ''} onChange={v => change(j => { j.welcome = v; })} hint="Read to the learner when the journey opens. Changing the script removes its recording." />
         <NarrationTools initiativeId={init.id} journeyId={journey.id} milestoneId={null} script={journey.welcome ?? ''}
           onScript={v => change(j => { j.welcome = v; })} />
@@ -395,7 +395,7 @@ function NodeCard({ node, init, journey, flagged, selected, onOpen, onMove }: { 
   );
 }
 
-function CoverPicker({ label, value, onChange, initiativeId, journeyId, milestoneId }: { label: string; value: string | undefined; onChange: (v: string | undefined) => void; initiativeId: string; journeyId: string; milestoneId: string | null }) {
+function CoverPicker({ label, value, onChange }: { label: string; value: string | undefined; onChange: (v: string | undefined) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const own = !!value && !COVERS.some(c => c.key === value) && !!imageUrl(value);
@@ -422,7 +422,6 @@ function CoverPicker({ label, value, onChange, initiativeId, journeyId, mileston
           </label>
         ))}
       </div>
-      <MediaMaker initiativeId={initiativeId} journeyId={journeyId} milestoneId={milestoneId} current={value} onUse={onChange} />
       <div className="row">
         <label className={busy ? 'btn btn-ghost btn-sm disabled' : 'btn btn-ghost btn-sm'}>
           <Icon name="up" /> {busy ? 'Uploading…' : 'Upload a picture or clip instead'}
@@ -448,7 +447,7 @@ function MilestoneEditor({ ms, journey, initiativeId, change, onDelete }: { ms: 
         <button className="btn btn-outline btn-sm" type="button" disabled={i === 0} onClick={() => shift(-1)}><Icon name="back" flip /> Move earlier</button>
         <button className="btn btn-outline btn-sm" type="button" disabled={i === journey.milestones.length - 1} onClick={() => shift(1)}>Move later <Icon name="arrow" flip /></button>
       </div>
-      <CoverPicker label="Cover picture" value={ms.cover} onChange={v => set(m => { m.cover = v; })} initiativeId={initiativeId} journeyId={journey.id} milestoneId={ms.id} />
+      <CoverPicker label="Cover picture" value={ms.cover} onChange={v => set(m => { m.cover = v; })} />
       <Text label="Narration script" multiline rows={4} value={ms.narration ?? ''} onChange={v => set(m => { m.narration = v; })} hint="Read to the learner when the milestone opens. Changing the script removes its recording; Rafeeq can record it again." />
       <NarrationTools initiativeId={initiativeId} journeyId={journey.id} milestoneId={ms.id} script={ms.narration ?? ''}
         onScript={v => set(m => { m.narration = v; })} />

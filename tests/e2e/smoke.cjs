@@ -303,14 +303,7 @@ const unfold = async (page, sel) => { const b = page.locator(sel).first(); await
     ok(await page.getByText('Journey checks pass').isVisible() || await page.getByText(/rubric|threshold/i).first().isVisible(), 'the accepted draft is checked like any journey');
     await page.getByRole('button', { name: /Journey settings/ }).click();
     ok(await page.getByRole('button', { name: /Record voice|Record again/ }).count() === 0, 'voice recording is not offered');
-    // Pictures and clips are made here in the builder. Without a key the buttons say why they are off.
-    ok(await page.getByRole('button', { name: 'Make picture' }).isDisabled() && await page.getByRole('button', { name: 'Make 5-second clip' }).isDisabled(), 'making a picture or clip is unavailable without a key');
-    ok(await page.getByText(/Making pictures and clips is off/).isVisible(), 'and says why, and that uploading still works');
-    await page.getByRole('button', { name: 'Suggest a scene' }).click();
-    await page.getByText("Drafted from the studio's rules").waitFor();
-    ok((await page.getByLabel('Scene').inputValue()).includes('Rafeeq draft (test)'), 'Rafeeq suggests a scene for the cover from the journey');
-    ok((await page.locator('a[href*="elevenlabs"]').count()) === 0, 'nothing sends the designer to another site');
-    await page.locator('.maker').getByRole('button', { name: 'Dismiss' }).click();
+    ok(await page.getByRole('button', { name: /Make picture|Make 5-second clip|Suggest a scene/ }).count() === 0, 'pictures and clips are not generated in the studio');
     // A designer's own cover: uploaded, shown, and removable.
     const onePx = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
     await page.locator('input[type=file]').setInputFiles({ name: 'cover.png', mimeType: 'image/png', buffer: onePx });

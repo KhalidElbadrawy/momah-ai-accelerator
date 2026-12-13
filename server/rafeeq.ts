@@ -1,7 +1,6 @@
 // Rafeeq's two outside services. Both are optional and each has its own key, set in the host's
 // environment and never in the repository:
 //   ANTHROPIC_API_KEY     drafting journeys and narration scripts with Claude
-//   ELEVENLABS_API_KEY    making pictures and clips (server/media.ts), with ElevenLabs
 // Optional: RAFEEQ_MODEL.
 // Without a key the matching feature answers from the deterministic rules, or says it is off.
 import Anthropic from '@anthropic-ai/sdk';
@@ -11,10 +10,10 @@ import { docxText, pptxText, type FileKind } from '../shared/files.ts';
 import { ARABIC_SCHEMA, BRIEF_SCHEMA, CRITIQUE_SCHEMA, MAX_ARABIC_SLOTS, MESSAGE_SCHEMA, SCENARIO_SCHEMA, arabicSlots, arabicState, briefFacts, critiqueBrief, messageBlocked, messageBrief, ruleBrief, ruleCritique, ruleMessage, ruleScenario, scenarioBrief, tidyCritique, tidyScenario, type Critique, type CritiqueNote, type ScenarioDraft } from '../shared/assist.ts';
 import type { AdoptionModel } from '../shared/adoption.ts';
 import type { SegmentId } from '../shared/model.ts';
-import { DRAFT_SCHEMA, journeyBrief, ruleDraft, ruleNarration, ruleScene, type JourneyDraft, type Suggestion } from '../shared/rafeeq.ts';
+import { DRAFT_SCHEMA, journeyBrief, ruleDraft, ruleNarration, type JourneyDraft, type Suggestion } from '../shared/rafeeq.ts';
 
 const env = process.env;
-export const rafeeqStatus = () => ({ ai: !!env.ANTHROPIC_API_KEY, media: !!env.ELEVENLABS_API_KEY });
+export const rafeeqStatus = () => ({ ai: !!env.ANTHROPIC_API_KEY });
 const MODEL = () => env.RAFEEQ_MODEL || 'claude-opus-5-5';
 
 let client: Anthropic | null = null;
@@ -87,26 +86,6 @@ export async function writeNarration(init: Initiative, journeyId: string, milest
     return { ...rules, source: 'ai', model, value: value.script.trim(), rationale: value.rationale };
   } catch (e) {
     console.error('rafeeq narration:', (e as Error).message);
-    return { ...rules, note: aiError(e) };
-  }
-}
-
-// A scene for a cover picture: what to show, in words. The designer edits it before anything is made.
-const SCENE_SCHEMA = { type: 'object', properties: { scene: { type: 'string' }, rationale: { type: 'string' } }, required: ['scene', 'rationale'], additionalProperties: false };
-export async function suggestScene(init: Initiative, journeyId: string, milestoneId: string | null): Promise<(Suggestion<string> & { note?: string }) | null> {
-  const j = init.journeys.find(x => x.id === journeyId);
-  const ms = milestoneId ? j?.milestones.find(m => m.id === milestoneId) : null;
-  if (!j || (milestoneId && !ms)) return null;
-  const rules: Suggestion<string> = { source: 'rules', value: ruleScene(ms?.title ?? j.title, ms?.outcome ?? j.outcomes), rationale: 'A plain scene built from the title and the outcome.', assumptions: [], basedOn: [ms ? 'The milestone title and outcome' : 'The journey title and outcomes'] };
-  if (!rafeeqStatus().ai) return rules;
-  const data = ms ? { journey: j.title, audience: j.audience, milestone: { title: ms.title, outcome: ms.outcome } } : { journey: j.title, audience: j.audience, outcomes: j.outcomes };
-  try {
-    const { value, model } = await ask<{ scene: string; rationale: string }>(
-      `<design>\n${JSON.stringify(data, null, 1)}\n</design>\n\nDescribe one scene for the cover picture of this ${ms ? 'milestone' : 'journey'}, for an illustrator who works in a 3D isometric style: 25 to 45 words. Name a few concrete objects arranged in one composition that stand for what the learner does here. No words, signs, screens with readable text, logos, flags or recognisable people; a simple stylised figure is fine. Describe only what is seen, not colours or style. In rationale, say in one sentence why this scene fits.`,
-      SCENE_SCHEMA, 1500);
-    return { ...rules, source: 'ai', model, value: value.scene.replace(/\s+/g, ' ').trim().slice(0, 400), rationale: value.rationale };
-  } catch (e) {
-    console.error('rafeeq scene:', (e as Error).message);
     return { ...rules, note: aiError(e) };
   }
 }

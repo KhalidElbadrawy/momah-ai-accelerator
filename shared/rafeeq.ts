@@ -78,11 +78,6 @@ export function ruleNarration(journeyTitle: string, ms: { title: string; outcome
   const goal = ms.outcome.trim().replace(/\.$/, '');
   return `This milestone is called ${ms.title}.${goal ? ` By the end of it, the aim is this: ${goal.charAt(0).toLowerCase()}${goal.slice(1)}.` : ''} Take each item in order, and use the support items whenever you need them.`;
 }
-// A scene to illustrate, when no AI is available: the title and outcome in plain words.
-export function ruleScene(title: string, outcome: string): string {
-  const goal = outcome.trim().replace(/\s+/g, ' ').replace(/\.$/, '');
-  return `A desk scene that stands for "${title.trim()}"${goal ? `: ${goal.charAt(0).toLowerCase()}${goal.slice(1)}` : ''}. A few simple objects, one clear focal point.`.slice(0, 400);
-}
 export function ruleDraft(init: Initiative, roleId: string): Suggestion<JourneyDraft> {
   const role = init.roles.find(r => r.id === roleId);
   const acts = activitiesFor(init, roleId);

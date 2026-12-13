@@ -25,7 +25,7 @@ function suite(name: string, open: () => Promise<Store>) {
     it('reports status and sends security headers', async () => {
       const r = await fetch(`${base}/api/status`);
       expect(r.status).toBe(200);
-      expect(await r.json()).toMatchObject({ ok: true, storage: store.kind, rafeeq: { ai: false, media: false } });
+      expect(await r.json()).toMatchObject({ ok: true, storage: store.kind, rafeeq: { ai: false } });
       expect(r.headers.get('content-security-policy')).toContain("default-src 'self'");
       expect(r.headers.get('x-content-type-options')).toBe('nosniff');
     });
@@ -78,12 +78,7 @@ function suite(name: string, open: () => Promise<Store>) {
       const n = await (await ask('narration', { initiativeId: 'demo-permit-licensing', journeyId: j.id, milestoneId: j.milestones[0].id })).json();
       expect(n.source).toBe('rules');
       expect(n.value).toContain(j.milestones[0].title);
-      const sc = await (await ask('scene', { initiativeId: 'demo-permit-licensing', journeyId: j.id, milestoneId: j.milestones[0].id })).json();
-      expect(sc.source).toBe('rules');
-      expect(sc.value).toContain(j.milestones[0].title);
-      expect((await ask('picture', { scene: 'A desk with a permit file' })).status).toBe(409);
-      expect((await ask('clip', { scene: 'A desk with a permit file' })).status).toBe(409);
-      expect((await fetch(`${base}/api/rafeeq/media/g${'0'.repeat(32)}`)).status).toBe(404);
+      expect((await ask('picture', { scene: 'A desk with a permit file' })).status).toBe(404);
       expect((await ask('journey', { initiativeId: 'demo-permit-licensing', roleId: role }, { 'content-type': 'application/json', origin: 'https://elsewhere.invalid' })).status).toBe(403);
       expect((await store.initiatives.list()).find(x => x.id === 'demo-permit-licensing')!.version).toBe(before.version);
     });

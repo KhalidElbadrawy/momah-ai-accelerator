@@ -1,7 +1,7 @@
 // Calls to this application's own server. Writes carry the X-MoMAH-Request header the server requires.
 export interface Row<T> { id: string; version: number; data: T; updatedAt: string }
 export interface DeletedRow { id: string; name: string; deletedAt: string }
-export interface Status { ok: boolean; storage: 'postgres' | 'memory'; rafeeq: { ai: boolean; media: boolean }; signIn: boolean }
+export interface Status { ok: boolean; storage: 'postgres' | 'memory'; rafeeq: { ai: boolean }; signIn: boolean }
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, public current?: unknown) { super(code); }
@@ -47,8 +47,7 @@ export const api = {
     if (!res.ok) throw new ApiError(res.status, json.error || 'unavailable');
     return json as T;
   },
-  rafeeq: <T>(action: 'journey' | 'narration' | 'scene' | 'picture' | 'clip' | 'scenario' | 'critique' | 'arabic' | 'message' | 'summary', body: unknown) => call<T>('POST', `/api/rafeeq/${action}`, body),
-  mediaJob: <T>(job: string) => call<T>('GET', `/api/rafeeq/media/${job}`),
+  rafeeq: <T>(action: 'journey' | 'narration' | 'scenario' | 'critique' | 'arabic' | 'message' | 'summary', body: unknown) => call<T>('POST', `/api/rafeeq/${action}`, body),
   restore: <T>(col: string, id: string) => call<{ item: Row<T> }>('POST', `/api/${col}/${id}/restore`).then(r => r.item)
 };
 
@@ -59,12 +58,6 @@ export function errorMessage(e: unknown): string {
   if (code === 'rate_limited') return 'Too many requests in a short time. Wait a few minutes and try again.';
   if (code === 'storage_unavailable') return 'The database is not answering. Nothing was lost on screen; try again shortly.';
   if (code === 'bad_media') return 'That file cannot be used. Upload a PNG, JPEG or WebP picture, or an MP4 clip.';
-  if (code === 'media_off') return 'Making pictures and clips is switched off: no ElevenLabs key has been set on the server.';
-  if (code === 'media_key_rejected') return 'ElevenLabs did not accept the key set on the server.';
-  if (code === 'media_busy') return 'ElevenLabs is busy. Try again shortly.';
-  if (code === 'media_plan') return 'The ElevenLabs plan or credits on this account do not cover pictures and clips.';
-  if (code === 'media_limit') return 'This server has reached its daily limit for new pictures and clips. Try again tomorrow, or upload one.';
-  if (code === 'media_unavailable') return 'The picture could not be started. Try again.';
   if (code === 'ai_off') return 'Rafeeq cannot read documents: no AI key has been set on the server. A CSV or Excel file can still be imported, or type the items in.';
   if (code === 'bad_document') return 'That file cannot be read. Use a PDF, Word or PowerPoint file, or a PNG, JPEG or WebP picture.';
   if (code === 'document_too_large') return 'The file is larger than 10 MB.';

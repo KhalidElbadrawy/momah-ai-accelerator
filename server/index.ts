@@ -9,7 +9,7 @@
 //   WRITE_LIMIT    save requests per visitor per 10 minutes (default 900)
 //   SEED_DEMO      "off" to start without the synthetic demonstration data
 //   DEMO_SCENARIO  "on" to show the demonstration scenario (a complete synthetic initiative); parked otherwise
-//   ANTHROPIC_API_KEY, ELEVENLABS_API_KEY   optional; switch on Rafeeq's AI drafting, and picture and clip generation (see server/rafeeq.ts, server/media.ts)
+//   ANTHROPIC_API_KEY   optional; switches on Rafeeq's AI drafting (see server/rafeeq.ts)
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -21,10 +21,9 @@ import { USER_TYPES_ID, userTypesProblem } from '../shared/userTypes.ts';
 import { ADOPTION_ID, adoptionProblem, currentAdoption, startingAdoption, type AdoptionRecord } from '../shared/adoption.ts';
 import { TAXONOMY_ID, startingRecord, taxonomyAt, taxonomyProblem, type TaxonomyRecord } from '../shared/taxonomy.ts';
 import { SEGMENT_IDS, type Initiative, type Solution } from '../shared/model.ts';
-import { aiError, critiqueDesign, draftBrief, draftJourney, draftMessage, draftScenario, translateArabic, rafeeqStatus, readDocument, suggestScene, writeNarration } from './rafeeq.ts';
+import { aiError, critiqueDesign, draftBrief, draftJourney, draftMessage, draftScenario, translateArabic, rafeeqStatus, readDocument, writeNarration } from './rafeeq.ts';
 import { MAX_DOCUMENT_BYTES, MAX_PDF_PAGES, READ_BY_RAFEEQ, fileKind, pdfPages } from '../shared/files.ts';
 import type { ImportKind } from '../shared/import.ts';
-import { MAX_SCENE_CHARS, mediaStudio } from './media.ts';
 
 const WINDOW_MS = 10 * 60 * 1000;
 const MAX_BODY = 1024 * 1024;
@@ -45,9 +44,9 @@ const CSP = ["default-src 'self'", "script-src 'self'", "style-src 'self' 'unsaf
   "connect-src 'self'", "media-src 'self'", "object-src 'none'", "base-uri 'none'", "frame-ancestors 'self'", "form-action 'self'"].join('; ');
 
 const DEMO_SCENARIO_ID = 'demo-permit-licensing';
-export interface AppOptions { store: Store; staticDir?: string; writeLimit?: number; aiLimit?: number; mediaLimit?: number; scenario?: boolean }
+export interface AppOptions { store: Store; staticDir?: string; writeLimit?: number; aiLimit?: number; scenario?: boolean }
 
-export function createApp({ store, staticDir = path.resolve('dist'), writeLimit = 900, aiLimit = 40, mediaLimit, scenario = true }: AppOptions): http.Server {
+export function createApp({ store, staticDir = path.resolve('dist'), writeLimit = 900, aiLimit = 40, scenario = true }: AppOptions): http.Server {
   // The demonstration scenario (a complete synthetic initiative) is parked unless switched on.
   // Parked means hidden, not deleted: its record stays in the database exactly as it was.
   if (!scenario) {
@@ -125,7 +124,6 @@ export function createApp({ store, staticDir = path.resolve('dist'), writeLimit 
 
   // Rafeeq: suggestions only. Each answer is a proposal the person accepts, edits or dismisses in
   // the browser; nothing here changes a record. AI calls are limited more tightly than saves.
-  const studio = mediaStudio((id, type, data) => store.media.put(id, type, data), mediaLimit);
   const aiHits = new Map<string, number[]>();
   const aiLimited = (ip: string) => {
     const now = Date.now(), list = (aiHits.get(ip) ?? []).filter(t => now - t < WINDOW_MS);
@@ -133,11 +131,6 @@ export function createApp({ store, staticDir = path.resolve('dist'), writeLimit 
     return list.length > aiLimit;
   };
   async function handleRafeeq(req: http.IncomingMessage, res: http.ServerResponse, action: string) {
-    if (req.method === 'GET' && action.startsWith('media/')) {
-      // How a picture or clip is coming along. Once it is ready it is already in this server's store.
-      const state = /^media\/g[0-9a-f]{32}$/.test(action) ? await studio.check(action.slice(6)) : null;
-      return state ? sendJson(res, 200, state) : sendJson(res, 404, { error: 'not_found' });
-    }
     if (req.method !== 'POST') return sendJson(res, 405, { error: 'method_not_allowed' });
     const read = /^read\/(tasks|impacts|roles|evidence|cohorts|activities|solution)$/.exec(action);
     if (read) {
@@ -166,19 +159,6 @@ export function createApp({ store, staticDir = path.resolve('dist'), writeLimit 
     let body: any;
     try { body = await readBody(req); } catch (e: any) { return sendJson(res, e.code === 'too_large' ? 413 : 400, { error: e.code || 'bad_request' }); }
     try {
-      if (action === 'picture' || action === 'clip') {
-        // The scene is the designer's own words. It fills a fixed house-style prompt on the server.
-        if (!rafeeqStatus().media) return sendJson(res, 409, { error: 'media_off' });
-        const scene = typeof body.scene === 'string' ? body.scene.replace(/\s+/g, ' ').trim() : '';
-        if (scene.length < 3 || scene.length > MAX_SCENE_CHARS) return sendJson(res, 400, { error: scene.length > MAX_SCENE_CHARS ? 'too_long' : 'bad_request' });
-        let frame: { type: string; data: Buffer } | undefined;
-        if (action === 'clip' && body.from != null) {
-          const m = /^media:(i[0-9a-f]{32})$/.exec(String(body.from));
-          frame = m ? (await store.media.get(m[1])) ?? undefined : undefined;
-          if (!frame) return sendJson(res, 400, { error: 'bad_request' });
-        }
-        return sendJson(res, 200, { job: await studio.start(action, scene, { square: body.shape === 'square', frame }) });
-      }
       const row = typeof body.initiativeId === 'string' ? (await store.initiatives.list()).find(r => r.id === body.initiativeId) : undefined;
       if (!row) return sendJson(res, 404, { error: 'not_found' });
       const init = row.data as unknown as Initiative;
@@ -187,10 +167,6 @@ export function createApp({ store, staticDir = path.resolve('dist'), writeLimit 
         const solution = (await store.solutions.list()).find(s => s.id === init.solutionId)?.data as unknown as Solution | undefined;
         const tax = (await store.settings.list()).find(r => r.id === TAXONOMY_ID)?.data as unknown as TaxonomyRecord | undefined;
         return sendJson(res, 200, await draftJourney(init, body.roleId, taxonomyAt(tax ?? startingRecord(), init.taxonomyVersion), solution));
-      }
-      if (action === 'scene') {
-        const s = await suggestScene(init, String(body.journeyId), typeof body.milestoneId === 'string' ? body.milestoneId : null);
-        return s ? sendJson(res, 200, s) : sendJson(res, 404, { error: 'not_found' });
       }
       if (action === 'narration') {
         const s = await writeNarration(init, String(body.journeyId), typeof body.milestoneId === 'string' ? body.milestoneId : null);
@@ -223,8 +199,7 @@ export function createApp({ store, staticDir = path.resolve('dist'), writeLimit 
       return sendJson(res, 404, { error: 'not_found' });
     } catch (e: any) {
       console.error('rafeeq', action, e.message);
-      if (e.code === 'media_limit') return sendJson(res, 429, { error: 'media_limit' });
-      return sendJson(res, 502, { error: typeof e.code === 'string' && /^media_/.test(e.code) ? e.code : 'unavailable' });
+      return sendJson(res, 502, { error: 'unavailable' });
     }
   }
 
@@ -379,7 +354,7 @@ async function start() {
   if (process.env.SEED_DEMO !== 'off' && await seedDemo(store)) console.log('Synthetic demonstration data added.');
   const port = Number(process.env.PORT) || 3000;
   createApp({ store, writeLimit: Number(process.env.WRITE_LIMIT) || 900, scenario: process.env.DEMO_SCENARIO === 'on' }).listen(port, () =>
-    console.log(`MoMAH AI Capability & Adoption Accelerator on port ${port}. Storage: ${store.kind}. Rafeeq AI: ${rafeeqStatus().ai ? 'on' : 'off'}. Rafeeq pictures and clips: ${rafeeqStatus().media ? 'on' : 'off'}. Demonstration scenario: ${process.env.DEMO_SCENARIO === 'on' ? 'shown' : 'parked'}. Sign-in: off.`));
+    console.log(`MoMAH AI Capability & Adoption Accelerator on port ${port}. Storage: ${store.kind}. Rafeeq AI: ${rafeeqStatus().ai ? 'on' : 'off'}. Demonstration scenario: ${process.env.DEMO_SCENARIO === 'on' ? 'shown' : 'parked'}. Sign-in: off.`));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) start();

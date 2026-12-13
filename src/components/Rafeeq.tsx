@@ -2,7 +2,6 @@
 //   RafeeqRobot      the movable robot on every screen, with what needs attention and why
 //   DraftJourney     drafts a journey for a role (Claude when switched on, the studio's rules when not)
 //   NarrationTools   writes a narration script
-//   MediaMaker       makes a cover picture or short clip from a described scene, inside the builder
 // Rafeeq only proposes. Every suggestion shows where it came from and what it assumed, and
 // nothing changes until the person accepts it. The studio works the same with Rafeeq off.
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -11,10 +10,10 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Icon } from './Icon.tsx';
 import { Cover } from './Cover.tsx';
 import { Select, Text } from './Form.tsx';
-import { ApiError, api, errorMessage } from '../api.ts';
+import { api, errorMessage } from '../api.ts';
 import { useApp } from '../state.tsx';
 import { newId } from '../view.ts';
-import { imageUrl, isClip, rafeeqImage } from '../media.ts';
+import { imageUrl, rafeeqImage } from '../media.ts';
 import type { Initiative } from '../../shared/model.ts';
 import { taxonomyNeedsReview } from '../../shared/taxonomy.ts';
 import { draftToJourney, observations, type JourneyDraft, type Suggestion } from '../../shared/rafeeq.ts';
@@ -166,116 +165,6 @@ export function NarrationTools({ initiativeId, journeyId, milestoneId, script: _
   );
 }
 
-// ---------- Pictures and clips, made in the builder ----------
-// A job survives closing the drawer: reopening the same cover picks it up again.
-type MediaJob = { job: string; kind: 'picture' | 'clip'; scene: string };
-type JobState = { status: 'working' } | { status: 'done'; key: string } | { status: 'failed'; reason: string };
-const running = new Map<string, MediaJob>();
-const FAILED: Record<string, string> = {
-  moderated: 'ElevenLabs declined this scene. Describe it differently and try again. Nothing was charged.',
-  timeout: 'This took too long and was stopped. Try again.',
-  failed: 'The picture could not be made this time. Nothing was charged. Try again.'
-};
-
-export function MediaMaker({ initiativeId, journeyId, milestoneId, current, onUse }: {
-  initiativeId: string; journeyId: string; milestoneId: string | null; current: string | undefined; onUse: (key: string) => void;
-}) {
-  const { status, save } = useApp();
-  const slot = `${journeyId}:${milestoneId ?? ''}`;
-  const [scene, setScene] = useState(() => running.get(slot)?.scene ?? '');
-  const [job, setJob] = useState<MediaJob | null>(() => running.get(slot) ?? null);
-  const [made, setMade] = useState<string | null>(null);
-  const [s, setS] = useState<Answer<string> | null>(null);
-  const [asking, setAsking] = useState(false);
-  const [error, setError] = useState('');
-  const on = !!status?.rafeeq.media;
-  const unsaved = save.kind === 'saving';
-
-  useEffect(() => {
-    if (!job) return;
-    let stop = false, timer = 0;
-    const look = async () => {
-      try {
-        const r = await api.mediaJob<JobState>(job.job);
-        if (stop) return;
-        if (r.status === 'working') { timer = window.setTimeout(look, job.kind === 'clip' ? 5000 : 3000); return; }
-        running.delete(slot); setJob(null);
-        if (r.status === 'done') setMade(r.key); else setError(FAILED[r.reason] ?? FAILED.failed);
-      } catch (e) {
-        if (stop) return;
-        if (e instanceof ApiError && e.status === 404) { running.delete(slot); setJob(null); setError('The server restarted while this was being made. Try again.'); }
-        else timer = window.setTimeout(look, 6000);
-      }
-    };
-    timer = window.setTimeout(look, 2500);
-    return () => { stop = true; window.clearTimeout(timer); };
-  }, [job, slot]);
-
-  const suggest = async () => {
-    setAsking(true); setError(''); setS(null);
-    try { const r = await api.rafeeq<Answer<string>>('scene', { initiativeId, journeyId, milestoneId }); setS(r); if (!scene.trim()) setScene(r.value); }
-    catch (e) { setError(errorMessage(e)); }
-    setAsking(false);
-  };
-  const make = async (kind: 'picture' | 'clip', from?: string) => {
-    setError(''); setMade(null);
-    const text = scene.trim();
-    try {
-      const r = await api.rafeeq<{ job: string }>(kind, { scene: text, ...(from ? { from } : {}) });
-      const j = { job: r.job, kind, scene: text };
-      running.set(slot, j); setJob(j);
-    } catch (e) { setError(errorMessage(e)); }
-  };
-  // A clip starts from a picture when there is one to start from: the one just made, or the cover in use.
-  const frame = made && !isClip(made) ? made : current && /^media:i/.test(current) ? current : undefined;
-  const why = !on ? 'Making pictures and clips is off: no ElevenLabs key is set on this server. Uploading still works.'
-    : scene.trim().length < 3 ? 'Describe the scene first, or ask Rafeeq to suggest one.' : scene.length > 400 ? 'Keep the scene under 400 characters.' : undefined;
-  const busy = !!job || asking;
-  return (
-    <div className="sg maker">
-      <div className="maker-head">
-        <b><Icon name="sparkle" /> Make a new one here</b>
-        <span className="body-sm muted">Describe what the picture should show. It is drawn in the journey's house style and stays in this studio.</span>
-      </div>
-      <Text label="Scene" multiline rows={4} value={scene} onChange={setScene} hint={`What is in the picture, in plain words. Style and colours are added for you. ${scene.length}/400`} />
-      <div className="row">
-        <button className="btn btn-outline btn-sm" type="button" onClick={suggest} disabled={busy || unsaved} title={unsaved ? 'Wait until the changes are saved' : undefined}><Icon name="sparkle" /> Suggest a scene</button>
-        <button className="btn btn-primary btn-sm" type="button" onClick={() => make('picture')} disabled={busy || !!why} aria-describedby={why ? 'maker-why' : undefined}><Icon name="image" /> Make picture</button>
-        <button className="btn btn-outline btn-sm" type="button" onClick={() => make('clip', frame)} disabled={busy || !!why} aria-describedby={why ? 'maker-why' : undefined}><Icon name="play" /> {frame ? 'Animate the picture' : 'Make 5-second clip'}</button>
-      </div>
-      {why && <p className="caption faint" id="maker-why">{why}</p>}
-      {asking && <Working label="Rafeeq is thinking of a scene." />}
-      {s && !asking && (
-        <div className="sg-card">
-          <Provenance s={s} />
-          {scene.trim() !== s.value && <div className="row"><button className="btn btn-outline btn-sm" type="button" onClick={() => setScene(s.value)}>Use this scene</button><span className="body-sm muted">{s.value}</span></div>}
-          <button className="btn btn-ghost btn-sm" type="button" onClick={() => setS(null)} style={{ alignSelf: 'start' }}>Dismiss</button>
-        </div>
-      )}
-      {job && (
-        <div className="maker-wait" role="status">
-          <span className="maker-shimmer" aria-hidden="true" />
-          <span><b>{job.kind === 'clip' ? 'Making the clip.' : 'Drawing the picture.'}</b> {job.kind === 'clip' ? 'This usually takes one to three minutes.' : 'This usually takes under a minute.'} You can keep working; it will be waiting here.</span>
-        </div>
-      )}
-      {error && <div className="alert error" role="alert"><Icon name="error" /><div>{error}</div></div>}
-      {made && (
-        <div className="sg-card maker-made">
-          <div className="maker-preview"><Cover k={made} /></div>
-          <div className="row">
-            <span className="tag info"><Icon name="sparkle" /> Made by AI · illustrative</span>
-            <span className="tag neutral">Not in use until you accept</span>
-          </div>
-          <div className="row">
-            <button className="btn btn-primary btn-sm" type="button" onClick={() => { onUse(made); setMade(null); }}><Icon name="check" /> Use as cover</button>
-            <button className="btn btn-outline btn-sm" type="button" disabled={busy || !!why} onClick={() => make(isClip(made) ? 'clip' : 'picture')}>Make another</button>
-            <button className="btn btn-ghost btn-sm" type="button" onClick={() => setMade(null)}>Dismiss</button>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
 
 // ---------- The robot ----------
 const POS_KEY = 'momah.rafeeq.pos';
@@ -335,7 +224,6 @@ export function RafeeqRobot() {
               <div className="rafeeq-body">
                 <div className="row">
                   <span className={ai ? 'tag' : 'tag neutral'}><Icon name={ai ? 'check' : 'circle'} /> AI drafting {ai ? 'on' : 'off'}</span>
-                  <span className={status?.rafeeq.media ? 'tag' : 'tag neutral'}><Icon name={status?.rafeeq.media ? 'check' : 'circle'} /> Pictures and clips {status?.rafeeq.media ? 'on' : 'off'}</span>
                 </div>
                 {!ai && <p className="caption faint">With AI drafting off, my suggestions come from the studio's rules. An administrator switches it on with a key set on the server.</p>}
                 {row ? (
@@ -351,7 +239,7 @@ export function RafeeqRobot() {
                     </ul>
                   </>
                 ) : (
-                  <div className="rafeeq-idle"><p>Open an initiative and I will point out what needs attention, and why. In the journey builder I can draft a journey, write narration, and make its pictures and clips.</p><Link className="btn btn-outline btn-sm" to="/solutions" onClick={() => setOpen(false)}>Open an initiative</Link></div>
+                  <div className="rafeeq-idle"><p>Open an initiative and I will point out what needs attention, and why. In the journey builder I can draft a journey and write its narration.</p><Link className="btn btn-outline btn-sm" to="/solutions" onClick={() => setOpen(false)}>Open an initiative</Link></div>
                 )}
               </div>
               <footer><span>Hold Shift and press an arrow key on the robot to move it.</span>{(pos.x !== 0 || pos.y !== 0) && <button type="button" className="linkish" onClick={() => place({ x: 0, y: 0 })}>Put it back</button>}</footer>

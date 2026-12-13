@@ -20,12 +20,9 @@ services:
         fromDatabase:
           name: momah-ai-accelerator-db
           property: connectionString
-      # Optional keys for Rafeeq. Their values are entered in the Render dashboard and are never
-      # stored in this repository. Without them Rafeeq answers from the studio's rules, and making
-      # pictures and clips is switched off.
+      # Optional key for Rafeeq. Its value is entered in the Render dashboard and is never
+      # stored in this repository. Without it Rafeeq answers from the studio's rules.
       - key: ANTHROPIC_API_KEY
-        sync: false
-      - key: ELEVENLABS_API_KEY
         sync: false
 
 databases:
