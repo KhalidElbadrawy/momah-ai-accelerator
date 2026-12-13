@@ -2,12 +2,13 @@
 // places a person in one. Open to everyone to read; the wording and the survey are edited in
 // Settings. The "Try it" survey is a simulation: nothing is recorded.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { motion, useMotionValueEvent, useReducedMotion, useScroll, useSpring } from 'motion/react';
 import { Icon } from '../components/Icon.tsx';
 import { Ready } from '../components/Layout.tsx';
 import { personaImage } from '../components/Adoption.tsx';
 import { useReveal } from '../components/Motion.tsx';
+import { EditInSettings, OnThisPage, useHashTarget, type PageItem } from '../components/GuideParts.tsx';
 import { useApp } from '../state.tsx';
 import { SEGMENT_IDS, type SegmentId } from '../../shared/model.ts';
 import { DIMENSIONS, DIMENSION_NAMES, SCALE, pulsePersona, unreachablePersonas, type AdoptionModel, type Dimension } from '../../shared/adoption.ts';
@@ -55,7 +56,6 @@ export function Personas() {
   const { adoption } = useApp();
   const root = useRef<HTMLDivElement>(null);
   const story = useRef<HTMLDivElement>(null);
-  const { hash } = useLocation();
   const reduce = useReducedMotion();
   const [view, setView] = useState<'story' | 'compare'>('story');
   const [active, setActive] = useState(0);
@@ -71,7 +71,13 @@ export function Personas() {
     setProgress(STOPS[i] + (x - i) * (STOPS[j] - STOPS[i]));
     setActive(Math.min(3, Math.floor(t * 4)));
   });
-  useEffect(() => { if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' }); }, [hash]);
+  useHashTarget();
+  const page: PageItem[] = [
+    ...SEGMENT_IDS.map(s => ({ id: `persona-${s}`, label: adoption.personas[s].name })),
+    { id: 'survey', label: 'Try the pulse survey' },
+    { id: 'scoring', label: 'How the answers are scored' },
+    { id: 'pz-used', label: 'Where personas are used' }
+  ];
   const go = (i: number) => {
     setView('story');
     requestAnimationFrame(() => document.getElementById(`persona-${SEGMENT_IDS[i]}`)?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }));
@@ -82,13 +88,16 @@ export function Personas() {
       <section className="pz-hero">
         <div className="pz-hero-bg" aria-hidden="true"><i /><i /></div>
         <div className="wrap">
-          <span className="kicker">Adoption personas</span>
-          <h1>Four ways people meet a new AI solution</h1>
+          <span className="kicker">Guides</span>
+          <h1>Adoption personas</h1>
+          <p className="pz-sub">Four ways people meet a new AI solution</p>
           <p>A persona describes the support a person needs to adopt the solution. It is found from evidence, the pulse survey or the change team's assessment, never from a job title. A role decides which journey someone follows. A persona decides which support they get inside it.</p>
           <div className="row">
             <a className="btn btn-primary" href="#survey"><Icon name="target" /> Try the pulse survey</a>
-            <span className="tag neutral"><Icon name="layers" /> Version {adoption.version} · working definitions</span>
+            <EditInSettings to="/settings/personas" />
           </div>
+          <p className="guide-status"><span className="tag neutral"><Icon name="layers" /> Version {adoption.version} · working definitions</span><span className="caption">One set for the whole ministry</span></p>
+          <OnThisPage className="inline dark" items={page} before={id => { if (id.startsWith('persona-')) setView('story'); }} />
           <Curve model={adoption} active={-1} onPick={go} />
           <div className="pz-axis" aria-hidden="true"><span>Openness</span><span>Use and confidence</span><span>Advocacy</span></div>
         </div>
@@ -97,9 +106,12 @@ export function Personas() {
       <div className="pz-rail">
         <div className="wrap">
           <Curve model={adoption} active={view === 'story' ? active : -1} progress={view === 'story' ? progress : undefined} onPick={go} compact />
+          <div className="pz-rail-tools">
           <div className="seg" role="group" aria-label="How to read the personas">
             <button type="button" aria-pressed={view === 'story'} onClick={() => setView('story')}><Icon name="book" /> Story</button>
             <button type="button" aria-pressed={view === 'compare'} onClick={() => setView('compare')}><Icon name="grid" /> Compare</button>
+          </div>
+          <a className="pz-jump" href="#survey"><Icon name="target" /> Survey</a>
           </div>
         </div>
       </div>
@@ -112,8 +124,8 @@ export function Personas() {
 
       <Survey model={adoption} />
 
-      <section className="wrap pz-foot">
-        <div className="alert info" role="note"><Icon name="info" /><div><b>Where personas are used in a design</b>The change team records the mix of personas for each cohort in “Adoption needs”. Each journey then carries a support track per persona. The studio does not place named people: the handoff package states the rule the learning platform follows at launch. The wording here and the survey are edited in <Link to="/settings">Settings</Link>.</div></div>
+      <section className="wrap pz-foot" id="pz-used">
+        <div className="alert info" role="note"><Icon name="info" /><div><b>Where personas are used in a design</b>The change team records the mix of personas for each cohort in “Adoption needs”. Each journey then carries a support track per persona. The studio does not place named people: the handoff package states the rule the learning platform follows at launch. The wording here and the survey are edited in <Link to="/settings/personas">Settings</Link>.</div></div>
       </section>
     </div>
   );
@@ -169,7 +181,7 @@ export function Compare({ model }: { model: AdoptionModel }) {
   ];
   return (
     <section className="wrap pz-compare" aria-label="The four personas side by side">
-      <div className="table-scroll" tabIndex={0} role="region" aria-label="Scoring table">
+      <div className="table-scroll" tabIndex={0} role="region" aria-label="The four personas compared">
         <table>
           <caption className="sr-only">The four adoption personas compared</caption>
           <thead><tr><td />{SEGMENT_IDS.map((s, i) => <th scope="col" key={s} className={`p-${s}`}><img src={personaImage(s)} alt="" loading="lazy" /><span><small>Persona {i + 1}</small>{model.personas[s].name}</span><em>{model.personas[s].tagline}</em></th>)}</tr></thead>
@@ -204,7 +216,7 @@ function Survey({ model }: { model: AdoptionModel }) {
           </div>
           <span className="tag info"><Icon name="eye" /> Simulation: nothing is recorded</span>
         </div>
-        {unreachable.length > 0 && <div className="alert warn" role="alert"><Icon name="warn" /><div><b>A persona cannot be reached</b>With the current cut-offs no set of answers gives: {unreachable.map(s => model.personas[s].name).join(', ')}. Change the cut-offs in <Link to="/settings">Settings</Link>.</div></div>}
+        {unreachable.length > 0 && <div className="alert warn" role="alert"><Icon name="warn" /><div><b>A persona cannot be reached</b>With the current cut-offs no set of answers gives: {unreachable.map(s => model.personas[s].name).join(', ')}. Change the cut-offs in <Link to="/settings/personas">Settings</Link>.</div></div>}
 
         <div className="pz-survey-grid">
           <div className="pz-questions">
@@ -255,7 +267,7 @@ function Survey({ model }: { model: AdoptionModel }) {
           </aside>
         </div>
 
-        <div className="pz-rubric">
+        <div className="pz-rubric" id="scoring">
           <h3>How the answers are scored</h3>
           <ol>
             <li><b>Any statement unanswered</b><span>No persona is assigned. The learner gets the core journey with standard support.</span></li>

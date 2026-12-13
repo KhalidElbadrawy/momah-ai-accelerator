@@ -1,7 +1,8 @@
 // The capability framework: what each proficiency level looks like in each capability domain, as
 // behaviours that can be observed at work. Open to everyone to read; edited in Settings.
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
+import { GuideHead, GuideStatus } from '../components/GuideParts.tsx';
 import { Icon } from '../components/Icon.tsx';
 import { Ready } from '../components/Layout.tsx';
 import { Stairs } from '../components/Architecture.tsx';
@@ -11,20 +12,27 @@ import { behaviours } from '../../shared/taxonomy.ts';
 export function FrameworkPage() { return <Ready><Framework /></Ready>; }
 export function Framework({ embedded = false }: { embedded?: boolean }) {
   const { taxonomy } = useApp();
+  const { hash } = useLocation();
   const domains = taxonomy.domains.filter(d => !d.retired);
   const [focus, setFocus] = useState<number | null>(null);
+  // "#level-mastery" opens the page with that level picked out across the grid.
+  const asked = embedded ? -1 : taxonomy.levels.findIndex(l => hash === `#level-${l.id}`);
+  useEffect(() => {
+    if (asked < 0) return;
+    setFocus(asked);
+    const frame = requestAnimationFrame(() => document.getElementById('fw-levels')?.scrollIntoView({ block: 'start', behavior: 'auto' }));
+    return () => cancelAnimationFrame(frame);
+  }, [asked]);
+  const lead = `${domains.length} capability domains at ${taxonomy.levels.length} levels. Each cell says what a person at that level can be seen doing. A solution's capability architecture places its roles on this grid.`;
   return (
     <div className={embedded ? 'framework stack' : 'wrap page framework'}>
-      <div className="page-head">
-        <div>
-          {!embedded && <h1 className="heading-xl">Capability framework</h1>}
-          <p className="muted">{domains.length} capability domains at {taxonomy.levels.length} levels. Each cell says what a person at that level can be seen doing. A solution's capability architecture places its roles on this grid.</p>
-        </div>
-        <span className="tag"><Icon name="layers" /> Version {taxonomy.version}</span>
-      </div>
-      {!embedded && <div className="alert info" role="note"><Icon name="info" /><div><b>Working definitions</b>These behaviours are proposed wording, not validated MoMAH standards. They are edited in <Link to="/settings">Settings</Link>; each change makes a new version, and designs built on the earlier one are marked for review.</div></div>}
+      {embedded
+        ? <div className="page-head"><div><p className="muted">{lead}</p></div><span className="tag"><Icon name="layers" /> Version {taxonomy.version}</span></div>
+        : <GuideHead title="Capability framework" lead={lead} edit="/settings/framework"
+            status={<GuideStatus version={taxonomy.version} state="working definitions" scope="One framework for the whole ministry" />} />}
+      {!embedded && <div className="alert info" role="note"><Icon name="info" /><div><b>Working definitions</b>These behaviours are proposed wording, not validated MoMAH standards. Each change in Settings makes a new framework version, and designs built on the earlier one are marked for review.</div></div>}
 
-      <div className="fw-levels" role="group" aria-label="Highlight a level">
+      <div className="fw-levels guide-target" id={embedded ? undefined : 'fw-levels'} role="group" aria-label="Highlight a level">
         {taxonomy.levels.map((l, i) => (
           <button key={l.id} type="button" className={focus === i ? 'fw-level on' : 'fw-level'} aria-pressed={focus === i} onClick={() => setFocus(f => f === i ? null : i)}>
             <Stairs value={i + 1} />

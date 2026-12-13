@@ -1,12 +1,14 @@
 // Settings: the capability framework, user types, delivery standards, adoption personas and what
-// this installation has switched on. One tab each, matching the Foundations page.
-// The taxonomy is edited as a draft and saved as a new version. Earlier versions are kept, and an
+// this installation has switched on. One tab each, matching the Guides page. Every tab saves through
+// the same bar, which stays in view while there are changes.
+// The framework is edited as a draft and saved as a new version. Earlier versions are kept, and an
 // initiative stays on the version it was built with until someone reviews the change.
-import { useMemo, useState } from 'react';
-import { Link, NavLink, useParams } from 'react-router-dom';
+import { useCallback, useMemo, useState } from 'react';
+import { Link, Navigate, useParams } from 'react-router-dom';
 import { Icon } from '../components/Icon.tsx';
 import { Ready } from '../components/Layout.tsx';
 import { Text } from '../components/Form.tsx';
+import { LeaveGuard, SaveBar, ScrollTabs } from '../components/GuideParts.tsx';
 import { AdoptionSettings } from '../components/AdoptionSettings.tsx';
 import { UserTypeSettings } from '../components/UserTypeSettings.tsx';
 import { StandardsSettings } from '../components/Standards.tsx';
@@ -31,11 +33,23 @@ const TABS = [
   { id: 'installation', label: 'Installation', icon: 'settings', reads: null }
 ] as const;
 
-export function SettingsPage() { return <Ready><Settings /></Ready>; }
+export function SettingsPage() {
+  const { tab } = useParams();
+  if (!TABS.some(t => t.id === tab)) return <Navigate to="/settings/framework" replace />;
+  return <Ready><Settings /></Ready>;
+}
 function Settings() {
   const { taxonomy, taxonomyRecord, saveTaxonomy, initiatives, status } = useApp();
   const { tab: param } = useParams();
-  const tab = TABS.some(t => t.id === param) ? param! : 'framework';
+  // The layout starts a page again whenever the address path changes, which would throw away a
+  // draft. So a tab is opened here, and the address is updated without a change of page.
+  const [tab, setTab] = useState<string>(TABS.some(t => t.id === param) ? param! : 'framework');
+  const open = (e: React.MouseEvent, id: string) => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    setTab(id);
+    window.history.replaceState(window.history.state, '', `/settings/${id}`);
+  };
   const [levels, setLevels] = useState<LevelDef[]>(taxonomy.levels);
   const [domains, setDomains] = useState<DomainDef[]>(taxonomy.domains);
   const [indicators, setIndicators] = useState<Indicators>(() => frameworkOf(taxonomy));
@@ -43,6 +57,12 @@ function Settings() {
   const [note, setNote] = useState('');
   const [newName, setNewName] = useState('');
   const [said, setSaid] = useState('');
+  // How many unsaved changes each of the other tabs holds. The framework counts its own.
+  const [pending, setPending] = useState<Record<string, number>>({});
+  const report = useCallback((id: string) => (n: number) => setPending(p => p[id] === n ? p : { ...p, [id]: n }), []);
+  const onUserTypes = useMemo(() => report('user-types'), [report]);
+  const onStandards = useMemo(() => report('standards'), [report]);
+  const onPersonas = useMemo(() => report('personas'), [report]);
   // Only domains that still exist carry behaviours; empty lines are dropped when saving.
   const tidy = (ind: Indicators): Indicators => Object.fromEntries(domains.map(d => [d.id, Object.fromEntries(LEVEL_IDS.map(l => [l, (ind[d.id]?.[l] ?? []).map(b => b.trim()).filter(Boolean)]))]));
   const draft = { levels, domains, indicators: tidy(indicators) };
@@ -63,24 +83,26 @@ function Settings() {
   const discard = () => { setLevels(taxonomy.levels); setDomains(taxonomy.domains); setIndicators(frameworkOf(taxonomy)); setNote(''); setSaid('Changes discarded.'); };
   const save = async () => {
     const next = { levels: levels.map(l => ({ ...l, name: l.name.trim(), definition: l.definition.trim() })), domains: domains.map(d => ({ ...d, name: d.name.trim(), description: d.description.trim() })), indicators: tidy(indicators) };
-    if (await saveTaxonomy(next, note)) { setLevels(next.levels); setDomains(next.domains); setIndicators(next.indicators); setNote(''); setSaid(`Saved as version ${taxonomy.version + 1}.`); }
+    if (await saveTaxonomy(next, note)) { setLevels(next.levels); setDomains(next.domains); setIndicators(next.indicators); setNote(''); setSaid(`Saved as framework version ${taxonomy.version + 1}.`); }
   };
   const history = [...taxonomyRecord.versions].reverse();
+  const count = (id: string) => id === 'framework' ? changes.length : pending[id] ?? 0;
+  const unsaved = TABS.filter(t => count(t.id) > 0).map(t => t.label);
 
   return (
     <div className="wrap page settings">
       <div className="page-head">
-        <div><h1 className="heading-xl">Settings</h1><p className="muted">Where the shared definitions are edited: the capability framework, user types, delivery standards and adoption personas. Each has a tab, and reads the same way in Foundations.</p></div>
+        <div><h1 className="heading-xl">Settings</h1><p className="muted">Where the shared definitions are edited: the capability framework, user types, delivery standards and adoption personas. Each has its own tab and saves on its own. The last tab shows what this installation has switched on.</p></div>
         <span className="tag"><Icon name="layers" /> Framework version {taxonomy.version}</span>
       </div>
-      <p className="sr-only" role="status">{said}</p>
-      <nav className="tabs" aria-label="Settings sections">
-        {TABS.map(t => <NavLink key={t.id} to={`/settings/${t.id}`} className={() => tab === t.id ? 'active' : ''} aria-current={tab === t.id ? 'page' : undefined}><Icon name={t.icon} /> {t.label}{t.id === 'framework' && changes.length > 0 && <span className="tab-dot" title="Changes not saved yet"><span className="sr-only"> (changes not saved yet)</span></span>}</NavLink>)}
-      </nav>
-      {TABS.filter(t => t.id === tab && t.reads).map(t => <p key={t.id} className="body-sm muted settings-reads"><Link to={t.reads!}><Icon name="eye" /> See how this reads in Foundations</Link></p>)}
+      <ScrollTabs label="Settings sections" className="tabs" active={tab}>
+        {TABS.map(t => <a key={t.id} href={`/settings/${t.id}`} onClick={e => open(e, t.id)} className={tab === t.id ? 'active' : ''} aria-current={tab === t.id ? 'page' : undefined}><Icon name={t.icon} /> {t.label}{count(t.id) > 0 && <span className="tab-dot" title="Changes not saved yet"><span className="sr-only"> (changes not saved yet)</span></span>}</a>)}
+      </ScrollTabs>
+      {TABS.filter(t => t.id === tab && t.reads).map(t => <p key={t.id} className="body-sm muted settings-reads"><Link to={t.reads!}><Icon name="eye" /> See how {t.label.toLowerCase()} read in Guides</Link></p>)}
+      <LeaveGuard unsaved={unsaved} />
 
-      <div hidden={tab !== 'framework'}>
-      <div className="alert info" role="note" style={{ marginBlockEnd: 24 }}><Icon name="info" /><div><b>Working definitions</b>These levels and domains are proposed working definitions, not validated MoMAH standards. Saving a change makes a new version. Initiatives keep the version they were built with and are marked Needs review.</div></div>
+      <div hidden={tab !== 'framework'} className="settings-panel">
+      <div className="alert info" role="note" style={{ marginBlockEnd: 24 }}><Icon name="info" /><div><b>Working definitions</b>These levels and domains are proposed working definitions, not validated MoMAH standards. Saving a change makes a new framework version. Initiatives keep the framework version they were built with and are marked Needs review.</div></div>
 
       <div className="settings-grid">
         <section className="card" aria-labelledby="lv-h">
@@ -150,21 +172,6 @@ function Settings() {
         )}
       </section>
 
-      <section className={changes.length ? 'card save-bar pending' : 'card save-bar'} aria-labelledby="sv-h">
-        <h2 className="heading-sm" id="sv-h">{changes.length ? `${changes.length} change${changes.length === 1 ? '' : 's'} not saved yet` : 'No changes to save'}</h2>
-        {changes.length === 0 ? <p className="body-sm muted">Edit a level or a domain above. Nothing changes for any initiative until you save a new version.</p> : (
-          <>
-            <ul className="change-list">{changes.map((c, i) => <li key={i}><Icon name="edit" /> {c}</li>)}</ul>
-            {problem && <div className="alert error" role="alert"><Icon name="error" /><div><b>This cannot be saved yet</b>{problem}</div></div>}
-            <Text label="What changed, and why" multiline rows={2} value={note} onChange={setNote} required hint={`Kept with version ${taxonomy.version + 1}. ${initiatives.length ? `${initiatives.length} initiative${initiatives.length === 1 ? '' : 's'} will be marked Needs review and keep version ${initiatives.length === 1 ? initiatives[0].data.taxonomyVersion : 'they were built with'} until someone decides.` : ''}`} />
-            <div className="row">
-              <button className="btn btn-primary" type="button" onClick={save} disabled={!!problem || !note.trim()} title={!note.trim() ? 'Say what changed and why' : undefined}><Icon name="check" /> Save as version {taxonomy.version + 1}</button>
-              <button className="btn btn-outline" type="button" onClick={discard}>Discard changes</button>
-            </div>
-          </>
-        )}
-      </section>
-
       <div className="settings-grid">
         <section className="card" aria-labelledby="vh-h">
           <h2 className="heading-sm" id="vh-h">Version history</h2>
@@ -175,10 +182,10 @@ function Settings() {
               const on = initiatives.filter(i => i.data.taxonomyVersion === v.version).length;
               return (
                 <li key={v.version}>
-                  <div className="row between"><b>Version {v.version}{v.version === taxonomy.version ? ' · current' : ''}</b><span className="caption faint">{v.changedAt ? formatDate(v.changedAt) : 'Starting version'}</span></div>
+                  <div className="row between"><b>Framework version {v.version}{v.version === taxonomy.version ? ' · current' : ''}</b><span className="caption faint">{v.changedAt ? formatDate(v.changedAt) : 'Starting version'}</span></div>
                   <p className="body-sm">{v.note || (prev ? 'No note.' : 'Five domains and four levels proposed as working definitions.')}</p>
                   {diff.length > 0 && <details><summary>{diff.length} change{diff.length === 1 ? '' : 's'}</summary><ul className="change-list">{diff.map((c, i) => <li key={i}>{c}</li>)}</ul></details>}
-                  <span className="caption faint">{on} initiative{on === 1 ? '' : 's'} on this version</span>
+                  <span className="caption faint">{on} initiative{on === 1 ? '' : 's'} on this framework version</span>
                 </li>
               );
             })}
@@ -188,20 +195,24 @@ function Settings() {
         <div className="stack">
           <section className="card" aria-labelledby="im-h">
             <h2 className="heading-sm" id="im-h">Initiatives and the framework</h2>
-            {initiatives.length === 0 ? <p className="body-sm muted">No initiatives yet.</p> : waiting.length === 0 && behind.length === 0 ? <p className="body-sm muted"><Icon name="check" /> Every initiative is on version {taxonomy.version}.</p> : (
+            {initiatives.length === 0 ? <p className="body-sm muted">No initiatives yet.</p> : waiting.length === 0 && behind.length === 0 ? <p className="body-sm muted"><Icon name="check" /> Every initiative is on framework version {taxonomy.version}.</p> : (
               <ul className="plain-list">
                 {initiatives.filter(i => i.data.taxonomyVersion < taxonomy.version).map(i => (
-                  <li key={i.id}><Link to={`/i/${i.id}`}>{i.data.name}</Link> <span className={taxonomyNeedsReview(i.data, taxonomy) ? 'tag warn' : 'tag neutral'}>{taxonomyNeedsReview(i.data, taxonomy) ? <><Icon name="warn" /> Needs review</> : 'Kept'} · version {i.data.taxonomyVersion}</span></li>
+                  <li key={i.id}><Link to={`/i/${i.id}`}>{i.data.name}</Link> <span className={taxonomyNeedsReview(i.data, taxonomy) ? 'tag warn' : 'tag neutral'}>{taxonomyNeedsReview(i.data, taxonomy) ? <><Icon name="warn" /> Needs review</> : 'Kept'} · framework version {i.data.taxonomyVersion}</span></li>
                 ))}
               </ul>
             )}
           </section>
         </div>
       </div>
+      <SaveBar changes={changes} problem={problem} said={said} saveLabel={`Save as version ${taxonomy.version + 1}`} onSave={save} onDiscard={discard}
+        idle="Edit a level, a domain or a behaviour above. Nothing changes for any initiative until you save a new framework version."
+        note={{ value: note, onChange: setNote, hint: `Kept with framework version ${taxonomy.version + 1}.` }}
+        footnote={initiatives.length ? `${initiatives.length} initiative${initiatives.length === 1 ? '' : 's'} will be marked Needs review and keep ${initiatives.length === 1 ? `framework version ${initiatives[0].data.taxonomyVersion}` : 'the framework version they were built with'} until someone decides.` : undefined} />
       </div>
-      <div hidden={tab !== 'user-types'}><UserTypeSettings /></div>
-      <div hidden={tab !== 'standards'}><StandardsSettings /></div>
-      <div hidden={tab !== 'personas'}><AdoptionSettings /></div>
+      <div hidden={tab !== 'user-types'} className="settings-panel"><UserTypeSettings onPending={onUserTypes} /></div>
+      <div hidden={tab !== 'standards'} className="settings-panel"><StandardsSettings onPending={onStandards} /></div>
+      <div hidden={tab !== 'personas'} className="settings-panel"><AdoptionSettings onPending={onPersonas} /></div>
       <div hidden={tab !== 'installation'} className="settings-grid">
           <section className="card" aria-labelledby="in-h">
           <h2 className="heading-sm" id="in-h">This installation</h2>
