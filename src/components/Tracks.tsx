@@ -10,12 +10,18 @@ import { MessageTool } from './Assist.tsx';
 import { SEGMENT_IDS, type Initiative, type Journey, type SegmentId, type SupportTrack } from '../../shared/model.ts';
 import { TIMING_NAMES, timingName, trackOf, usualTrack, type AdoptionModel } from '../../shared/adoption.ts';
 
-export function Tracks({ init, journey, model, share, change }: {
+// How many supports the tracks add, and for how many personas. The builder's status row shows it.
+export function supportCount(journey: Journey): { supports: number; personas: number } {
+  const used = (journey.tracks ?? []).filter(t => t.supports.length > 0);
+  return { supports: used.reduce((n, t) => n + t.supports.length, 0), personas: used.length };
+}
+
+// The builder's status row holds the button that folds this open; `show` is its state.
+export function Tracks({ init, journey, model, share, change, show, id }: {
   init: Initiative; journey: Journey; model: AdoptionModel; share: (s: SegmentId) => number | null;
-  change: (fn: (j: Journey) => void) => void;
+  change: (fn: (j: Journey) => void) => void; show: boolean; id?: string;
 }) {
   const [open, setOpen] = useState<SegmentId | null>(null);
-  const [show, setShow] = useState(false);
   const cur = open ? trackOf(journey, open) : undefined;
   const edit = (s: SegmentId, fn: (t: SupportTrack) => void) => change(j => {
     j.tracks ??= [];
@@ -23,17 +29,12 @@ export function Tracks({ init, journey, model, share, change }: {
     if (!t) { t = { segment: s, focus: '', supports: [] }; j.tracks.push(t); }
     fn(t);
   });
-  const total = (journey.tracks ?? []).reduce((n, t) => n + t.supports.length, 0);
   const timings: [string, string][] = [...Object.entries(TIMING_NAMES), ...journey.milestones.map(m => [m.id, `After “${m.title}”`] as [string, string])];
   return (
-    <section className="tracks" aria-labelledby="tracks-h">
-      <button className="tracks-head" type="button" aria-expanded={show} onClick={() => setShow(s => !s)}>
-        <Icon name="people" />
-        <b id="tracks-h">Support tracks by adoption persona</b>
-        <span className="body-sm muted">{total ? `${total} support${total === 1 ? '' : 's'} added. ` : ''}One journey for the role. A track adds support and never changes the core path or an assessment.</span>
-        <Icon name="chevron" />
-      </button>
+    <>
       {show && (
+        <section className="tracks" id={id} aria-label="Support tracks by adoption persona">
+        <p className="body-sm muted tracks-note">One journey for the role. A track adds support and never changes the core path or an assessment.</p>
         <div className="tracks-grid">
           {SEGMENT_IDS.map(s => {
             const t = trackOf(journey, s), pct = share(s);
@@ -62,6 +63,7 @@ export function Tracks({ init, journey, model, share, change }: {
             );
           })}
         </div>
+        </section>
       )}
       <Drawer open={!!open} kicker="Support track" title={open ? model.personas[open].name : ''} onClose={() => setOpen(null)}>
         {open && (
@@ -85,6 +87,6 @@ export function Tracks({ init, journey, model, share, change }: {
           </>
         )}
       </Drawer>
-    </section>
+    </>
   );
 }
