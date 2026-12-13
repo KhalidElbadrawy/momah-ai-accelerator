@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_ADOPTION } from '../shared/adoption.ts';
 import { twoRoleDesign } from './fixtures/twoRoleDesign.ts';
 import { startingStandards } from '../shared/standards.ts';
-import { AGENT_IDS, productionBrief, workPlan } from '../shared/authoring.ts';
+import { AGENT_IDS, groupPlan, productionBrief, workPlan } from '../shared/authoring.ts';
 import { CREDITS, STATUS_KIND, dayVerdict, frameStatuses, simulateDay, statusProblem } from '../shared/floor.ts';
 
 const plan = () => workPlan(structuredClone(twoRoleDesign()), startingStandards(), DEFAULT_ADOPTION);
@@ -69,6 +69,18 @@ describe('simulated day on the authoring floor', () => {
     expect(late.frames.length).toBeGreaterThan(base.frames.length);
     expect(late.outcome).toBe('finished');
   });
+  it('says which asset each event is about, so the feed can open it in the work plan', () => {
+    const p = plan(), ids = new Set(p.assets.map(a => a.id)), day = simulateDay(p, CREDITS.max, { reject: 5 });
+    for (const f of day.frames) {
+      expect(f.refs).toHaveLength(f.events.length);
+      f.events.forEach((e, i) => {
+        const ref = f.refs[i];
+        if (ref === null) expect(e).not.toContain('“');
+        else { expect(ids.has(ref)).toBe(true); expect(e).toContain(`“${p.assets.find(a => a.id === ref)!.title}”`); }
+      });
+    }
+    expect(day.frames.flatMap(f => f.refs).filter(Boolean).length).toBeGreaterThan(p.assets.length);
+  });
   it('has nothing to play without a work plan', () => {
     const p = plan(); p.assets = [];
     const day = simulateDay(p, CREDITS.start);
@@ -98,5 +110,19 @@ describe('status feed contract', () => {
     expect(b.statusFeed.kind).toBe(STATUS_KIND);
     expect(b.statusFeed.connected).toBe(false);
     expect(statusProblem(b.statusFeed.example)).toBeNull();
+  });
+});
+
+describe('work plan grouped for reading', () => {
+  it('names each journey once, keeps every asset, and keeps the order', () => {
+    const p = plan(), grouped = groupPlan(p.assets);
+    expect(new Set(grouped.map(j => j.journeyId)).size).toBe(grouped.length);
+    expect(grouped.flatMap(j => j.groups.flatMap(g => g.assets)).map(a => a.id).sort()).toEqual(p.assets.map(a => a.id).sort());
+    for (const j of grouped) {
+      expect(j.count).toBe(j.groups.reduce((n, g) => n + g.assets.length, 0));
+      expect(new Set(j.groups.map(g => g.name)).size).toBe(j.groups.length);
+      for (const g of j.groups) for (const a of g.assets) { expect(a.journeyId).toBe(j.journeyId); expect(a.where.startsWith(g.name)).toBe(true); }
+    }
+    expect(groupPlan([])).toEqual([]);
   });
 });
