@@ -62,6 +62,7 @@ export function Solutions() {
                       {s && <div className="row">
                         <span className="tag neutral">{s.sector || 'No sector'}</span>
                         <span className="tag neutral">{STATUS[s.status]}</span>
+                        {s.demo && <span className="tag demo"><Icon name="play" /> Demo</span>}
                         {s.synthetic && <span className="tag info"><Icon name="info" /> Synthetic data</span>}
                       </div>}
                       <h2 className="heading-md" id={`sol-${s?.id ?? 'none'}`}>{s ? s.name : 'Solution no longer in the list'}</h2>

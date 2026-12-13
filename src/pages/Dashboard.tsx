@@ -22,6 +22,7 @@ function NextCard({ v }: { v: InitiativeView }) {
         <h2 className="heading-md" id="next-h"><Link to={`/i/${v.row.id}`} style={{ color: 'inherit', textDecoration: 'none' }}>{v.row.data.name}</Link></h2>
         <div className="row">
           <span className="tag neutral">{v.solution?.name ?? 'No solution chosen'}</span>
+          {v.row.data.demo && <span className="tag demo"><Icon name="play" /> Demo</span>}
           {v.row.data.synthetic && <span className="tag info"><Icon name="info" /> Synthetic data</span>}
         </div>
         <StageBar view={v} />

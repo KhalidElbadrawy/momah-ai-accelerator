@@ -101,10 +101,10 @@ function UserTypes() {
     <div className="wrap page fd">
       <div className="page-head">
         <div><h1 className="heading-xl">User types</h1><p className="muted">The ways people use an AI solution. A type means the same thing on every solution. The levels below are what the ministry expects of each type in general.</p></div>
-        <Link className="btn btn-outline" to="/settings#user-types"><Icon name="settings" /> Edit in Settings</Link>
+        <Link className="btn btn-outline" to="/settings/user-types"><Icon name="settings" /> Edit in Settings</Link>
       </div>
       {userTypes.length === 0 ? (
-        <div className="state"><Icon name="people" /><h2 className="heading-sm">No user types yet</h2><p>The list is empty. Add user types in Settings.</p><Link className="btn btn-primary" to="/settings#user-types">Open Settings</Link></div>
+        <div className="state"><Icon name="people" /><h2 className="heading-sm">No user types yet</h2><p>The list is empty. Add user types in Settings.</p><Link className="btn btn-primary" to="/settings/user-types">Open Settings</Link></div>
       ) : (
         <div className="stack">
           {userTypes.map(t => {
@@ -147,7 +147,7 @@ function Standards() {
     <div className="wrap page fd">
       <div className="page-head">
         <div><h1 className="heading-xl">Delivery standards</h1><p className="muted">How each learning mode and each persona's support must be developed, implemented and accepted. They apply to every initiative. A handoff package carries the ones its design uses.</p></div>
-        <Link className="btn btn-outline" to="/settings#standards"><Icon name="settings" /> Edit in Settings</Link>
+        <Link className="btn btn-outline" to="/settings/standards"><Icon name="settings" /> Edit in Settings</Link>
       </div>
       <div className="stack">
       <div className="row"><StandardsStatus rec={standards} /></div>

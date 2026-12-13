@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_ADOPTION } from '../shared/adoption.ts';
-import { permitLicensingInitiative } from '../shared/seed/permitLicensing.ts';
+import { twoRoleDesign } from './fixtures/twoRoleDesign.ts';
 import { startingStandards } from '../shared/standards.ts';
 import { AGENT_IDS, productionBrief, workPlan } from '../shared/authoring.ts';
 import { CREDITS, STATUS_KIND, dayVerdict, frameStatuses, simulateDay, statusProblem } from '../shared/floor.ts';
 
-const plan = () => workPlan(structuredClone(permitLicensingInitiative()), startingStandards(), DEFAULT_ADOPTION);
+const plan = () => workPlan(structuredClone(twoRoleDesign()), startingStandards(), DEFAULT_ADOPTION);
 
 describe('simulated day on the authoring floor', () => {
   it('brings every asset to the sign-off desk when the team has enough credits', () => {
@@ -94,7 +94,7 @@ describe('status feed contract', () => {
     expect(statusProblem('working')).toMatch(/object/);
   });
   it('is part of the production brief', () => {
-    const b = productionBrief(structuredClone(permitLicensingInitiative()), startingStandards(), DEFAULT_ADOPTION, new Date('2026-12-13T00:00:00Z'));
+    const b = productionBrief(structuredClone(twoRoleDesign()), startingStandards(), DEFAULT_ADOPTION, new Date('2026-12-13T00:00:00Z'));
     expect(b.statusFeed.kind).toBe(STATUS_KIND);
     expect(b.statusFeed.connected).toBe(false);
     expect(statusProblem(b.statusFeed.example)).toBeNull();

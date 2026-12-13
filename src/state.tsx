@@ -42,6 +42,12 @@ interface AppState {
   updateInitiative: (id: string, change: (draft: Initiative) => void) => void;
   deleteInitiative: (id: string) => Promise<boolean>;
   restoreInitiative: (id: string) => Promise<boolean>;
+  // The demonstration set. Hiding is a choice kept in this browser; nothing is deleted.
+  hasDemo: boolean;
+  hideDemo: boolean;
+  setHideDemo: (hide: boolean) => void;
+  // Loads the demonstration set, or puts it back as it started. Only records tagged Demo change.
+  resetDemo: () => Promise<boolean>;
 }
 
 const Ctx = createContext<AppState | null>(null);
@@ -72,6 +78,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [std, setStd] = useState<{ version: number | null; data: StandardsRecord }>({ version: null, data: startingStandards() });
   const [save, setSave] = useState<SaveState>({ kind: 'idle' });
   const savedTimer = useRef<number | undefined>(undefined);
+  const [hideDemo, setHide] = useState(() => { try { return localStorage.getItem('momah-hide-demo') === '1'; } catch { return false; } });
+  const setHideDemo = useCallback((hide: boolean) => { setHide(hide); try { localStorage.setItem('momah-hide-demo', hide ? '1' : '0'); } catch { /* the choice lasts for this visit only */ } }, []);
 
   const reload = useCallback(async () => {
     setLoadError(null);
@@ -209,10 +217,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setDeleted(list => list.filter(x => x.id !== id));
   }), [run, setInitiatives]);
 
+  const resetDemo = useCallback(() => run(async () => {
+    // Edits to a demonstration record that are still on their way are dropped: the reset replaces them.
+    for (const [id, t] of [...timers.current]) if (rows.current.find(r => r.id === id)?.data.demo) { window.clearTimeout(t); timers.current.delete(id); }
+    await api.resetDemo();
+    await reload();
+  }), [run, reload]);
+
+  const hasDemo = useMemo(() => solutions.some(s => s.data.demo) || initiatives.some(i => i.data.demo), [solutions, initiatives]);
+  const shownSolutions = useMemo(() => hideDemo ? solutions.filter(s => !s.data.demo) : solutions, [solutions, hideDemo]);
+  const shownInitiatives = useMemo(() => hideDemo ? initiatives.filter(i => !i.data.demo) : initiatives, [initiatives, hideDemo]);
   const value = useMemo<AppState>(() => ({
-    loading, loadError, status, solutions, initiatives, deleted, save, taxonomy: currentTaxonomy(tax.data), taxonomyRecord: tax.data, saveTaxonomy, adoption: currentAdoption(ado.data), adoptionRecord: ado.data, saveAdoption, userTypes: uts.data.types, saveUserTypes, standards: std.data, saveStandards,
+    loading, loadError, status, solutions: shownSolutions, initiatives: shownInitiatives, hasDemo, hideDemo, setHideDemo, resetDemo, deleted, save, taxonomy: currentTaxonomy(tax.data), taxonomyRecord: tax.data, saveTaxonomy, adoption: currentAdoption(ado.data), adoptionRecord: ado.data, saveAdoption, userTypes: uts.data.types, saveUserTypes, standards: std.data, saveStandards,
     reload, saveInitiative, saveSolution, updateInitiative, deleteInitiative, restoreInitiative
-  }), [tax, saveTaxonomy, ado, saveAdoption, uts, saveUserTypes, std, saveStandards, saveSolution, updateInitiative, loading, loadError, status, solutions, initiatives, deleted, save, reload, saveInitiative, deleteInitiative, restoreInitiative]);
+  }), [tax, saveTaxonomy, ado, saveAdoption, uts, saveUserTypes, std, saveStandards, saveSolution, updateInitiative, loading, loadError, status, shownSolutions, shownInitiatives, hasDemo, hideDemo, setHideDemo, resetDemo, deleted, save, reload, saveInitiative, deleteInitiative, restoreInitiative]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

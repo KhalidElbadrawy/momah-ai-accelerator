@@ -33,6 +33,8 @@ export function NewInitiative() {
     // A copy keeps the taxonomy version its levels were written against.
     const init = from ? copyInitiative(from.data, newId('init'), finalName, chosen.data, from.data.taxonomyVersion) : newInitiative(newId('init'), finalName, chosen.id, taxonomy.version);
     if (!from && earlier && reuse) startFromArchitecture(init, earlier.data, newId);
+    // A design started on a demonstration solution belongs to the demonstration set, so a reset removes it.
+    if (chosen.data.demo) init.demo = true; else delete init.demo;
     const ok = await saveInitiative(init, null);
     setBusy(false);
     if (ok) navigate(`/i/${init.id}`);

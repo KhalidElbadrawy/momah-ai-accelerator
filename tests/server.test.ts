@@ -103,10 +103,12 @@ function suite(name: string, open: () => Promise<Store>) {
       expect((await fetch(`${base}/api/media/nothere`)).status).toBe(404);
     });
     it('the taxonomy is saved as versions that cannot be rewritten or deleted', async () => {
-      const { DEFAULT_TAXONOMY: T } = await import('../shared/taxonomy.ts');
+      const { startingRecord } = await import('../shared/taxonomy.ts');
       const putTax = (versions: unknown[], baseVersion: number | null) => fetch(`${base}/api/settings/taxonomy`, { method: 'PUT', headers: WRITE, body: JSON.stringify({ data: { id: 'taxonomy', name: 'Capability taxonomy', versions }, baseVersion }) });
       const cur = (await (await fetch(`${base}/api/settings`)).json()).items.find((x: any) => x.id === 'taxonomy');
-      const have: any[] = cur?.data.versions ?? [T];
+      // Nothing saved yet means the starting record: the five-domain version and the seven-domain one.
+      const have: any[] = cur?.data.versions ?? startingRecord().versions;
+      if (!cur) expect(have.map(v => v.version)).toEqual([1, 2]);
       const next = { ...have[have.length - 1], version: have.length + 1, note: 'test', domains: have[have.length - 1].domains.map((d: any, i: number) => i === 0 ? { ...d, description: `changed ${have.length}` } : d) };
       const saved = await putTax([...have, next], cur?.version ?? null);
       expect(saved.status).toBe(200);

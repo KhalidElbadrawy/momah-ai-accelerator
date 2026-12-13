@@ -801,3 +801,10 @@ details.std[open] > summary { margin-block-end: var(--s-4); }
 .talk-limit { display: flex; gap: var(--s-2); align-items: start; margin: 0; font-size: 13px; line-height: 18px; color: var(--text-secondary); }
 .talk-limit .icon { width: 16px; height: 16px; flex: none; margin-block-start: 1px; color: var(--momah-teal); }
 @media (max-width: 900px) { .talk-role { grid-template-columns: 1fr; gap: var(--s-3); } }
+
+/* ---- Demo tag, settings tabs ---- */
+.tag.demo { background: #eef6dc; color: #3d5a00; border-color: #cfe39b; }
+.tabs a .tab-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warning-600, #b45309); display: inline-block; }
+.settings-reads { margin-block: calc(-1 * var(--s-4)) var(--s-6); }
+.settings-reads a { display: inline-flex; align-items: center; gap: var(--s-2); }
+.settings-reads .icon { width: 16px; height: 16px; }

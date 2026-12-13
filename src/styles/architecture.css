@@ -169,3 +169,16 @@ table.matrix td[data-label]::before { display: block; margin-block-end: 4px; fon
 .ut-pick { border: 1px solid var(--border); border-radius: 12px; padding: var(--s-3) var(--s-4); display: flex; flex-direction: column; gap: var(--s-2); }
 .ut-pick.on { border-color: var(--primary-600); background: var(--primary-50); }
 .ut-pick .ut { background: #fff; }
+
+/* Seven domains: the matrix fits the step column. Names wrap; cells give up their fixed width. */
+table.matrix { table-layout: fixed; width: 100%; }
+table.matrix thead th { white-space: normal; vertical-align: bottom; font-size: 13px; line-height: 18px; }
+table.matrix th[scope="row"], table.matrix thead th:first-child { width: 178px; min-width: 0; }
+table.matrix td { min-width: 0; padding: var(--s-1); }
+table.matrix .cell { padding: var(--s-2); min-width: 0; }
+table.matrix .cell b { font-size: 13px; line-height: 18px; overflow-wrap: anywhere; }
+table.matrix .cell small { font-size: 11px; overflow-wrap: anywhere; }
+@media (max-width: 1100px) { table.matrix { table-layout: auto; min-width: 940px; } }
+@media (max-width: 720px) { table.matrix { min-width: 0; } }
+table.matrix th[scope="row"] { white-space: normal; overflow-wrap: anywhere; font-size: 13px; line-height: 18px; }
+table.matrix th[scope="row"] small { white-space: normal; }

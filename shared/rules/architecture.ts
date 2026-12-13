@@ -74,15 +74,17 @@ export function architectureCsv(init: Initiative, taxonomy: Taxonomy, solution?:
 // ---- User types ----
 // The five user types every solution chooses from. Each description names the earlier type it replaces (an operator, a reviewer), and `was` lets a type saved under that earlier name still be recognised. Levels are
 // proposals to confirm.
-const L = (f: LevelId | 'excluded', r: LevelId | 'excluded', w: LevelId | 'excluded', v: LevelId | 'excluded', l: LevelId | 'excluded') =>
-  ({ 'ai-fundamentals': f, 'responsible-ai': r, 'ai-workflow': w, 'output-verification': v, 'ai-leadership': l });
+type Lv = LevelId | 'excluded';
+// Literacy, Prompting, Data judgement, Responsible, Workflow redesign, Decision-making, Leadership.
+const L = (f: Lv, w: Lv, v: Lv, r: Lv, x: Lv, d: Lv, l: Lv) =>
+  ({ 'ai-fundamentals': f, 'ai-workflow': w, 'output-verification': v, 'responsible-ai': r, 'workflow-redesign': x, 'ai-decision-making': d, 'ai-leadership': l });
 const OUTLINE = ['Understand the solution and the rules', 'Do the task with the solution', 'Check, decide and escalate'];
 export const STARTER_USER_TYPES: (Omit<UserType, 'id'> & { id: string; was: string })[] = [
-  { id: 'ut-decision-maker', was: 'Decision-maker', name: 'Executive Leader', description: 'A decision-maker who sponsors the solution and relies on its outputs to decide, without operating it.', defaults: L('awareness', 'application', 'excluded', 'application', 'application'), milestones: ['Understand the solution and the rules', 'Rely on its outputs responsibly'] },
-  { id: 'ut-supervisor', was: 'Supervisor', name: 'People Manager', description: 'A supervisor who oversees a team that uses the solution and leads them through the change.', defaults: L('application', 'mastery', 'awareness', 'mastery', 'mastery'), milestones: ['Understand the solution and the rules', 'Oversee quality and risk', 'Lead the team through the change'] },
-  { id: 'ut-reviewer', was: 'Reviewer', name: 'Approver', description: 'A reviewer who checks and approves work produced with the solution.', defaults: L('application', 'mastery', 'application', 'mastery', 'awareness'), milestones: ['Understand the solution and the rules', 'Review work produced with the solution', 'Handle errors and escalations'] },
-  { id: 'ut-administrator', was: 'Administrator', name: 'Administrator', description: 'An administrator who configures and supports the solution for others.', defaults: L('mastery', 'application', 'mastery', 'application', 'awareness'), milestones: ['Understand the solution in depth', 'Configure and support it', 'Keep it safe and within policy'] },
-  { id: 'ut-operator', was: 'Operator', name: 'End User', description: 'An operator who uses the solution to carry out the task, case by case.', defaults: L('application', 'application', 'application', 'application', 'awareness'), milestones: OUTLINE }
+  { id: 'ut-decision-maker', was: 'Decision-maker', name: 'Executive Leader', description: 'A decision-maker who sponsors the solution and relies on its outputs to decide, without operating it.', defaults: L('awareness', 'excluded', 'application', 'application', 'application', 'application', 'application'), milestones: ['Understand the solution and the rules', 'Rely on its outputs responsibly'] },
+  { id: 'ut-supervisor', was: 'Supervisor', name: 'People Manager', description: 'A supervisor who oversees a team that uses the solution and leads them through the change.', defaults: L('application', 'awareness', 'mastery', 'mastery', 'application', 'mastery', 'mastery'), milestones: ['Understand the solution and the rules', 'Oversee quality and risk', 'Lead the team through the change'] },
+  { id: 'ut-reviewer', was: 'Reviewer', name: 'Approver', description: 'A reviewer who checks and approves work produced with the solution.', defaults: L('application', 'application', 'mastery', 'mastery', 'awareness', 'mastery', 'awareness'), milestones: ['Understand the solution and the rules', 'Review work produced with the solution', 'Handle errors and escalations'] },
+  { id: 'ut-administrator', was: 'Administrator', name: 'Administrator', description: 'An administrator who configures and supports the solution for others.', defaults: L('mastery', 'mastery', 'application', 'application', 'mastery', 'awareness', 'awareness'), milestones: ['Understand the solution in depth', 'Configure and support it', 'Keep it safe and within policy'] },
+  { id: 'ut-operator', was: 'Operator', name: 'End User', description: 'An operator who uses the solution to carry out the task, case by case.', defaults: L('application', 'application', 'application', 'application', 'awareness', 'application', 'excluded'), milestones: OUTLINE }
 ];
 
 // Gives a role the default targets of its user type. A cell that is already set is left alone, and

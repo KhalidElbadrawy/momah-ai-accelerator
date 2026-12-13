@@ -60,6 +60,7 @@ export function App() {
             <Route path="/framework" element={<ToFoundations tab="framework" />} />
             <Route path="/personas" element={<ToFoundations tab="personas" />} />
             <Route path="/settings" element={<SettingsPage />} />
+            <Route path="/settings/:tab" element={<SettingsPage />} />
             <Route path="/help" element={<ToFoundations tab="studio" />} />
             <Route path="*" element={<NotFound />} />
           </Route>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { PERMIT_SOLUTION, permitLicensingInitiative } from '../shared/seed/permitLicensing.ts';
-import { DEFAULT_TAXONOMY } from '../shared/taxonomy.ts';
+import { TWO_ROLE_SOLUTION, twoRoleDesign } from './fixtures/twoRoleDesign.ts';
+import { FIVE_DOMAIN_TAXONOMY } from '../shared/taxonomy.ts';
 import { DEFAULT_ADOPTION } from '../shared/adoption.ts';
 import { journeyManifest } from '../shared/manifest.ts';
 import { handoffPackage } from '../shared/package.ts';
@@ -9,7 +9,7 @@ import {
   ruleMessage, ruleScenario, scenarioBrief, tidyCritique, tidyScenario
 } from '../shared/assist.ts';
 
-const fresh = () => permitLicensingInitiative();
+const fresh = () => twoRoleDesign();
 
 describe('practice scenarios', () => {
   it('builds a scenario from what the task records, with no pass mark', () => {
@@ -31,8 +31,8 @@ describe('practice scenarios', () => {
   it('gives nothing for an objective that does not exist, and a brief without ids', () => {
     const i = fresh();
     expect(ruleScenario(i, 'nope')).toBeNull();
-    expect(scenarioBrief(i, 'nope', DEFAULT_TAXONOMY)).toBeNull();
-    const b = JSON.stringify(scenarioBrief(i, i.objectives[0].id, DEFAULT_TAXONOMY));
+    expect(scenarioBrief(i, 'nope', FIVE_DOMAIN_TAXONOMY)).toBeNull();
+    const b = JSON.stringify(scenarioBrief(i, i.objectives[0].id, FIVE_DOMAIN_TAXONOMY));
     expect(b).not.toContain(i.objectives[0].id);
   });
   it('trims a draft and drops empty questions', () => {
@@ -65,7 +65,7 @@ describe('a second reading of the design', () => {
   });
   it('tells the model what the studio already flagged', () => {
     const i = fresh(); i.tasks[0].humanCheckpoint = '';
-    expect(critiqueBrief(i, DEFAULT_TAXONOMY, PERMIT_SOLUTION).alreadyFlaggedByTheStudio.join(' ')).toMatch(/no human checkpoint/);
+    expect(critiqueBrief(i, FIVE_DOMAIN_TAXONOMY, TWO_ROLE_SOLUTION).alreadyFlaggedByTheStudio.join(' ')).toMatch(/no human checkpoint/);
   });
 });
 
@@ -82,12 +82,12 @@ describe('Arabic for learner text', () => {
     const i = fresh(); const x = i.journeys[0];
     x.arabic = { title: { ar: 'عنوان', en: x.title, confirmed: true, source: 'ai' }, outcomes: { ar: 'نتائج', en: x.outcomes, confirmed: false, source: 'ai' } };
     expect(confirmedArabic(x)).toEqual({ title: 'عنوان' });
-    const m = journeyManifest(i, x, DEFAULT_TAXONOMY);
+    const m = journeyManifest(i, x, FIVE_DOMAIN_TAXONOMY);
     expect(m.arabic).toMatchObject({ confirmed: 1, complete: false, texts: { title: 'عنوان' } });
     x.title = `${x.title} (revised)`;
     expect(arabicState(x, arabicSlots(x)[0])).toBe('stale');
     expect(confirmedArabic(x)).toEqual({});
-    expect(journeyManifest(i, x, DEFAULT_TAXONOMY).arabic.texts).toEqual({});
+    expect(journeyManifest(i, x, FIVE_DOMAIN_TAXONOMY).arabic.texts).toEqual({});
   });
   it('forgets Arabic for text that no longer exists', () => {
     const x = j(); x.arabic = { 'm:gone:title': { ar: 'x', en: 'y', confirmed: true, source: 'person' }, title: { ar: 'ع', en: x.title, confirmed: true, source: 'person' } };
@@ -117,8 +117,8 @@ describe('support wording for a persona', () => {
 describe('a summary for leadership', () => {
   it('uses only numbers that are in the design and reports no results', () => {
     const i = fresh();
-    const f = briefFacts(i, PERMIT_SOLUTION);
-    const t = ruleBrief(i, PERMIT_SOLUTION);
+    const f = briefFacts(i, TWO_ROLE_SOLUTION);
+    const t = ruleBrief(i, TWO_ROLE_SOLUTION);
     expect(t).toContain(i.name);
     expect(t).toContain(`${i.tasks.length} tasks`);
     expect(t).toContain(`${f.capability.currentUnknown}`);
@@ -129,10 +129,10 @@ describe('a summary for leadership', () => {
   it('travels in the package once written, marked as confirmed or not', () => {
     const i = fresh();
     const rec = { id: 'p', at: '2026-12-12T00:00:00Z', snapshotVersion: 1, recipient: '', caveats: [] };
-    expect('leadershipSummary' in handoffPackage(i, DEFAULT_TAXONOMY, rec, { solution: PERMIT_SOLUTION })).toBe(false);
+    expect('leadershipSummary' in handoffPackage(i, FIVE_DOMAIN_TAXONOMY, rec, { solution: TWO_ROLE_SOLUTION })).toBe(false);
     i.brief = { text: 'x', source: 'rules', at: '2026-12-12T00:00:00Z', confirmed: false };
     i.scenarios = [{ id: 's', objectiveId: i.objectives[0].id, title: 't', situation: 's', questions: [], source: 'person' }];
-    const p = handoffPackage(i, DEFAULT_TAXONOMY, rec, { solution: PERMIT_SOLUTION }) as any;
+    const p = handoffPackage(i, FIVE_DOMAIN_TAXONOMY, rec, { solution: TWO_ROLE_SOLUTION }) as any;
     expect(p.leadershipSummary.confirmed).toBe(false);
     expect(p.practiceScenarios).toHaveLength(1);
   });
@@ -160,8 +160,8 @@ describe('how a journey answers a high-severity change', () => {
     expect(c.explained.length).toBe(nodes().length);
     expect(openImpacts(i, j)).toHaveLength(1);
     expect(ruleCritique(i).some(n => /not practised in a journey/.test(n.title))).toBe(true);
-    expect(observations(i, PERMIT_SOLUTION).some(o => /high-severity change is not practised/.test(o.text))).toBe(true);
-    expect(journeyManifest(i, j, DEFAULT_TAXONOMY).highSeverityChanges[0]).toMatchObject({ answer: 'not answered' });
+    expect(observations(i, TWO_ROLE_SOLUTION).some(o => /high-severity change is not practised/.test(o.text))).toBe(true);
+    expect(journeyManifest(i, j, FIVE_DOMAIN_TAXONOMY).highSeverityChanges[0]).toMatchObject({ answer: 'not answered' });
   });
   it('is answered by a practice or assessment item on the task, and the item says so', () => {
     const { i, j, nodes } = setup();
@@ -187,7 +187,7 @@ describe('how a journey answers a high-severity change', () => {
     j.changeWaivers = { [impact.id]: 'Supervisors coach this on the job.' };
     expect(impactCoverage(i, j)[0].state).toBe('waived');
     expect(openImpacts(i, j)).toHaveLength(0);
-    expect(journeyManifest(i, j, DEFAULT_TAXONOMY).highSeverityChanges[0]).toMatchObject({ answer: 'left to reinforcement', reason: 'Supervisors coach this on the job.' });
+    expect(journeyManifest(i, j, FIVE_DOMAIN_TAXONOMY).highSeverityChanges[0]).toMatchObject({ answer: 'left to reinforcement', reason: 'Supervisors coach this on the job.' });
   });
   it('ignores a change that belongs to another role, or is not high', () => {
     const { i, j, impact } = setup();

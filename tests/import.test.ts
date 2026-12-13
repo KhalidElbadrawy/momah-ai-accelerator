@@ -8,11 +8,11 @@ import {
 } from '../shared/import.ts';
 import { docxText, fileKind, pdfPages, pptxText, xlsxTable } from '../shared/files.ts';
 import { confirmBasis, needsReview } from '../shared/rules/review.ts';
-import { DEFAULT_TAXONOMY } from '../shared/taxonomy.ts';
-import { PERMIT_SOLUTION, permitLicensingInitiative } from '../shared/seed/permitLicensing.ts';
+import { FIVE_DOMAIN_TAXONOMY } from '../shared/taxonomy.ts';
+import { TWO_ROLE_SOLUTION, twoRoleDesign } from './fixtures/twoRoleDesign.ts';
 import type { Initiative } from '../shared/model.ts';
 
-const ctx: ImportContext = { taxonomy: DEFAULT_TAXONOMY, solution: PERMIT_SOLUTION, origin: { kind: 'file', name: 'sheet.csv', at: '2026-12-12T08:00:00.000Z' } };
+const ctx: ImportContext = { taxonomy: FIVE_DOMAIN_TAXONOMY, solution: TWO_ROLE_SOLUTION, origin: { kind: 'file', name: 'sheet.csv', at: '2026-12-12T08:00:00.000Z' } };
 const rowsOf = (kind: ImportKind, list: Record<string, string>[]): Row[] =>
   list.map((v, n) => ({ n, where: `row ${n + 2}`, values: Object.fromEntries(IMPORTS[kind].columns.map(c => [c.key, v[c.key] ?? ''])) }));
 let seq = 0;
@@ -23,7 +23,7 @@ const applyAll = (init: Initiative, kind: Exclude<ImportKind, 'solution'>, list:
   confirmBasis(d, new Set(plan.proposals.flatMap(p => p.apply(d, makeId))));
   return { plan, d };
 };
-const fresh = () => { const i = permitLicensingInitiative(); confirmBasis(i); return i; };
+const fresh = () => { const i = twoRoleDesign(); confirmBasis(i); return i; };
 
 describe('reading tables', () => {
   it('reads CSV with quotes, a semicolon delimiter and a byte-order mark', () => {
@@ -113,7 +113,7 @@ describe('placing imported rows', () => {
     expect(plan.rejected.map(r => r.reason)).toEqual([expect.stringMatching(/No task named/), expect.stringMatching(/not a severity/), expect.stringMatching(/No role named/)]);
   });
   it('groups role rows by name, links tasks, and matches the user type to the solution', () => {
-    const type = PERMIT_SOLUTION.userTypes?.[0];
+    const type = TWO_ROLE_SOLUTION.userTypes?.[0];
     const { plan, d } = applyAll(fresh(), 'roles', [
       { name: 'Records Clerk', function: 'Archive', task: 'Review a permit application', userType: type?.name ?? '' },
       { name: 'Records Clerk', task: 'Handle an exception or escalation' },
@@ -140,8 +140,8 @@ describe('placing imported rows', () => {
       { role: 'Licensing Manager', domain: 'Responsible AI' }
     ]);
     expect(d.evidence.map(e => [e.domainId, e.current, e.evidenceDate])).toEqual([
-      [DEFAULT_TAXONOMY.domains[0].id, 'awareness', '2026-11-20'],
-      [DEFAULT_TAXONOMY.domains.find(x => x.name === 'AI Leadership')!.id, 'unknown', '']
+      [FIVE_DOMAIN_TAXONOMY.domains[0].id, 'awareness', '2026-11-20'],
+      [FIVE_DOMAIN_TAXONOMY.domains.find(x => x.name === 'AI Leadership')!.id, 'unknown', '']
     ]);
     expect(plan.rejected.map(r => r.reason)).toEqual([
       expect.stringMatching(/stays Unknown/), expect.stringMatching(/stays Unknown/), expect.stringMatching(/not a level/), expect.stringMatching(/nothing to add/)
@@ -190,7 +190,7 @@ describe('exporting a list', () => {
   it('writes the template\'s columns, and reading it back changes nothing', () => {
     const init = fresh();
     for (const kind of KINDS) {
-      const table = parseCsv(exportCsv(kind, init, DEFAULT_TAXONOMY, PERMIT_SOLUTION));
+      const table = parseCsv(exportCsv(kind, init, FIVE_DOMAIN_TAXONOMY, TWO_ROLE_SOLUTION));
       expect(table[0]).toEqual(IMPORTS[kind].columns.map(c => c.label));
       const { rows, problem } = tableToRows(kind, table);
       expect(problem, kind).toBeNull();
@@ -203,7 +203,7 @@ describe('exporting a list', () => {
     let d: Initiative = { ...structuredClone(src), tasks: [], impacts: [], roles: [], evidence: [], cohorts: [], activities: [] };
     // Roles before impacts: an impact names the role it affects.
     for (const kind of ['tasks', 'roles', 'impacts', 'evidence', 'cohorts', 'activities'] as const) {
-      const { rows } = tableToRows(kind, parseCsv(exportCsv(kind, src, DEFAULT_TAXONOMY, PERMIT_SOLUTION)));
+      const { rows } = tableToRows(kind, parseCsv(exportCsv(kind, src, FIVE_DOMAIN_TAXONOMY, TWO_ROLE_SOLUTION)));
       const plan = planImport(kind, rows, d, ctx);
       // An Unknown level with no evidence is not a record: there is nothing to add.
       expect(plan.rejected.map(r => r.reason).filter(r => !/nothing to add/.test(r)), kind).toEqual([]);
@@ -219,33 +219,33 @@ describe('exporting a list', () => {
   });
   it('keeps a cell that starts like a formula from running, and reads it back as written', () => {
     const init = fresh(); init.tasks[0].exception = '=HYPERLINK("http://x")';
-    const csv = exportCsv('tasks', init, DEFAULT_TAXONOMY);
+    const csv = exportCsv('tasks', init, FIVE_DOMAIN_TAXONOMY);
     expect(csv).toContain(`"'=HYPERLINK(""http://x"")"`);
     expect(parseCsv(csv)[1][6]).toBe('=HYPERLINK("http://x")');
   });
   it('exports the solution profile as Field and Value rows that fill the form again', () => {
-    const { rows } = tableToRows('solution', parseCsv(exportCsv('solution', fresh(), DEFAULT_TAXONOMY, PERMIT_SOLUTION)));
+    const { rows } = tableToRows('solution', parseCsv(exportCsv('solution', fresh(), FIVE_DOMAIN_TAXONOMY, TWO_ROLE_SOLUTION)));
     const { patch, rejected } = planSolution(rows, makeId);
     expect(rejected).toEqual([]);
-    expect(patch).toMatchObject({ name: PERMIT_SOLUTION.name, sector: PERMIT_SOLUTION.sector, status: PERMIT_SOLUTION.status });
-    expect(patch.roles?.map(r => r.name)).toEqual((PERMIT_SOLUTION.roles ?? []).map(r => r.name));
+    expect(patch).toMatchObject({ name: TWO_ROLE_SOLUTION.name, sector: TWO_ROLE_SOLUTION.sector, status: TWO_ROLE_SOLUTION.status });
+    expect(patch.roles?.map(r => r.name)).toEqual((TWO_ROLE_SOLUTION.roles ?? []).map(r => r.name));
   });
 });
 
 describe('the Change Management Studio file', () => {
   const file = (over: object = {}) => ({ ...CHANGE_FILE_EXAMPLE, impacts: [{ ref: 'CI-001', task: 'Review a permit application', role: 'Licensing Officer', description: 'Officers verify an AI draft', severity: 'high', barrier: 'Low trust' }], personaMix: [{ ref: 'PM-01', cohort: 'Riyadh officers', role: 'Licensing Officer', skeptics: 60, learners: 30, practitioners: 0, roleModels: 10, evidence: 'Pulse survey' }], ...over });
   const take = (init: Initiative, f: unknown, name = 'a.json') => {
-    const plan = planChangeFile(f, name, init, DEFAULT_TAXONOMY, '2026-12-12T08:00:00.000Z');
+    const plan = planChangeFile(f, name, init, FIVE_DOMAIN_TAXONOMY, '2026-12-12T08:00:00.000Z');
     const d = structuredClone(init);
     confirmBasis(d, new Set([...plan.impacts.proposals, ...plan.cohorts.proposals].flatMap(p => p.apply(d, makeId))));
     d.changeSource = { name, version: plan.version, assessedOn: plan.assessedOn, importedAt: '2026-12-12T08:00:00.000Z' };
     return { plan, d };
   };
   it('refuses anything that is not an assessment file', () => {
-    expect(planChangeFile({ kind: 'other' }, 'x.json', fresh(), DEFAULT_TAXONOMY, '').problem).toMatch(/not a Change Management Studio/);
-    expect(planChangeFile({ ...CHANGE_FILE_EXAMPLE, version: '' }, 'x.json', fresh(), DEFAULT_TAXONOMY, '').problem).toMatch(/version/);
-    expect(planChangeFile({ ...CHANGE_FILE_EXAMPLE, impacts: [], personaMix: [] }, 'x.json', fresh(), DEFAULT_TAXONOMY, '').problem).toMatch(/holds no/);
-    expect(planChangeFile(null, 'x.json', fresh(), DEFAULT_TAXONOMY, '').problem).toBeTruthy();
+    expect(planChangeFile({ kind: 'other' }, 'x.json', fresh(), FIVE_DOMAIN_TAXONOMY, '').problem).toMatch(/not a Change Management Studio/);
+    expect(planChangeFile({ ...CHANGE_FILE_EXAMPLE, version: '' }, 'x.json', fresh(), FIVE_DOMAIN_TAXONOMY, '').problem).toMatch(/version/);
+    expect(planChangeFile({ ...CHANGE_FILE_EXAMPLE, impacts: [], personaMix: [] }, 'x.json', fresh(), FIVE_DOMAIN_TAXONOMY, '').problem).toMatch(/holds no/);
+    expect(planChangeFile(null, 'x.json', fresh(), FIVE_DOMAIN_TAXONOMY, '').problem).toBeTruthy();
   });
   it('records each item with the version and date it came from', () => {
     const { plan, d } = take(fresh(), file());
@@ -263,7 +263,7 @@ describe('the Change Management Studio file', () => {
     first.reinforcement.push({ ...structuredClone(first.reinforcement[0]), id: 'rf-x', impactId: impact.id });
     confirmBasis(first);
     expect(needsReview(first)).toEqual([]);
-    const again = planChangeFile(file(), 'a.json', first, DEFAULT_TAXONOMY, '');
+    const again = planChangeFile(file(), 'a.json', first, FIVE_DOMAIN_TAXONOMY, '');
     expect(again.impacts.proposals).toEqual([]);
     expect(again.impacts.rejected[0].reason).toBe('Already imported and unchanged.');
     const v2 = file({ version: '2', assessedOn: '2027-01-15', impacts: [{ ref: 'CI-001', task: 'Review a permit application', role: 'Licensing Officer', description: 'Officers verify an AI draft', severity: 'medium', barrier: 'Trust is growing' }], personaMix: [] });
@@ -277,8 +277,8 @@ describe('the Change Management Studio file', () => {
   });
   it('warns when the file is older than the one already imported', () => {
     const d = take(fresh(), file({ version: '3', assessedOn: '2027-02-01' })).d;
-    expect(planChangeFile(file({ version: '2', assessedOn: '2027-01-01' }), 'old.json', d, DEFAULT_TAXONOMY, '').older).toBe(true);
-    expect(planChangeFile(file({ version: '4', assessedOn: '2027-03-01' }), 'new.json', d, DEFAULT_TAXONOMY, '').older).toBe(false);
+    expect(planChangeFile(file({ version: '2', assessedOn: '2027-01-01' }), 'old.json', d, FIVE_DOMAIN_TAXONOMY, '').older).toBe(true);
+    expect(planChangeFile(file({ version: '4', assessedOn: '2027-03-01' }), 'new.json', d, FIVE_DOMAIN_TAXONOMY, '').older).toBe(false);
   });
 });
 
@@ -334,7 +334,7 @@ describe('starting from an existing design', () => {
   const src = () => { const i = fresh(); i.decisions.push({ id: 'd1', at: '2026-12-01T00:00:00Z', by: 'A reviewer', kind: 'approved', note: '', snapshotVersion: 3 }); i.packages.push({ id: 'p1', at: '', snapshotVersion: 3, recipient: '', caveats: [] }); return i; };
   it('copies the design and leaves behind what was found out about people', () => {
     const s = src();
-    const d = copyInitiative(s, 'new-1', 'Second design', PERMIT_SOLUTION, s.taxonomyVersion, new Date('2026-12-12T00:00:00Z'));
+    const d = copyInitiative(s, 'new-1', 'Second design', TWO_ROLE_SOLUTION, s.taxonomyVersion, new Date('2026-12-12T00:00:00Z'));
     expect(d).toMatchObject({ id: 'new-1', name: 'Second design', copiedFrom: { id: s.id, name: s.name }, decisions: [], packages: [], evidence: [] });
     expect([d.tasks.length, d.roles.length, d.targets.length, d.objectives.length, d.activities.length, d.journeys.length]).toEqual([s.tasks.length, s.roles.length, s.targets.length, s.objectives.length, s.activities.length, s.journeys.length]);
     expect(d.targets.every(t => !t.confirmed)).toBe(true);
@@ -346,7 +346,7 @@ describe('starting from an existing design', () => {
     expect(d.changeSource).toBeUndefined();
     // Nothing is flagged as stale; the steps that need a person's confirmation are simply open again.
     expect(needsReview(d)).toEqual([]);
-    const open = progress(d, PERMIT_SOLUTION).steps.filter(x => x.state !== 'complete').map(x => x.step.n);
+    const open = progress(d, TWO_ROLE_SOLUTION).steps.filter(x => x.state !== 'complete').map(x => x.step.n);
     expect(open).toEqual(expect.arrayContaining([5, 6]));
     // The source is untouched.
     expect(s.decisions).toHaveLength(1);
@@ -354,7 +354,7 @@ describe('starting from an existing design', () => {
   });
   it('drops a user type the new solution does not have', () => {
     const s = src();
-    const other = { ...PERMIT_SOLUTION, id: 'sol-2', userTypes: [], roles: [] };
+    const other = { ...TWO_ROLE_SOLUTION, id: 'sol-2', userTypes: [], roles: [] };
     const d = copyInitiative(s, 'new-2', 'x', other, 1);
     expect(d.solutionId).toBe('sol-2');
     expect(d.roles.every(r => !r.userTypeId)).toBe(true);
@@ -367,11 +367,11 @@ describe('starting from an existing design', () => {
 });
 
 describe('what changed since approval', () => {
-  const approved = () => { const i = fresh(); i.decisions.push({ id: 'd1', at: '2026-12-01T00:00:00Z', by: 'Sara', kind: 'approved', note: '', snapshotVersion: 3, snapshot: snapshotOf(i, DEFAULT_TAXONOMY) }); return i; };
+  const approved = () => { const i = fresh(); i.decisions.push({ id: 'd1', at: '2026-12-01T00:00:00Z', by: 'Sara', kind: 'approved', note: '', snapshotVersion: 3, snapshot: snapshotOf(i, FIVE_DOMAIN_TAXONOMY) }); return i; };
   it('reports nothing when the design is as it was approved', () => {
     const i = approved();
-    expect(changesSince(i, standingApproval(i)!.snapshot!, DEFAULT_TAXONOMY).total).toBe(0);
-    expect(packageCaveats(i, PERMIT_SOLUTION, DEFAULT_TAXONOMY).some(c => /changed since it was approved/.test(c))).toBe(false);
+    expect(changesSince(i, standingApproval(i)!.snapshot!, FIVE_DOMAIN_TAXONOMY).total).toBe(0);
+    expect(packageCaveats(i, TWO_ROLE_SOLUTION, FIVE_DOMAIN_TAXONOMY).some(c => /changed since it was approved/.test(c))).toBe(false);
   });
   it('lists what was added, changed and removed, with what it was', () => {
     const i = approved();
@@ -380,7 +380,7 @@ describe('what changed since approval', () => {
     i.activities.push({ ...structuredClone(i.activities[0]), id: 'a-extra', title: 'An extra clinic' });
     const gone = i.impacts.pop()!;
     i.journeys[0].milestones[0].title = 'Renamed milestone';
-    const c = changesSince(i, standingApproval(i)!.snapshot!, DEFAULT_TAXONOMY);
+    const c = changesSince(i, standingApproval(i)!.snapshot!, FIVE_DOMAIN_TAXONOMY);
     expect(c.added.map(x => x.label)).toEqual(['An extra clinic']);
     expect(c.removed.map(x => x.label)).toEqual([gone.description.slice(0, 120)]);
     expect(c.changed.find(x => x.kind === 'target')).toMatchObject({ detail: 'Was Application, now Mastery' });
@@ -388,13 +388,13 @@ describe('what changed since approval', () => {
     expect(c.changed.find(x => x.kind === 'journey')).toMatchObject({ detail: 'Details edited' });
     expect(changePath(i, c.changed.find(x => x.kind === 'target')!)).toBe(`/i/${i.id}/steps/5`);
     expect(changePath(i, c.changed.find(x => x.kind === 'journey')!)).toBe(`/i/${i.id}/journeys/${i.journeys[0].id}`);
-    expect(packageCaveats(i, PERMIT_SOLUTION, DEFAULT_TAXONOMY)).toContain(`The design has changed since it was approved: 1 added, ${c.changed.length} changed, 1 removed. The approval does not cover these changes.`);
+    expect(packageCaveats(i, TWO_ROLE_SOLUTION, FIVE_DOMAIN_TAXONOMY)).toContain(`The design has changed since it was approved: 1 added, ${c.changed.length} changed, 1 removed. The approval does not cover these changes.`);
   });
   it('confirming an item, or importing where it came from, is not a change to the design', () => {
     const i = approved();
     confirmBasis(i);
     i.tasks[0].origin = { kind: 'file', name: 'x.csv', at: '' };
-    expect(changesSince(i, standingApproval(i)!.snapshot!, DEFAULT_TAXONOMY).total).toBe(0);
+    expect(changesSince(i, standingApproval(i)!.snapshot!, FIVE_DOMAIN_TAXONOMY).total).toBe(0);
   });
   it('a return for changes after an approval leaves nothing approved', () => {
     const i = approved();

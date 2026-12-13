@@ -198,7 +198,7 @@ export function SolutionForm({ start, version, onSaved }: { start: Solution; ver
       </More>
       <fieldset className="editor-section sol-part">
         <legend className="label">User types</legend>
-        <p className="body-sm muted">The ways people use this solution. The list is the same for every solution and is kept in <Link to="/settings#user-types">Settings</Link>. Tick the types that apply here, then set the level each one needs on this solution. A role is given a type in “Affected roles” and starts from these levels; its own tasks still decide.</p>
+        <p className="body-sm muted">The ways people use this solution. The list is the same for every solution and is kept in <Link to="/settings/user-types">Settings</Link>. Tick the types that apply here, then set the level each one needs on this solution. A role is given a type in “Affected roles” and starts from these levels; its own tasks still decide.</p>
         {standard.map(st => {
           const u = types.find(t => standardOf(t, standard)?.id === st.id);
           const n = u ? roles.filter(r => r.userTypeId === u.id).length : 0;

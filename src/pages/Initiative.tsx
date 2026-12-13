@@ -44,6 +44,7 @@ function Overview() {
           <h1 className="heading-xl">{i.name}</h1>
           <div className="row" style={{ marginBlockStart: 12 }}>
             <span className="tag neutral">{v.solution?.name ?? 'No solution chosen'}</span>
+            {i.demo && <span className="tag demo"><Icon name="play" /> Demo</span>}
             {i.synthetic && <span className="tag info"><Icon name="info" /> Synthetic data</span>}
             <span className="tag neutral">Version {v.row.version}</span>
             {drift > 0 && <Link className="tag warn" to={`/i/${i.id}/review#changes`}><Icon name="warn" /> {drift} change{drift === 1 ? '' : 's'} since approval</Link>}

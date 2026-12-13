@@ -49,7 +49,7 @@ export function Pentagon({ taxonomy, domains, series, coverage, size = 420, comp
   const say = (v: number | null) => v === null ? 'not set' : v === 0 ? 'not required' : taxonomy.levels[v - 1].name;
   const label = series.map(s => `${s.name}. ${domains.map((d, i) =>
     `${d.name}: target ${say(s.target[i])}${s.target[i] ? `, current ${s.unknown[i] ? 'unknown' : s.current[i] ? taxonomy.levels[s.current[i]! - 1].name : 'not recorded'}` : ''}${coverage ? `, journey reaches ${coverage[i] ? taxonomy.levels[coverage[i]! - 1].name : 'nothing yet'}` : ''}`).join('. ')}.`).join(' ');
-  const vb = compact ? `${CX - R - 6} ${CY - R - 6} ${2 * R + 12} ${2 * R + 12}` : `0 0 ${W} ${H}`;
+  const vb = compact ? `${CX - R - 6} ${CY - R - 6} ${2 * R + 12} ${2 * R + 12}` : `-56 0 ${W + 112} ${H}`;   // room either side for the longer domain names
   const legend: { swatch: 'target' | 'current' | 'unknown' | 'coverage' | number; text: string }[] = single
     ? [{ swatch: 'target', text: 'Target' }, coverage ? { swatch: 'coverage', text: 'Reached by the journey' } : { swatch: 'current', text: 'Current' }, ...(!coverage && single.unknown.some(Boolean) ? [{ swatch: 'unknown' as const, text: 'Current unknown' }] : [])]
     : series.map((s, i) => ({ swatch: i, text: s.name }));

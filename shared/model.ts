@@ -76,6 +76,8 @@ export interface Solution {
   // A planning assumption only. It never fills in adoption data.
   planningNote: string;
   synthetic: boolean;
+  // Part of the guided demonstration. Loaded and reset as a set; never mixed with real work.
+  demo?: boolean;
   userTypes?: UserType[];
   roles?: SolutionRole[];
 }
@@ -330,6 +332,8 @@ export interface Initiative {
   createdAt: string;
   // Labelled on every screen and export. Real MoMAH data waits for approved controls.
   synthetic: boolean;
+  // Part of the guided demonstration: restored or removed by "Reset demo data".
+  demo?: boolean;
   taxonomyVersion: number;
   // The newest taxonomy version someone has looked at and decided to keep this initiative's own
   // version against. A newer taxonomy than both marks the initiative as needing review.

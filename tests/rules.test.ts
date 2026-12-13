@@ -6,7 +6,7 @@ import { dapReadiness } from '../shared/rules/dap.ts';
 import { journeyDuration, validateJourney } from '../shared/rules/graph.ts';
 import { confirmBasis, needsReview } from '../shared/rules/review.ts';
 import { progress } from '../shared/rules/gates.ts';
-import { PERMIT_SOLUTION, permitLicensingInitiative } from '../shared/seed/permitLicensing.ts';
+import { TWO_ROLE_SOLUTION, twoRoleDesign } from './fixtures/twoRoleDesign.ts';
 
 const target = (level: CapabilityTarget['level']): CapabilityTarget => ({ id: 't', roleId: 'r', domainId: 'd', level, rationale: '', source: '', confirmed: true });
 const evidence = (current: CapabilityEvidence['current']): CapabilityEvidence => ({ id: 'e', roleId: 'r', domainId: 'd', current, method: '', evidenceDate: '' });
@@ -48,21 +48,21 @@ describe('DAP readiness (DAP-01 to DAP-03)', () => {
 });
 
 describe('journey graph', () => {
-  const officer = () => permitLicensingInitiative().journeys[0];
+  const officer = () => twoRoleDesign().journeys[0];
   it('the demonstration journeys are valid and the blocked walkthrough has its fallback', () => {
-    const i = permitLicensingInitiative();
+    const i = twoRoleDesign();
     for (const j of i.journeys) expect(validateJourney(j, i.dap)).toEqual([]);
     const walk = i.journeys[0].nodes.find(n => n.id === 'n-walkthrough')!;
     expect(walk.fallbackNodeId).toBe('n-lab');
   });
   it('AT-08: a cycle is a critical finding', () => {
-    const i = permitLicensingInitiative(); const j = i.journeys[0];
+    const i = twoRoleDesign(); const j = i.journeys[0];
     j.edges.push({ id: 'loop', from: 'n-applied', to: 'n-lab', kind: 'prerequisite', condition: { type: 'completed' } });
     const f = validateJourney(j, i.dap);
     expect(f.some(x => x.code === 'cycle' && x.severity === 'critical')).toBe(true);
   });
   it('a blocked DAP item with no alternative is critical, and what waits on it is unreachable', () => {
-    const i = permitLicensingInitiative(); const j = i.journeys[0];
+    const i = twoRoleDesign(); const j = i.journeys[0];
     const walk = j.nodes.find(n => n.id === 'n-walkthrough')!;
     walk.fallbackNodeId = null;
     j.edges.push({ id: 'needs-walk', from: 'n-walkthrough', to: 'n-applied', kind: 'prerequisite', condition: { type: 'completed' } });
@@ -82,10 +82,10 @@ describe('journey graph', () => {
 
 describe('needs review (REV-01)', () => {
   it('a freshly confirmed design has nothing to review', () => {
-    expect(needsReview(permitLicensingInitiative())).toEqual([]);
+    expect(needsReview(twoRoleDesign())).toEqual([]);
   });
   it('AT-02: editing a task flags what depends on it, keeps values, and leaves the rest alone', () => {
-    const i = permitLicensingInitiative();
+    const i = twoRoleDesign();
     const before = JSON.stringify(i.objectives);
     i.tasks.find(t => t.id === 't-oversight')!.humanCheckpoint = 'The manager samples ten decisions a week.';
     const flags = needsReview(i);
@@ -105,7 +105,7 @@ describe('needs review (REV-01)', () => {
     expect(needsReview(i)).toEqual([]);
   });
   it('AT-04: changing an adoption segment touches reinforcement only, never targets or objectives', () => {
-    const i = permitLicensingInitiative();
+    const i = twoRoleDesign();
     const targets = JSON.stringify(i.targets);
     i.cohorts.find(c => c.id === 'c-officer-pilot')!.segment = 'skeptics';
     const kinds = new Set(needsReview(i).map(f => f.kind));
@@ -114,8 +114,9 @@ describe('needs review (REV-01)', () => {
   });
 });
 
-describe('demonstration scenario', () => {
-  const i = permitLicensingInitiative();
+// The two-role fixture: an unfinished design. The shipped demonstration is covered in demo.test.ts.
+describe('an unfinished design (the two-role fixture)', () => {
+  const i = twoRoleDesign();
   it('every journey activity traces to an objective, a capability target and a task', () => {
     for (const j of i.journeys) for (const n of j.nodes) {
       const a = i.activities.find(x => x.id === n.activityId);
@@ -129,15 +130,15 @@ describe('demonstration scenario', () => {
     }
   });
   it('is labelled synthetic and stops before review', () => {
-    expect(i.synthetic && PERMIT_SOLUTION.synthetic).toBe(true);
-    const p = progress(i, PERMIT_SOLUTION);
+    expect(i.synthetic && TWO_ROLE_SOLUTION.synthetic).toBe(true);
+    const p = progress(i, TWO_ROLE_SOLUTION);
     expect(p.completeCount).toBe(12);
     expect(p.current!.step.n).toBe(13);
     expect(p.blockers.some(b => b.kind === 'dap')).toBe(true);
   });
   it('a new initiative starts at step 2 with nothing assumed', () => {
-    const blank = { ...permitLicensingInitiative(), tasks: [], impacts: [], roles: [], targets: [], evidence: [], cohorts: [], objectives: [], interventions: [], activities: [], dap: [], journeys: [], reinforcement: [] };
-    const p = progress(blank, PERMIT_SOLUTION);
+    const blank = { ...twoRoleDesign(), tasks: [], impacts: [], roles: [], targets: [], evidence: [], cohorts: [], objectives: [], interventions: [], activities: [], dap: [], journeys: [], reinforcement: [] };
+    const p = progress(blank, TWO_ROLE_SOLUTION);
     expect(p.current!.step.n).toBe(2);
     expect(p.blockers).toEqual([]);
   });
@@ -146,8 +147,8 @@ describe('demonstration scenario', () => {
 // ---- Learner preview and manifest ----
 import { simulate, emptySim } from '../shared/rules/preview.ts';
 import { journeyManifest } from '../shared/manifest.ts';
-import { DEFAULT_TAXONOMY as TAX } from '../shared/taxonomy.ts';
-import { permitLicensingInitiative as seedInit } from '../shared/seed/permitLicensing.ts';
+import { FIVE_DOMAIN_TAXONOMY as TAX } from '../shared/taxonomy.ts';
+import { twoRoleDesign as seedInit } from './fixtures/twoRoleDesign.ts';
 
 describe('learner preview (simulated)', () => {
   const i = seedInit(); const j = i.journeys[0];
@@ -200,20 +201,20 @@ describe('journey manifest', () => {
 import { handoffPackage, packageCaveats } from '../shared/package.ts';
 describe('handoff package', () => {
   it('lists caveats by rule: synthetic, not approved, DAP-blocked', () => {
-    const init = permitLicensingInitiative();
-    const c = packageCaveats(init, PERMIT_SOLUTION);
+    const init = twoRoleDesign();
+    const c = packageCaveats(init, TWO_ROLE_SOLUTION);
     expect(c.some(x => x.startsWith('Synthetic'))).toBe(true);
     expect(c.some(x => x.startsWith('Draft'))).toBe(true);
     expect(c.some(x => x.includes('DAP overlay'))).toBe(true);
   });
   it('drops the draft caveat once the design is approved', () => {
-    const init = permitLicensingInitiative();
+    const init = twoRoleDesign();
     init.decisions.push({ id: 'd1', at: '2026-01-01T00:00:00Z', by: 'Reviewer', kind: 'approved', note: '', snapshotVersion: 3 });
-    expect(packageCaveats(init, PERMIT_SOLUTION).some(x => x.startsWith('Draft'))).toBe(false);
+    expect(packageCaveats(init, TWO_ROLE_SOLUTION).some(x => x.startsWith('Draft'))).toBe(false);
   });
   it('holds every part of the design and one manifest per journey, with unknown kept unknown', () => {
-    const init = permitLicensingInitiative();
-    const p = handoffPackage(init, TAX, { id: 'p1', at: '2026-01-01T00:00:00Z', snapshotVersion: 4, recipient: 'Delivery team', caveats: ['x'] }, { solution: PERMIT_SOLUTION });
+    const init = twoRoleDesign();
+    const p = handoffPackage(init, TAX, { id: 'p1', at: '2026-01-01T00:00:00Z', snapshotVersion: 4, recipient: 'Delivery team', caveats: ['x'] }, { solution: TWO_ROLE_SOLUTION });
     expect(p.kind).toBe('momah.handoff-package');
     expect(p.journeys.length).toBe(init.journeys.length);
     expect(p.journeys[0].initiative.recordVersion).toBe(4);
@@ -254,14 +255,14 @@ describe('Rafeeq rules', () => {
   });
   it('points out the next step and the DAP blocker, each with its reason', () => {
     const init = seedInit();
-    const o = observations(init, PERMIT_SOLUTION);
+    const o = observations(init, TWO_ROLE_SOLUTION);
     expect(o[0].text).toMatch(/^Next: step 13/);
     expect(o.some(x => /DAP/.test(x.text))).toBe(true);
     expect(o.every(x => x.why.length > 0)).toBe(true);
   });
 });
 
-import { DEFAULT_TAXONOMY as BASE_TAX, startingRecord, taxonomyAt, taxonomyChanges, taxonomyNeedsReview, taxonomyProblem } from '../shared/taxonomy.ts';
+import { FIVE_DOMAIN_TAXONOMY as BASE_TAX, startingRecord, taxonomyAt, taxonomyChanges, taxonomyNeedsReview, taxonomyProblem } from '../shared/taxonomy.ts';
 describe('Taxonomy versions', () => {
   const v2 = { ...BASE_TAX, version: 2, domains: [...BASE_TAX.domains.map((d, i) => i === 0 ? { ...d, name: 'AI Basics' } : i === 4 ? { ...d, retired: true } : d), { id: 'data-stewardship', name: 'Data Stewardship', description: '' }] };
   it('describes what changed in words', () => {
@@ -306,7 +307,7 @@ describe('the flow and on-screen guidance', () => {
     const empty = newInitiative('i', 'n', 's', 1);
     expect(usesDap(empty)).toBe(false);
     expect(usesDap({ ...empty, dap: [coverage('validated')] })).toBe(false);   // a register entry alone does not reveal it
-    const demo = permitLicensingInitiative();
+    const demo = twoRoleDesign();
     expect(usesDap(demo)).toBe(true);
     const without = { ...demo, interventions: demo.interventions.filter(x => !['guidedWalkthrough', 'inWorkflowPractice'].includes(x.modality)),
       activities: demo.activities.filter(a => !['guidedWalkthrough', 'inWorkflowPractice'].includes(a.type)),
@@ -316,7 +317,7 @@ describe('the flow and on-screen guidance', () => {
 });
 
 describe('capability framework and architecture', async () => {
-  const { DEFAULT_TAXONOMY, behaviours, frameworkOf, taxonomyChanges, taxonomyProblem, startingRecord } = await import('../shared/taxonomy.ts');
+  const { DEFAULT_TAXONOMY, FIVE_DOMAIN_TAXONOMY, behaviours, frameworkOf, taxonomyChanges, taxonomyProblem, startingRecord } = await import('../shared/taxonomy.ts');
   const { LEVEL_IDS, newInitiative } = await import('../shared/model.ts');
   const A = await import('../shared/rules/architecture.ts');
   const { handoffPackage } = await import('../shared/package.ts');
@@ -333,15 +334,16 @@ describe('capability framework and architecture', async () => {
     expect(taxonomyChanges(old, DEFAULT_TAXONOMY)).toEqual([]);
   });
   it('changing a behaviour is a change that makes a new version, and bad shapes are refused', () => {
-    const next = { ...DEFAULT_TAXONOMY, version: 2, indicators: { ...frameworkOf(DEFAULT_TAXONOMY), 'ai-workflow': { ...frameworkOf(DEFAULT_TAXONOMY)['ai-workflow'], mastery: ['Handles the unusual case.'] } } };
-    expect(taxonomyChanges(DEFAULT_TAXONOMY, next)).toEqual(['The behaviours for AI-Assisted Workflow at Mastery changed.']);
-    expect(taxonomyProblem({ ...startingRecord(), versions: [DEFAULT_TAXONOMY, next] })).toBeNull();
-    expect(taxonomyProblem({ ...startingRecord(), versions: [DEFAULT_TAXONOMY, { ...next, indicators: { nowhere: { mastery: ['x'] } } }] })).toMatch(/does not exist/);
+    const next = { ...DEFAULT_TAXONOMY, version: DEFAULT_TAXONOMY.version + 1, indicators: { ...frameworkOf(DEFAULT_TAXONOMY), 'ai-workflow': { ...frameworkOf(DEFAULT_TAXONOMY)['ai-workflow'], mastery: ['Handles the unusual case.'] } } };
+    expect(taxonomyChanges(DEFAULT_TAXONOMY, next)).toEqual(['The behaviours for Prompting & AI Interaction at Mastery changed.']);
+    const rec = startingRecord();
+    expect(taxonomyProblem({ ...rec, versions: [...rec.versions, next] })).toBeNull();
+    expect(taxonomyProblem({ ...rec, versions: [...rec.versions, { ...next, indicators: { nowhere: { mastery: ['x'] } } }] })).toMatch(/does not exist/);
   });
 
   it('places every role on every domain, and never draws or counts Unknown as zero', () => {
-    const init = permitLicensingInitiative();
-    const a = A.architecture(init, DEFAULT_TAXONOMY);
+    const init = twoRoleDesign();
+    const a = A.architecture(init, FIVE_DOMAIN_TAXONOMY);
     expect(a.rows.every(r => r.cells.length === 5 && r.unset === 0)).toBe(true);
     const officer = a.rows.find(r => r.role.id === 'r-officer')!;
     const s = A.roleSeries(officer), i = a.domains.findIndex(d => d.id === 'responsible-ai');
@@ -351,31 +353,31 @@ describe('capability framework and architecture', async () => {
     expect(A.gapWords(officer.cells[i].gap)).toMatch(/^Unknown/);
   });
   it('the architecture step is complete only when no cell is left unset', () => {
-    const init = permitLicensingInitiative();
-    const ids = DEFAULT_TAXONOMY.domains.map(d => d.id);
-    expect(progress(init, PERMIT_SOLUTION, ids).steps[4].state).toBe('complete');
+    const init = twoRoleDesign();
+    const ids = FIVE_DOMAIN_TAXONOMY.domains.map(d => d.id);
+    expect(progress(init, TWO_ROLE_SOLUTION, ids).steps[4].state).toBe('complete');
     init.targets = init.targets.filter(t => !(t.roleId === 'r-manager' && t.domainId === 'ai-workflow'));
-    const st = progress(init, PERMIT_SOLUTION, ids).steps[4];
+    const st = progress(init, TWO_ROLE_SOLUTION, ids).steps[4];
     expect(st.state).toBe('draft');
     expect(st.missing.join(' ')).toMatch(/1 cell is not set/);
   });
   it('a user type fills only empty cells, unconfirmed, and says where the level came from', () => {
-    const init = newInitiative('x', 'X', PERMIT_SOLUTION.id, 1);
+    const init = newInitiative('x', 'X', TWO_ROLE_SOLUTION.id, 1);
     init.roles.push({ id: 'r1', name: 'Officer', function: '', cohort: '', taskLinks: [], userTypeId: 'ut-operator' });
     init.targets.push({ id: 'own', roleId: 'r1', domainId: 'ai-workflow', level: 'mastery', rationale: 'Decides complex cases', source: 'Workshop', confirmed: true });
     let k = 0;
-    const added = A.applyUserType(init, 'r1', PERMIT_SOLUTION.userTypes![0], DEFAULT_TAXONOMY, () => `n${++k}`);
+    const added = A.applyUserType(init, 'r1', TWO_ROLE_SOLUTION.userTypes![0], FIVE_DOMAIN_TAXONOMY, () => `n${++k}`);
     expect(added).toBe(4);
     expect(init.targets.find(t => t.id === 'own')!.level).toBe('mastery');
     expect(init.targets.filter(t => t.id !== 'own').every(t => !t.confirmed && /user type/.test(t.source))).toBe(true);
-    expect(A.applyUserType(init, 'r1', PERMIT_SOLUTION.userTypes![0], DEFAULT_TAXONOMY, () => `n${++k}`)).toBe(0);
+    expect(A.applyUserType(init, 'r1', TWO_ROLE_SOLUTION.userTypes![0], FIVE_DOMAIN_TAXONOMY, () => `n${++k}`)).toBe(0);
   });
   it('a new design can start from an approved architecture: roles and levels, to confirm, nothing about people', () => {
-    const from = permitLicensingInitiative();
+    const from = twoRoleDesign();
     expect(A.isApproved(from)).toBe(false);
     from.decisions.push({ id: 'd', at: '2026-12-12T00:00:00Z', by: 'Reviewer', kind: 'approved', note: '', snapshotVersion: 3 });
     expect(A.isApproved(from)).toBe(true);
-    const into = newInitiative('y', 'Y', PERMIT_SOLUTION.id, 1);
+    const into = newInitiative('y', 'Y', TWO_ROLE_SOLUTION.id, 1);
     let k = 0;
     A.startFromArchitecture(into, from, p => `${p}-${++k}`);
     expect(into.roles.map(r => r.name)).toEqual(from.roles.map(r => r.name));
@@ -386,7 +388,7 @@ describe('capability framework and architecture', async () => {
     expect(into.roles.every(r => r.taskLinks.length === 0)).toBe(true);
   });
   it('shows what a journey reaches on its role\'s domains', () => {
-    const init = permitLicensingInitiative();
+    const init = twoRoleDesign();
     const j = init.journeys.find(x => x.id === 'j-officer')!;
     const cov = A.journeyCoverage(init, j);
     expect(cov.size).toBeGreaterThan(0);
@@ -396,14 +398,14 @@ describe('capability framework and architecture', async () => {
     const d = A.draftObjective(DEFAULT_TAXONOMY, 'output-verification', 'application', 'Review a permit application');
     expect(d.action).toBe('check each output against the approved criteria before deciding');
     expect(d.criterion).toMatch(/Review a permit application/);
-    const init = permitLicensingInitiative();
-    const pkg = handoffPackage(init, DEFAULT_TAXONOMY, { id: 'p', at: '2026-12-12T00:00:00Z', snapshotVersion: 1, recipient: '', caveats: [] }, { solution: PERMIT_SOLUTION });
+    const init = twoRoleDesign();
+    const pkg = handoffPackage(init, FIVE_DOMAIN_TAXONOMY, { id: 'p', at: '2026-12-12T00:00:00Z', snapshotVersion: 1, recipient: '', caveats: [] }, { solution: TWO_ROLE_SOLUTION });
     expect(pkg.capabilityArchitecture).toHaveLength(2);
     expect(pkg.capabilityArchitecture[0].role.userType).toBe('End User');
     expect(pkg.capabilityArchitecture[0].domains.every(x => x.expectedBehaviours.length > 0)).toBe(true);
     expect(Object.keys(pkg.capabilityFramework)).toHaveLength(5);
     expect(pkg.journeys[0].capabilityArchitecture).toHaveLength(5);
-    const csv = A.architectureCsv({ ...init, roles: [{ ...init.roles[0], name: '=cmd()' }, init.roles[1]] }, DEFAULT_TAXONOMY, PERMIT_SOLUTION);
+    const csv = A.architectureCsv({ ...init, roles: [{ ...init.roles[0], name: '=cmd()' }, init.roles[1]] }, FIVE_DOMAIN_TAXONOMY, TWO_ROLE_SOLUTION);
     expect(csv.split('\r\n')).toHaveLength(12);
     expect(csv).toContain(`"'=cmd()"`);
   });
@@ -413,7 +415,7 @@ describe('adoption personas, pulse survey and support tracks', async () => {
   const { DEFAULT_ADOPTION, adoptionProblem, assignmentStatements, mixProblem, largestShare, pulsePersona, roleMix, startingAdoption, unreachablePersonas, usualTrack } = await import('../shared/adoption.ts');
   const { journeyManifest } = await import('../shared/manifest.ts');
   const { handoffPackage } = await import('../shared/package.ts');
-  const { DEFAULT_TAXONOMY } = await import('../shared/taxonomy.ts');
+  const { FIVE_DOMAIN_TAXONOMY } = await import('../shared/taxonomy.ts');
   const survey = DEFAULT_ADOPTION.survey;
   const answer = (o: number, u: number, a: number) => Object.fromEntries(survey.questions.map(q => [q.id, { openness: o, use: u, advocacy: a }[q.dimension]]));
 
@@ -444,26 +446,26 @@ describe('adoption personas, pulse survey and support tracks', async () => {
     expect(largestShare({ skeptics: 50, learners: 50 })).toBeNull();
   });
   it('the gate needs evidence behind a mix and a mix that adds up', () => {
-    const init = permitLicensingInitiative();
-    expect(progress(init, PERMIT_SOLUTION).steps[6].state).toBe('complete');
+    const init = twoRoleDesign();
+    expect(progress(init, TWO_ROLE_SOLUTION).steps[6].state).toBe('complete');
     init.cohorts[0].evidence = '';
-    expect(progress(init, PERMIT_SOLUTION).steps[6].missing.join(' ')).toMatch(/evidence/);
+    expect(progress(init, TWO_ROLE_SOLUTION).steps[6].missing.join(' ')).toMatch(/evidence/);
     init.cohorts[0].evidence = 'Survey'; init.cohorts[0].mix = { skeptics: 10 };
-    expect(progress(init, PERMIT_SOLUTION).steps[6].missing.join(' ')).toMatch(/100%/);
+    expect(progress(init, TWO_ROLE_SOLUTION).steps[6].missing.join(' ')).toMatch(/100%/);
   });
   it('a mix never changes a capability target', () => {
-    const init = permitLicensingInitiative(), before = JSON.stringify(init.targets);
+    const init = twoRoleDesign(), before = JSON.stringify(init.targets);
     init.cohorts.forEach(c => { c.mix = { skeptics: 100 }; c.segment = 'skeptics'; c.evidence = 'x'; });
     expect(JSON.stringify(init.targets)).toBe(before);
     expect(roleMix(init, init.roles[0].id)).toEqual({ skeptics: 100, learners: 0, practitioners: 0, roleModels: 0 });
   });
   it('the manifest and package carry support tracks, the survey and the placement rule', () => {
-    const init = permitLicensingInitiative(), j = init.journeys[0];
-    const core = JSON.stringify(journeyManifest(init, j, DEFAULT_TAXONOMY).milestones);
+    const init = twoRoleDesign(), j = init.journeys[0];
+    const core = JSON.stringify(journeyManifest(init, j, FIVE_DOMAIN_TAXONOMY).milestones);
     expect(assignmentStatements(init, DEFAULT_ADOPTION).join(' ')).toMatch(/No support tracks have been designed/);
     let n = 0;
     j.tracks = [usualTrack('skeptics', () => `sp-${n++}`)];
-    const m = journeyManifest(init, j, DEFAULT_TAXONOMY);
+    const m = journeyManifest(init, j, FIVE_DOMAIN_TAXONOMY);
     expect(JSON.stringify(m.milestones)).toBe(core);                                 // a track never changes the core path
     expect(m.supportTracks).toHaveLength(1);
     expect(m.supportTracks[0]).toMatchObject({ persona: 'Skeptics', personaId: 'skeptics' });
@@ -473,7 +475,7 @@ describe('adoption personas, pulse survey and support tracks', async () => {
     expect(rule).toMatch(/by their role/);
     expect(rule).toMatch(/core journey with standard support/);
     expect(rule).toMatch(/never taken from a job title/);
-    const pkg = handoffPackage(init, DEFAULT_TAXONOMY, { id: 'p', at: '2026-12-12T00:00:00.000Z', snapshotVersion: 1, recipient: '' } as never);
+    const pkg = handoffPackage(init, FIVE_DOMAIN_TAXONOMY, { id: 'p', at: '2026-12-12T00:00:00.000Z', snapshotVersion: 1, recipient: '' } as never);
     expect(pkg.adoptionModel.survey.cutoffs).toEqual({ openness: 3, use: 3.5, advocacy: 4 });
     expect(pkg.assignmentRule.statements.length).toBe(6);
   });

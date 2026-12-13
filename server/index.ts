@@ -8,20 +8,21 @@
 //   HISTORY_DAYS   days of history and deleted records kept (default 90)
 //   WRITE_LIMIT    save requests per visitor per 10 minutes (default 900)
 //   SEED_DEMO      "off" to start without the synthetic demonstration data
-//   DEMO_SCENARIO  "on" to show the demonstration scenario (a complete synthetic initiative); parked otherwise
+//   DEMO_SCENARIO  "off" to park the demonstration scenario (a complete synthetic initiative); shown otherwise
 //   ANTHROPIC_API_KEY   optional; switches on Rafeeq's AI drafting (see server/rafeeq.ts)
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ConflictError, ID_RE, memoryStore, postgresStore, type Collection, type Store } from './store.ts';
-import { PERMIT_SOLUTION, permitLicensingInitiative } from '../shared/seed/permitLicensing.ts';
 import { randomUUID } from 'node:crypto';
 import { USER_TYPES_ID, userTypesProblem } from '../shared/userTypes.ts';
 import { STANDARDS_ID, standardsProblem, startingStandards, type StandardsRecord } from '../shared/standards.ts';
 import { AGENT_IDS, AGENT_TOPICS, MAX_AGENT_QUESTION, type AgentId, type AgentTopic } from '../shared/authoring.ts';
 import { ADOPTION_ID, adoptionProblem, currentAdoption, startingAdoption, type AdoptionRecord } from '../shared/adoption.ts';
-import { TAXONOMY_ID, startingRecord, taxonomyAt, taxonomyProblem, type TaxonomyRecord } from '../shared/taxonomy.ts';
+import { NEW_DOMAIN_IDS, TAXONOMY_ID, startingRecord, taxonomyAt, taxonomyProblem, withSevenDomains, type TaxonomyRecord } from '../shared/taxonomy.ts';
+import { STARTER_USER_TYPES } from '../shared/rules/architecture.ts';
+import { demoInitiatives, demoSolutions } from '../shared/seed/demo.ts';
 import { SEGMENT_IDS, type Initiative, type Solution } from '../shared/model.ts';
 import { aiError, critiqueDesign, draftBrief, draftJourney, draftMessage, draftScenario, translateArabic, rafeeqStatus, readDocument, writeNarration, agentReply, type AgentTurn } from './rafeeq.ts';
 import { MAX_DOCUMENT_BYTES, MAX_PDF_PAGES, READ_BY_RAFEEQ, fileKind, pdfPages } from '../shared/files.ts';
@@ -49,7 +50,7 @@ const DEMO_SCENARIO_ID = 'demo-permit-licensing';
 export interface AppOptions { store: Store; staticDir?: string; writeLimit?: number; aiLimit?: number; scenario?: boolean }
 
 export function createApp({ store, staticDir = path.resolve('dist'), writeLimit = 900, aiLimit = 40, scenario = true }: AppOptions): http.Server {
-  // The demonstration scenario (a complete synthetic initiative) is parked unless switched on.
+  // The demonstration scenario (a complete synthetic initiative) can be parked with DEMO_SCENARIO=off.
   // Parked means hidden, not deleted: its record stays in the database exactly as it was.
   if (!scenario) {
     const all = store.initiatives;
@@ -250,6 +251,12 @@ export function createApp({ store, staticDir = path.resolve('dist'), writeLimit 
     }
     if (p.startsWith('/api/rafeeq/')) return handleRafeeq(req, res, p.slice('/api/rafeeq/'.length));
     try {
+      // Loads the demonstration set, or puts it back as it started. Only records tagged Demo are touched.
+      if (p === '/api/demo/reset') {
+        if (req.method !== 'POST') return sendJson(res, 405, { error: 'method_not_allowed' });
+        if (!scenario) return sendJson(res, 409, { error: 'demo_parked' });
+        return sendJson(res, 200, await resetDemo(store));
+      }
       if (p === '/api/initiatives' || p.startsWith('/api/initiatives/')) return await handleCollection(req, res, 'initiatives', p.slice('/api/initiatives'.length), store.initiatives);
       if (p === '/api/settings' || p.startsWith('/api/settings/')) {
         // Settings holds one record, the taxonomy. It can be read and saved, never deleted, and a
@@ -311,41 +318,56 @@ export function createApp({ store, staticDir = path.resolve('dist'), writeLimit 
   });
 }
 
-// Adds the synthetic demonstration solution and initiative, once per database.
-// When the demonstration itself gains content (SEED_REVISION), a database seeded with an older
-// revision is brought up to date once, and only if nobody has edited the demonstration there.
-const SEED_REVISION = 'demo_seed_r2';
+// ---- Demonstration data ----
+type Data = Record<string, unknown>;
+// Saves a demonstration record over whatever is there, bringing it back first if it was deleted.
+async function putDemo(col: Collection, id: string, data: Data): Promise<void> {
+  let cur = (await col.list()).find(r => r.id === id);
+  if (!cur && (await col.deleted()).some(d => d.id === id)) cur = (await col.restore(id)) ?? undefined;
+  await col.save(id, data, cur ? cur.version : null);
+}
+// Puts the demonstration set back as it started: its solutions and initiatives are rewritten, and
+// anything else tagged Demo (a design a presenter started during a walk) is removed. Records without
+// the tag are never read or changed.
+export async function resetDemo(store: Store): Promise<{ solutions: number; initiatives: number; removed: number }> {
+  const sols = demoSolutions(), inits = demoInitiatives();
+  let removed = 0;
+  for (const r of await store.initiatives.list()) if ((r.data as Data).demo === true && !inits.some(i => i.id === r.id)) { await store.initiatives.remove(r.id); removed++; }
+  for (const r of await store.solutions.list()) if ((r.data as Data).demo === true && !sols.some(x => x.id === r.id)) { await store.solutions.remove(r.id); removed++; }
+  for (const x of sols) await putDemo(store.solutions, x.id, x as unknown as Data);
+  for (const i of inits) await putDemo(store.initiatives, i.id, i as unknown as Data);
+  return { solutions: sols.length, initiatives: inits.length, removed };
+}
+
+// The framework moved from five domains to seven. A database that holds a saved framework or a
+// saved list of user types gains the two new domains once; what people wrote is kept.
+async function sevenDomains(store: Store): Promise<void> {
+  const rows = await store.settings.list();
+  const tax = rows.find(r => r.id === TAXONOMY_ID);
+  const next = tax && withSevenDomains(tax.data as unknown as TaxonomyRecord);
+  if (tax && next && !taxonomyProblem(next)) { await store.settings.save(tax.id, next as unknown as Data, tax.version); console.log('Capability framework brought up to seven domains.'); }
+  const uts = rows.find(r => r.id === USER_TYPES_ID);
+  const types = (uts?.data as { types?: { id: string; defaults?: Record<string, string> }[] } | undefined)?.types;
+  if (uts && Array.isArray(types)) {
+    let changed = false;
+    for (const t of types) {
+      const std = STARTER_USER_TYPES.find(u => u.id === t.id);
+      if (!std || !t.defaults) continue;
+      for (const d of NEW_DOMAIN_IDS) if (t.defaults[d] === undefined) { t.defaults[d] = std.defaults[d]; changed = true; }
+    }
+    if (changed && !userTypesProblem(uts.data)) await store.settings.save(uts.id, uts.data, uts.version);
+  }
+}
+
+// Adds the synthetic demonstration set, once per database. When the demonstration itself is
+// rebuilt (SEED_REVISION), a database seeded with an earlier one is brought up to date once.
+const SEED_REVISION = 'demo_seed_r5';
 export async function seedDemo(store: Store): Promise<boolean> {
-  const init = permitLicensingInitiative();
-  if (await store.claimSeed()) {
-    await store.claimSeed(SEED_REVISION); await store.claimSeed('demo_seed_r3');
-    await store.solutions.save(PERMIT_SOLUTION.id, PERMIT_SOLUTION as unknown as Record<string, unknown>, null);
-    await store.initiatives.save(init.id, init as unknown as Record<string, unknown>, null);
-    return true;
-  }
-  if (await store.claimSeed(SEED_REVISION)) {
-    const cur = (await store.initiatives.list()).find(r => r.id === init.id);
-    if (cur && cur.version === 1) {
-      await store.initiatives.save(init.id, init as unknown as Record<string, unknown>, 1);
-      console.log('Synthetic demonstration data brought up to date.');
-    }
-  }
-  // Revision 3: user types and roles on the demonstration solution. Added only where they are
-  // absent, so nothing anyone has typed is replaced.
-  if (await store.claimSeed('demo_seed_r3')) {
-    const sol = (await store.solutions.list()).find(r => r.id === PERMIT_SOLUTION.id);
-    if (sol && !(sol.data as { userTypes?: unknown }).userTypes) {
-      await store.solutions.save(sol.id, { ...sol.data, userTypes: PERMIT_SOLUTION.userTypes, roles: PERMIT_SOLUTION.roles }, sol.version);
-      const cur = (await store.initiatives.list()).find(r => r.id === init.id);
-      const roles = (cur?.data as { roles?: { id: string; userTypeId?: string | null }[] } | undefined)?.roles;
-      if (cur && roles) {
-        for (const r of roles) if (r.userTypeId === undefined) r.userTypeId = init.roles.find(x => x.id === r.id)?.userTypeId ?? null;
-        await store.initiatives.save(cur.id, cur.data, cur.version);
-      }
-      console.log('User types added to the demonstration solution.');
-    }
-  }
-  return false;
+  const first = await store.claimSeed();
+  const fresh = await store.claimSeed(SEED_REVISION);
+  if (await store.claimSeed('framework_seven_domains')) await sevenDomains(store);
+  if (first || fresh) { await resetDemo(store); if (!first) console.log('Synthetic demonstration data brought up to date.'); }
+  return first;
 }
 
 // With DATABASE_URL set, the server starts only once the database answers, so it never silently
@@ -369,8 +391,8 @@ async function start() {
   }
   if (process.env.SEED_DEMO !== 'off' && await seedDemo(store)) console.log('Synthetic demonstration data added.');
   const port = Number(process.env.PORT) || 3000;
-  createApp({ store, writeLimit: Number(process.env.WRITE_LIMIT) || 900, scenario: process.env.DEMO_SCENARIO === 'on' }).listen(port, () =>
-    console.log(`MoMAH AI Capability & Adoption Accelerator on port ${port}. Storage: ${store.kind}. Rafeeq AI: ${rafeeqStatus().ai ? 'on' : 'off'}. Demonstration scenario: ${process.env.DEMO_SCENARIO === 'on' ? 'shown' : 'parked'}. Sign-in: off.`));
+  createApp({ store, writeLimit: Number(process.env.WRITE_LIMIT) || 900, scenario: process.env.DEMO_SCENARIO !== 'off' }).listen(port, () =>
+    console.log(`MoMAH AI Capability & Adoption Accelerator on port ${port}. Storage: ${store.kind}. Rafeeq AI: ${rafeeqStatus().ai ? 'on' : 'off'}. Demonstration scenario: ${process.env.DEMO_SCENARIO !== 'off' ? 'shown' : 'parked'}. Sign-in: off.`));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) start();

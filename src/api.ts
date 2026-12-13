@@ -48,6 +48,7 @@ export const api = {
     return json as T;
   },
   rafeeq: <T>(action: 'journey' | 'narration' | 'agent' | 'scenario' | 'critique' | 'arabic' | 'message' | 'summary', body: unknown) => call<T>('POST', `/api/rafeeq/${action}`, body),
+  resetDemo: () => call<{ solutions: number; initiatives: number; removed: number }>('POST', '/api/demo/reset'),
   restore: <T>(col: string, id: string) => call<{ item: Row<T> }>('POST', `/api/${col}/${id}/restore`).then(r => r.item)
 };
 
@@ -57,6 +58,7 @@ export function errorMessage(e: unknown): string {
   if (code === 'conflict') return 'Someone else saved a newer version. The newer version is now shown; make your change again.';
   if (code === 'rate_limited') return 'Too many requests in a short time. Wait a few minutes and try again.';
   if (code === 'storage_unavailable') return 'The database is not answering. Nothing was lost on screen; try again shortly.';
+  if (code === 'demo_parked') return 'The demonstration is switched off on this server.';
   if (code === 'bad_media') return 'That file cannot be used. Upload a PNG, JPEG or WebP picture, or an MP4 clip.';
   if (code === 'ai_off') return 'Rafeeq cannot read documents: no AI key has been set on the server. A CSV or Excel file can still be imported, or type the items in.';
   if (code === 'bad_document') return 'That file cannot be read. Use a PDF, Word or PowerPoint file, or a PNG, JPEG or WebP picture.';
