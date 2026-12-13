@@ -37,9 +37,9 @@ describe('simulated day on the authoring floor', () => {
     }
     expect(a.frames.at(-1)!.spent).toBe(AGENT_IDS.reduce((n, id) => n + CREDITS.start - a.frames.at(-1)!.agents[id].credits, 0));
   });
-  it('shows working, waiting, talking a handover through, and taking a break', () => {
-    const seen = new Set(simulateDay(plan(), CREDITS.start).frames.flatMap(f => AGENT_IDS.map(a => f.agents[a].doing)));
-    expect([...seen].sort()).toEqual(['break', 'chatting', 'waiting', 'working']);
+  it('shows working, waiting, meeting, talking sent-back work through, and taking a break', () => {
+    const seen = new Set(simulateDay(plan(), 60, { reject: 3 }).frames.flatMap(f => AGENT_IDS.map(a => f.agents[a].doing)));
+    expect([...seen].sort()).toEqual(['break', 'chatting', 'meeting', 'waiting', 'working']);
   });
   it('lets the reviewer send work back, which costs steps and still ends at the sign-off desk', () => {
     const p = plan(), clean = simulateDay(p, CREDITS.max), strict = simulateDay(p, CREDITS.max, { reject: 5 });
@@ -82,7 +82,7 @@ describe('status feed contract', () => {
     const day = simulateDay(plan(), CREDITS.start, { reject: 5 });
     for (const f of day.frames) for (const m of frameStatuses(f, '2026-12-13T09:00:00Z')) expect(statusProblem(m)).toBeNull();
     const all = day.frames.flatMap(f => frameStatuses(f, '2026-12-13T09:00:00Z').map(m => m.status));
-    expect(new Set(all)).toEqual(new Set(['working', 'waiting', 'handing-over', 'on-break', 'out-of-credits']));
+    expect(new Set(all)).toEqual(new Set(['working', 'waiting', 'handing-over', 'in-meeting', 'on-break', 'out-of-credits']));
   });
   it('refuses a message that is not well formed', () => {
     const good = { kind: STATUS_KIND, version: 1, agent: 'writer', status: 'working', asset: 'Welcome lesson', at: '2026-12-13T09:00:00Z' };

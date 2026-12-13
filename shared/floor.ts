@@ -12,8 +12,13 @@ export type RejectRule = typeof REJECT_RULES[number];
 const MAX_STEPS = 1200;
 
 // An agent with nothing waiting stays at the desk for a couple of steps before taking a break.
-export type Doing = 'working' | 'waiting' | 'chatting' | 'break';
+export type Doing = 'working' | 'waiting' | 'chatting' | 'meeting' | 'break';
 const PATIENCE = 2;
+// How many steps two people spend at the table talking through work that was sent back.
+const TALK_STEPS = 2;
+// The whole team meets to align when the day starts and again when half the work has reached the sign-off desk.
+const MEET_STEPS = 2;
+export const MEETINGS = { start: 'Aligning on the plan for the day', half: 'Checking progress at the halfway point' } as const;
 export interface AgentNow {
   doing: Doing;
   // Why the agent is on a break: out of credits with work waiting, or nothing to do.
@@ -76,18 +81,20 @@ export function simulateDay(plan: WorkPlan, credits: number, opts: { reject?: Re
   jobs.forEach((_, i) => queue.producer.push(i));
   const left = Object.fromEntries(AGENT_IDS.map(a => [a, budget])) as Record<AgentId, number>;
   const finished = Object.fromEntries(AGENT_IDS.map(a => [a, 0])) as Record<AgentId, number>;
-  // A handover in progress: the giver walks the asset over and the two talk for one step.
-  let talks: { from: AgentId; to: AgentId; job: number }[] = [];
+  // Work normally passes from desk to desk with nobody getting up. Only work the reviewer sends back is
+  // talked through in person: the two meet at the table for a couple of steps.
+  let talks: { from: AgentId; to: AgentId; job: number; left: number }[] = [];
   const was = Object.fromEntries(AGENT_IDS.map(a => [a, 'working' as Doing | 'credits'])) as Record<AgentId, Doing | 'credits'>;
   const idle = Object.fromEntries(AGENT_IDS.map(a => [a, 0])) as Record<AgentId, number>;
   const frames: Frame[] = [];
   let desk: string[] = [], checks = 0, sentBack = 0, spent = 0;
   let bottleneck: Day['bottleneck'] = null;
+  let meeting: { left: number; topic: string } | null = { left: MEET_STEPS, topic: MEETINGS.start }, half = false;
   const lastDecision = sendBacks.reduce((m, s) => Math.max(m, s.step), 0);
   const end = (outcome: Day['outcome']): Day => ({ frames, assets: jobs.length, outcome, atDesk: desk.length, sentBack, outOfCredits: AGENT_IDS.filter(a => left[a] <= 0 && queue[a].length > 0), credits: budget, bottleneck });
 
   for (let step = 1; step <= MAX_STEPS; step++) {
-    const events: string[] = [], moves: Move[] = [], now = {} as Record<AgentId, AgentNow>, arriving: [AgentId, number][] = [], next: typeof talks = [];
+    const events: string[] = [], moves: Move[] = [], now = {} as Record<AgentId, AgentNow>, arriving: [AgentId, number][] = [], next: typeof talks = [], going: typeof talks = [];
     // What the people at the sign-off desk sent back after the step before this one.
     for (const s of sendBacks) {
       if (s.step !== step - 1) continue;
@@ -100,13 +107,21 @@ export function simulateDay(plan: WorkPlan, credits: number, opts: { reject?: Re
       moves.push({ from: 'people', to: job.owner, assetId: job.id, asset: job.title, back: true });
       events.push(`You sent “${job.title}” back to ${PERSON[job.owner].name} from the sign-off desk.`);
     }
+    if (!meeting && !half && talks.length === 0 && desk.length >= Math.ceil(jobs.length / 2) && desk.length < jobs.length) { half = true; meeting = { left: MEET_STEPS, topic: MEETINGS.half }; }
+    if (meeting) {
+      if (meeting.left === MEET_STEPS) events.push(`The team met in the meeting room. ${meeting.topic}.`);
+      for (const a of AGENT_IDS) now[a] = { doing: 'meeting', verb: meeting.topic, credits: left[a], waiting: queue[a].length, finished: finished[a] };
+      if (--meeting.left === 0) meeting = null;
+      frames.push({ step, agents: now, events, moves, desk, spent });
+      continue;
+    }
     const busy = new Set<AgentId>();
     for (const t of talks) {
       busy.add(t.from); busy.add(t.to); idle[t.to] = 0; was[t.to] = 'working';
       const job = jobs[t.job];
-      now[t.from] = { doing: 'chatting', with: t.to, assetId: job.id, asset: job.title, verb: 'Handing over', credits: 0, waiting: 0, finished: 0 };
-      now[t.to] = { doing: 'chatting', with: t.from, assetId: job.id, asset: job.title, verb: 'Taking on', credits: 0, waiting: 0, finished: 0 };
-      arriving.push([t.to, t.job]);
+      now[t.from] = { doing: 'chatting', with: t.to, assetId: job.id, asset: job.title, verb: 'Sending back', credits: 0, waiting: 0, finished: 0 };
+      now[t.to] = { doing: 'chatting', with: t.from, assetId: job.id, asset: job.title, verb: 'Taking back', credits: 0, waiting: 0, finished: 0 };
+      if (t.left > 1) going.push({ ...t, left: t.left - 1 }); else arriving.push([t.to, t.job]);
     }
     let moved = talks.length > 0 || moves.length > 0;
     for (const a of AGENT_IDS) {
@@ -140,7 +155,9 @@ export function simulateDay(plan: WorkPlan, credits: number, opts: { reject?: Re
         job.stages.splice(job.at + 1, 0, ...rework(job.owner));
         sentBack++;
         job.at++; job.left = 1;
-        arriving.push([job.owner, i]);
+        // The two talk it through when the builder is free; otherwise it joins the builder's queue.
+        const o = job.owner, free = o !== a && queue[o].length === 0 && !busy.has(o) && !next.some(t => t.to === o || t.from === o || t.from === a) && !arriving.some(([to]) => to === o);
+        if (free) next.push({ from: a, to: o, job: i, left: TALK_STEPS }); else arriving.push([o, i]);
         moves.push({ from: a, to: job.owner, assetId: job.id, asset: job.title, back: true });
         events.push(`${PERSON[a].name} sent “${job.title}” back to ${PERSON[job.owner].name}: it does not meet its standard yet.`);
         continue;
@@ -156,14 +173,11 @@ export function simulateDay(plan: WorkPlan, credits: number, opts: { reject?: Re
       job.left = after.units;
       moves.push({ from: a, to: after.agent, assetId: job.id, asset: job.title, back: false });
       events.push(`${PERSON[a].name} ${stage.done} “${job.title}” and passed it to ${PERSON[after.agent].name}.`);
-      // The two talk it through only when the receiver is free; otherwise it joins the queue.
-      const free = after.agent !== a && queue[after.agent].length === 0 && !busy.has(after.agent) && !next.some(t => t.to === after.agent || t.from === after.agent || t.from === a) && !arriving.some(([to]) => to === after.agent);
-      if (free) next.push({ from: a, to: after.agent, job: i });
-      else arriving.push([after.agent, i]);
+      arriving.push([after.agent, i]);
     }
     for (const [to, i] of arriving) queue[to].push(i);
     // An agent picked for a talk next step must not also have been handed work this step.
-    talks = next.filter(t => { if (queue[t.to].length === 0) return true; queue[t.to].push(t.job); return false; });
+    talks = [...going, ...next.filter(t => { if (queue[t.to].length === 0) return true; queue[t.to].push(t.job); return false; })];
     for (const a of AGENT_IDS) {
       now[a].credits = left[a]; now[a].waiting = queue[a].length; now[a].finished = finished[a];
       if (queue[a].length > (bottleneck?.waiting ?? 1) && a !== 'producer') bottleneck = { agent: a, waiting: queue[a].length };
@@ -189,7 +203,7 @@ export function dayVerdict(day: Day): string {
 export function frameStatuses(frame: Frame, at: string): StatusMessage[] {
   return AGENT_IDS.map(agent => {
     const s = frame.agents[agent];
-    const status: AgentStatus = s.doing === 'working' ? 'working' : s.doing === 'chatting' ? 'handing-over' : s.doing === 'waiting' ? 'waiting' : s.why === 'credits' ? 'out-of-credits' : 'on-break';
+    const status: AgentStatus = s.doing === 'working' ? 'working' : s.doing === 'chatting' ? 'handing-over' : s.doing === 'meeting' ? 'in-meeting' : s.doing === 'waiting' ? 'waiting' : s.why === 'credits' ? 'out-of-credits' : 'on-break';
     return { kind: STATUS_KIND, version: STATUS_VERSION, agent, status, ...(s.assetId ? { assetId: s.assetId, asset: s.asset } : {}), ...(s.with ? { with: s.with } : {}), at };
   });
 }

@@ -702,13 +702,13 @@ details.std[open] > summary { margin-block-end: var(--s-4); }
 @keyframes scr-write { 0% { transform: scaleX(0); } 55%, 100% { transform: scaleX(1); } }
 @keyframes leaf-sway { 0%, 100% { transform: rotate(-1.5deg); } 50% { transform: rotate(1.5deg); } }
 @media (prefers-reduced-motion: no-preference) {
-  .tok.is-moving .p-all { animation: p-bob .34s ease-in-out infinite; }
-  .tok.is-moving .person:not(.view-side) .leg { animation: p-step .68s ease-in-out infinite; }
-  .tok.is-moving .person:not(.view-side) .arm { animation: p-armf .68s ease-in-out infinite; }
+  .tok.is-moving .p-all { animation: p-bob .5s ease-in-out infinite; }
+  .tok.is-moving .person:not(.view-side) .leg { animation: p-step 1s ease-in-out infinite; }
+  .tok.is-moving .person:not(.view-side) .arm { animation: p-armf 1s ease-in-out infinite; }
   .tok.is-moving .person:not(.view-side) .arm.l { transform-origin: 16px 39px; } .tok.is-moving .person:not(.view-side) .arm.r { transform-origin: 44px 39px; }
-  .tok.is-moving .view-side .leg { transform-origin: 30px 64px; animation: p-swing .68s ease-in-out infinite; }
-  .tok.is-moving .view-side .arm { transform-origin: 30px 39px; animation: p-swing .68s ease-in-out infinite; }
-  .tok.is-moving .leg.r, .tok.is-moving .view-side .arm.l, .tok.is-moving .person:not(.view-side) .arm.r { animation-delay: -.34s; }
+  .tok.is-moving .view-side .leg { transform-origin: 30px 64px; animation: p-swing 1s ease-in-out infinite; }
+  .tok.is-moving .view-side .arm { transform-origin: 30px 39px; animation: p-swing 1s ease-in-out infinite; }
+  .tok.is-moving .leg.r, .tok.is-moving .view-side .arm.l, .tok.is-moving .person:not(.view-side) .arm.r { animation-delay: -.5s; }
   .tok:not(.is-moving) .pose-stand .p-body { transform-origin: 30px 90px; animation: p-breathe 3.4s ease-in-out infinite; animation-delay: var(--d, 0s); }
   .floor.is-playing .tok.is-seated.is-working .arm { animation: p-key .3s ease-in-out infinite; }
   .floor.is-playing .tok.is-seated.is-working .arm.r { animation-delay: -.15s; }
@@ -722,3 +722,6 @@ details.std[open] > summary { margin-block-end: var(--s-4); }
   .scr.on .scr-lines rect:nth-child(2) { animation-delay: .35s; } .scr.on .scr-lines rect:nth-child(3) { animation-delay: .7s; } .scr.on .scr-lines rect:nth-child(4) { animation-delay: 1.05s; } .scr.on .scr-lines rect:nth-child(5) { animation-delay: 1.4s; }
   .floor-room .leafs { transform-box: fill-box; transform-origin: 50% 100%; animation: leaf-sway 5s ease-in-out infinite; }
 }
+.tok-say.meet em { white-space: normal; }
+.tok.is-meeting.is-seated .tok-say { bottom: calc(100% + 4px); }
+@media (prefers-reduced-motion: no-preference) { .tok.is-meeting:not(.is-moving) .p-head { transform-origin: 30px 33px; animation: p-look 5.5s ease-in-out infinite; animation-delay: var(--d, 0s); } }

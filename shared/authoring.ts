@@ -136,7 +136,7 @@ export function workPlan(init: Initiative, standards: StandardsRecord, adoption:
 // place of this simulation. Nothing sends or receives it in this version: it is the agreed shape.
 export const STATUS_KIND = 'momah.agent-status';
 export const STATUS_VERSION = 1;
-export const AGENT_STATUSES = ['working', 'waiting', 'handing-over', 'on-break', 'out-of-credits', 'needs-people', 'error'] as const;
+export const AGENT_STATUSES = ['working', 'waiting', 'handing-over', 'in-meeting', 'on-break', 'out-of-credits', 'needs-people', 'error'] as const;
 export type AgentStatus = typeof AGENT_STATUSES[number];
 export interface StatusMessage { kind: typeof STATUS_KIND; version: number; agent: AgentId; status: AgentStatus; assetId?: string; asset?: string; with?: AgentId; note?: string; at: string }
 export const STATUS_FIELDS: { field: string; meaning: string }[] = [

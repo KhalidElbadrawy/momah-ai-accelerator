@@ -15,14 +15,18 @@ export const seat = (a: AgentId): Spot => ({ p: [DESK[a][0], DESK[a][1] + SEAT_D
 export const pileAt = (a: AgentId): XY => [DESK[a][0] + 84, DESK[a][1] + 40];
 export const LOUNGE: Spot[] = [
   { p: [1262, 362], pose: 'sofa', via: 372 }, { p: [1110, 478], pose: 'stand' }, { p: [1378, 362], pose: 'sofa', via: 372 },
-  { p: [1500, 486], pose: 'stand' }, { p: [1212, 566], pose: 'stand' }, { p: [1432, 570], pose: 'stand' },
+  { p: [1500, 486], pose: 'stand' }, { p: [1212, 556], pose: 'stand' }, { p: [1432, 560], pose: 'stand' },
 ];
-export const TABLE: [Spot, Spot][] = [
-  [{ p: [1108, 718], pose: 'stand' }, { p: [1292, 718], pose: 'stand', via: 796 }],
-  [{ p: [640, 826], pose: 'stand' }, { p: [790, 826], pose: 'stand' }],
-  [{ p: [260, 826], pose: 'stand' }, { p: [410, 826], pose: 'stand' }],
+
+export const SIGN: XY = [1452, 98];
+// The meeting room: four seats behind the table, facing the room, and a place to stand at each end.
+export const MEETING: Spot[] = [
+  { p: [1180, 724], pose: 'sofa', via: 700 }, { p: [1274, 724], pose: 'sofa', via: 700 }, { p: [1368, 724], pose: 'sofa', via: 700 }, { p: [1462, 724], pose: 'sofa', via: 700 },
+  { p: [1108, 806], pose: 'stand' }, { p: [1512, 806], pose: 'stand', via: 878 },
 ];
-export const SIGN: XY = [1420, 846];
+export const MEETING_MID = 1310;
+// Two people talking work through sit side by side at the table.
+export const TABLE: [Spot, Spot][] = [[MEETING[1], MEETING[2]], [MEETING[0], MEETING[4]], [MEETING[3], MEETING[5]]];
 
 /** The way from one spot to another along the aisles, as corner points. */
 export function route(from: Spot, to: Spot): XY[] {
@@ -80,7 +84,7 @@ function Desk({ a, on }: { a: AgentId; on: boolean }) {
 }
 
 /** The room: walls, windows, desks, lounge and handover table. Screens light up for whoever is working. */
-export function FloorRoom({ working }: { working: Partial<Record<AgentId, boolean>> }) {
+export function FloorRoom({ working, meeting }: { working: Partial<Record<AgentId, boolean>>; meeting: boolean }) {
   const planks = Array.from({ length: 12 }, (_, i) => 200 + i * 60);
   return (
     <svg className="floor-room" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true" focusable="false">
@@ -93,7 +97,7 @@ export function FloorRoom({ working }: { working: Partial<Record<AgentId, boolea
       {planks.map((y, i) => <g key={y}><path d={`M0 ${y}H${W}`} stroke="#e2d9c5" strokeWidth="2" />{Array.from({ length: 6 }, (_, k) => <path key={k} d={`M${(k * 290 + (i % 2) * 145 + 60) % W} ${y}v60`} stroke="#e2d9c5" strokeWidth="2" />)}</g>)}
       {/* Wall and windows */}
       <rect width={W} height="200" fill="url(#fl-wall)" /><rect y="186" width={W} height="14" fill="#082b2a" /><rect y="200" width={W} height="10" fill="#00000014" />
-      {[660, 885, 1110, 1335].map((x, i) => (
+      {[660, 885, 1110].map((x, i) => (
         <g key={x} transform={`translate(${x} 28)`}>
           <rect width="205" height="136" rx="6" fill="url(#fl-sky)" />
           <g fill="#9fcbc6">{[[14, 70, 22], [42, 52, 18], [66, 84, 26], [98, 40 + i * 6, 16], [120, 66, 30], [156, 58, 20], [180, 88, 25]].map(([bx, by, bw]) => <rect key={bx} x={bx} y={by} width={bw} height={136 - by} />)}</g>
@@ -103,7 +107,7 @@ export function FloorRoom({ working }: { working: Partial<Record<AgentId, boolea
         </g>
       ))}
       {/* Lounge */}
-      <rect x="1052" y="238" width="520" height="376" rx="26" fill="#1b6b5a" /><rect x="1052" y="238" width="520" height="376" rx="26" fill="url(#fl-rug)" /><rect x="1066" y="252" width="492" height="348" rx="18" fill="none" stroke="#b6f36a55" strokeWidth="3" />
+      <rect x="1052" y="238" width="520" height="366" rx="26" fill="#1b6b5a" /><rect x="1052" y="238" width="520" height="366" rx="26" fill="url(#fl-rug)" /><rect x="1066" y="252" width="492" height="338" rx="18" fill="none" stroke="#b6f36a55" strokeWidth="3" />
       <g>
         <ellipse cx="1320" cy="352" rx="150" ry="12" fill="#0000002b" />
         <rect x="1180" y="262" width="280" height="44" rx="16" fill="#6f9a2a" /><rect x="1180" y="286" width="280" height="62" rx="14" fill="#88b925" />
@@ -112,15 +116,16 @@ export function FloorRoom({ working }: { working: Partial<Record<AgentId, boolea
       </g>
       <g><ellipse cx="1320" cy="462" rx="74" ry="9" fill="#0000002b" /><rect x="1254" y="404" width="132" height="50" rx="12" fill={OAK} /><rect x="1254" y="446" width="132" height="12" rx="6" fill={OAK_D} /><rect x="1284" y="416" width="40" height="26" rx="3" fill="#fff" stroke="#cfd5d1" strokeWidth="2" /><circle cx="1356" cy="428" r="9" fill="#fff" stroke="#cfd5d1" strokeWidth="2" /><circle cx="1356" cy="428" r="5" fill="#7a4b2a" /></g>
       <g><rect x="1096" y="214" width="96" height="52" rx="6" fill="#f4f1ea" stroke="#d6d0c2" strokeWidth="2" /><rect x="1108" y="186" width="44" height="44" rx="6" fill="#2c3b39" /><rect x="1118" y="196" width="24" height="12" rx="2" fill="#b6f36a" /><rect x="1124" y="216" width="12" height="12" rx="2" fill="#fff" /><circle cx="1172" cy="232" r="9" fill="#fff" stroke="#cfd5d1" strokeWidth="2" /></g>
-      {/* Handover table */}
-      <circle cx="1200" cy="712" r="118" fill="#dcebdf" /><circle cx="1200" cy="712" r="118" fill="none" stroke="#c3dccb" strokeWidth="3" strokeDasharray="10 8" />
-      <ellipse cx="1200" cy="760" rx="62" ry="12" fill="#00000026" /><rect x="1190" y="712" width="20" height="46" fill="#8d8f8c" /><ellipse cx="1200" cy="706" rx="62" ry="40" fill={OAK_D} /><ellipse cx="1200" cy="698" rx="62" ry="40" fill={OAK} />
-      <rect x="1178" y="684" width="40" height="28" rx="3" fill="#fdd568" stroke="#8a5a00" strokeWidth="2" transform="rotate(-8 1198 698)" />
-      {/* Sign-off counter */}
-      <rect x="1268" y="800" width="304" height="84" rx="14" fill="#0f504c" /><rect x="1268" y="800" width="304" height="84" rx="14" fill="none" stroke="#fdb02280" strokeWidth="3" />
+      {/* Meeting room: glass walls, one table, a screen that is on while people meet */}
+      <rect x="1056" y="640" width="520" height="252" rx="18" fill="#e3f0ea" /><rect x="1056" y="640" width="520" height="252" rx="18" fill="none" stroke="#9fcbc6" strokeWidth="5" strokeDasharray="0" opacity=".9" />
+      <path d="M1056 676v190" stroke="#e3f0ea" strokeWidth="9" />
+      {[1180, 1274, 1368, 1462].map(x => <g key={x}><ellipse cx={x} cy="719" rx="26" ry="14" fill="#6f9a2a" /><ellipse cx={x} cy="716" rx="26" ry="14" fill="#88b925" /></g>)}
+      <ellipse cx="1310" cy="812" rx="170" ry="12" fill="#00000022" /><rect x="1140" y="744" width="340" height="66" rx="33" fill={OAK_D} /><rect x="1140" y="736" width="340" height="66" rx="33" fill={OAK} /><rect x="1140" y="736" width="340" height="66" rx="33" fill="none" stroke="#ffffff66" strokeWidth="2" />
+      <rect x="1286" y="756" width="48" height="26" rx="4" fill="#fff" stroke="#cfd5d1" strokeWidth="2" /><circle cx="1220" cy="768" r="8" fill="#fff" stroke="#cfd5d1" strokeWidth="2" /><circle cx="1400" cy="768" r="8" fill="#fff" stroke="#cfd5d1" strokeWidth="2" />
+      <g className={`scr${meeting ? ' on' : ''}`} transform="translate(1556 766)"><rect className="scr-glow" x="-22" y="-62" width="44" height="124" rx="10" /><rect x="-12" y="-56" width="24" height="112" rx="5" fill="#243432" /><rect className="scr-face" x="-8" y="-51" width="16" height="102" rx="3" /></g>
       {/* Wall pieces */}
       <g transform="translate(590 96)"><circle r="26" fill="#f4f7f3" stroke="#0a2c2b" strokeWidth="4" /><path d="M0 0V-15M0 0l11 6" stroke={INK} strokeWidth="3.5" strokeLinecap="round" /></g>
-      <Plant x={44} y={236} s={1.15} /><Plant x={968} y={236} /><Plant x={1556} y={250} s={1.1} /><Plant x={52} y={840} s={1.25} /><Plant x={1030} y={650} s={.8} />
+      <Plant x={44} y={236} s={1.15} /><Plant x={968} y={236} /><Plant x={1556} y={250} s={1.1} /><Plant x={52} y={840} s={1.25} />
       <g><rect x="56" y="468" width="74" height="40" rx="6" fill="#f4f1ea" stroke="#d6d0c2" strokeWidth="2" /><rect x="66" y="476" width="54" height="12" rx="2" fill="#2c3b39" /><rect x="70" y="492" width="46" height="10" rx="2" fill="#fff" stroke="#cfd5d1" /></g>
       {(Object.keys(DESK) as AgentId[]).map(a => <Desk key={a} a={a} on={!!working[a]} />)}
     </svg>

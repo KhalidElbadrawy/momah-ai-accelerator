@@ -7,7 +7,7 @@ import { useReducedMotion } from 'motion/react';
 import { Icon } from './Icon.tsx';
 import { Select } from './Form.tsx';
 import { teamImage } from '../media.ts';
-import { ChairBack, DESK, FloorPerson, FloorRoom, LOUNGE, SIGN, TABLE, facingOf, pileAt, route, seat, type Facing, type Pose, type Spot, type XY } from './FloorScene.tsx';
+import { ChairBack, DESK, FloorPerson, FloorRoom, LOUNGE, MEETING, MEETING_MID, SIGN, TABLE, facingOf, pileAt, route, seat, type Facing, type Pose, type Spot, type XY } from './FloorScene.tsx';
 import { AGENTS, AGENT_IDS, HUMAN_CHECKS, PERSON, type AgentId, type WorkPlan } from '../../shared/authoring.ts';
 import { CREDITS, FLOOR_NOTE, STATUS_FIELDS, dayVerdict, frameStatuses, simulateDay, type AgentNow, type Frame, type RejectRule, type SendBack } from '../../shared/floor.ts';
 
@@ -15,7 +15,7 @@ const SEATS = Object.fromEntries(AGENT_IDS.map(a => [a, seat(a)])) as Record<Age
 type Body = { p: XY; facing: Facing; moving: boolean; pose: Pose; t: number };
 const rest = (s: Spot): Body => ({ p: s.p, facing: s.pose === 'seat' ? 'up' : 'down', moving: false, pose: s.pose, t: 0 });
 // How fast people walk, in scene units a second, and how long one step of the day lasts.
-const PACE = 900, TICK = 2600;
+const PACE = 320, TICK = 5000;
 const z = (y: number) => 10 + Math.round(y / 10);
 // Where each face sits in its portrait, as a fraction of the picture.
 const FACE: Record<AgentId, XY> = { producer: [0.55, 0.27], writer: [0.47, 0.17], assessor: [0.52, 0.22], media: [0.47, 0.3], localiser: [0.41, 0.3], reviewer: [0.5, 0.27] };
@@ -32,6 +32,7 @@ function words(s: AgentNow, started: boolean): { state: string; line: string } {
   if (!started) return { state: 'At the desk', line: 'The day has not started.' };
   if (s.doing === 'working') return { state: 'Working', line: `${s.verb} “${s.asset}”` };
   if (s.doing === 'chatting') return { state: 'Talking', line: `${s.verb} “${s.asset}” with ${PERSON[s.with!].name}` };
+  if (s.doing === 'meeting') return { state: 'In a meeting', line: `${s.verb}, with the whole team` };
   if (s.doing === 'waiting') return { state: 'Waiting', line: 'At the desk, waiting for work' };
   return s.why === 'credits' ? { state: 'On a break', line: `Out of credits, with ${s.waiting} waiting` } : { state: 'On a break', line: 'Nothing waiting' };
 }
@@ -88,10 +89,11 @@ export function LiveFloor({ plan, onTalk }: { plan: WorkPlan; onTalk: (a: AgentI
     for (const a of AGENT_IDS) {
       const s = frame ? frame.agents[a] : START;
       if (s.doing === 'break') at[a] = LOUNGE[(AGENT_IDS.indexOf(a) + Math.floor((frame?.step ?? 0) / 6)) % LOUNGE.length];
+      else if (s.doing === 'meeting') at[a] = MEETING[AGENT_IDS.indexOf(a)];
       else if (s.doing === 'chatting' && s.with) {
         if (seen.has(a)) continue;
         const spots = TABLE[Math.min(pair++, TABLE.length - 1)];
-        const giver = s.verb === 'Handing over' ? a : s.with;
+        const giver = s.verb === 'Sending back' ? a : s.with;
         const taker = giver === a ? s.with : a;
         at[giver] = spots[0]; at[taker] = spots[1]; seen.add(a); seen.add(s.with);
       } else at[a] = SEATS[a];
@@ -141,7 +143,7 @@ export function LiveFloor({ plan, onTalk }: { plan: WorkPlan; onTalk: (a: AgentI
       <p className="floor-note"><Icon name="info" /><span><b>Simulation.</b> {FLOOR_NOTE.replace('A simulation, not live work. ', '')}</span></p>
       <div className="floor-scroll" tabIndex={0} role="group" aria-label="The office floor. Scroll sideways to see all of it.">
         <div className={`floor${playing ? ' is-playing' : ''}`} ref={scene}>
-          <FloorRoom working={Object.fromEntries(AGENT_IDS.map(a => [a, started && now(a).doing === 'working' && body[a].pose === 'seat' && !body[a].moving]))} />
+          <FloorRoom working={Object.fromEntries(AGENT_IDS.map(a => [a, started && now(a).doing === 'working' && body[a].pose === 'seat' && !body[a].moving]))} meeting={started && AGENT_IDS.some(a => now(a).doing === 'meeting' && !body[a].moving)} />
           <div className="floor-board" aria-hidden="true">
             <span className="board-top"><i /> Engine not connected · simulated day</span>
             <dl>
@@ -154,7 +156,7 @@ export function LiveFloor({ plan, onTalk }: { plan: WorkPlan; onTalk: (a: AgentI
             </dl>
           </div>
           <span className="floor-zone" style={xy([350, 226])}>Desks</span>
-          <span className="floor-zone" style={xy([1200, 604])}>Handover table</span>
+          <span className="floor-zone" style={xy([1316, 848])}>Meeting room</span>
           <span className="floor-zone" style={xy([1470, 214])}>Break area</span>
           {AGENT_IDS.map(a => { const n = now(a).waiting; return n > 0 && (
             <span key={a} className={`floor-pile${n > 3 ? ' tall' : ''}`} style={xy(pileAt(a))} aria-hidden="true"><i /><i /><i /><b>{n}</b></span>
@@ -163,20 +165,22 @@ export function LiveFloor({ plan, onTalk }: { plan: WorkPlan; onTalk: (a: AgentI
           {AGENT_IDS.map(a => { const [x, y] = DESK[a]; return <span key={a} className="floor-chair" style={{ ...xy([x, y + 170]), zIndex: z(y + 156) }} aria-hidden="true"><ChairBack /></span>; })}
           {AGENT_IDS.map((a, i) => {
             const s = now(a), w = words(s, started), b = body[a], pose: Pose = b.moving ? 'stand' : b.pose;
-            const talking = started && s.doing === 'chatting' && !b.moving, speaks = talking && s.verb === 'Handing over', replies = talking && !speaks;
+            const talking = started && s.doing === 'chatting' && !b.moving, speaks = talking && s.verb === 'Sending back', replies = talking && !speaks;
             const pct = Math.round(s.credits / credits * 100);
             const onBreak = started && s.doing === 'break', others = AGENT_IDS.filter(o => o !== a && frame?.agents[o].doing === 'break');
             // Which way they face: the way they walk, the screen, the person they talk to, or a look around on a break.
             const partnerX = talking && s.with ? place[s.with].p[0] : null;
-            const facing: Facing = b.moving ? b.facing : pose === 'seat' ? 'up' : pose === 'sofa' ? 'down' : partnerX !== null ? (partnerX < b.p[0] ? 'left' : 'right') : onBreak && s.why !== 'credits' ? (['down', 'left', 'right'] as const)[(Math.floor(step / 2) + i) % 3] : 'down';
+            const facing: Facing = b.moving ? b.facing : pose === 'seat' ? 'up' : pose === 'sofa' ? 'down' : s.doing === 'meeting' ? (b.p[0] < MEETING_MID ? 'right' : 'left') : partnerX !== null ? (partnerX < b.p[0] ? 'left' : 'right') : onBreak && s.why !== 'credits' ? (['down', 'left', 'right'] as const)[(Math.floor(step / 2) + i) % 3] : 'down';
             const chatter = onBreak && !b.moving && s.why !== 'credits' && others.length > 0 && (step + i) % 3 === 0;
             return (
               <button key={a} type="button" className={`tok is-${started ? s.doing : 'waiting'}${s.why === 'credits' ? ' no-credits' : ''}${b.moving ? ' is-moving' : ''}${speaks ? ' speaks' : ''}${replies ? ' replies' : ''}${pose === 'seat' ? ' is-seated' : ''}${pose === 'sofa' ? ' is-sofa' : ''}`}
                 style={{ ...xy(b.p), zIndex: z(b.p[1]), '--d': `${-i * 0.37}s`, '--walk': `${b.t}s` } as React.CSSProperties}
                 onClick={() => onTalk(a)} aria-label={`${PERSON[a].name}, ${AGENTS[a].name}. ${w.state}: ${w.line}. Open a conversation.`}>
                 {started && s.doing === 'working' && pose === 'seat' && <span className="tok-say" aria-hidden="true"><b>{s.verb}<i className="typing"><i /><i /><i /></i></b><em>{short(s.asset!)}</em></span>}
-                {speaks && <span className="tok-say" aria-hidden="true"><em>“{short(s.asset!, 28)}” is yours, {PERSON[s.with!].name}.</em></span>}
-                {replies && <span className="tok-say late" aria-hidden="true"><em>Got it, {PERSON[s.with!].name}. I’ll take it from here.</em></span>}
+                {speaks && <span className="tok-say" aria-hidden="true"><em>“{short(s.asset!, 28)}” is not there yet, {PERSON[s.with!].name}.</em></span>}
+                {replies && <span className="tok-say late" aria-hidden="true"><em>Understood, {PERSON[s.with!].name}. I’ll rework it.</em></span>}
+                {started && s.doing === 'meeting' && !b.moving && i === 1 && <span className="tok-say meet" aria-hidden="true"><b>Team meeting</b><em>{s.verb}</em></span>}
+                {started && s.doing === 'meeting' && !b.moving && i !== 1 && (step + i) % 3 === 0 && <span className="tok-say small" aria-hidden="true"><i className="typing"><i /><i /><i /></i></span>}
                 {chatter && <span className="tok-say small" aria-hidden="true"><i className="typing"><i /><i /><i /></i></span>}
                 <span className="tok-body" aria-hidden="true"><FloorPerson agent={a} facing={facing} pose={pose} />{onBreak && !b.moving && s.why === 'credits' && <i className="tok-empty" />}</span>
                 <span className="tok-name" aria-hidden="true">{PERSON[a].name}{onBreak && <small>{s.why === 'credits' ? 'no credits' : 'break'}</small>}<i><i style={{ transform: `scaleX(${pct / 100})` }} /></i></span>
