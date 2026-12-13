@@ -36,6 +36,8 @@ export interface Frame {
   step: number;
   agents: Record<AgentId, AgentNow>;
   events: string[];
+  // For each event, the asset it is about, or null when it is about nobody's work in particular.
+  refs: (string | null)[];
   moves: Move[];
   // The assets at the sign-off desk, in the order they arrived.
   desk: string[];
@@ -94,7 +96,8 @@ export function simulateDay(plan: WorkPlan, credits: number, opts: { reject?: Re
   const end = (outcome: Day['outcome']): Day => ({ frames, assets: jobs.length, outcome, atDesk: desk.length, sentBack, outOfCredits: AGENT_IDS.filter(a => left[a] <= 0 && queue[a].length > 0), credits: budget, bottleneck });
 
   for (let step = 1; step <= MAX_STEPS; step++) {
-    const events: string[] = [], moves: Move[] = [], now = {} as Record<AgentId, AgentNow>, arriving: [AgentId, number][] = [], next: typeof talks = [], going: typeof talks = [];
+    const events: string[] = [], refs: (string | null)[] = [], moves: Move[] = [], now = {} as Record<AgentId, AgentNow>, arriving: [AgentId, number][] = [], next: typeof talks = [], going: typeof talks = [];
+    const say = (text: string, assetId: string | null = null) => { events.push(text); refs.push(assetId); };
     // What the people at the sign-off desk sent back after the step before this one.
     for (const s of sendBacks) {
       if (s.step !== step - 1) continue;
@@ -105,14 +108,14 @@ export function simulateDay(plan: WorkPlan, credits: number, opts: { reject?: Re
       sentBack++;
       queue[job.owner].push(i);
       moves.push({ from: 'people', to: job.owner, assetId: job.id, asset: job.title, back: true });
-      events.push(`You sent “${job.title}” back to ${PERSON[job.owner].name} from the sign-off desk.`);
+      say(`You sent “${job.title}” back to ${PERSON[job.owner].name} from the sign-off desk.`, job.id);
     }
     if (!meeting && !half && talks.length === 0 && desk.length >= Math.ceil(jobs.length / 2) && desk.length < jobs.length) { half = true; meeting = { left: MEET_STEPS, topic: MEETINGS.half }; }
     if (meeting) {
-      if (meeting.left === MEET_STEPS) events.push(`The team met in the meeting room. ${meeting.topic}.`);
+      if (meeting.left === MEET_STEPS) say(`The team met in the meeting room. ${meeting.topic}.`);
       for (const a of AGENT_IDS) now[a] = { doing: 'meeting', verb: meeting.topic, credits: left[a], waiting: queue[a].length, finished: finished[a] };
       if (--meeting.left === 0) meeting = null;
-      frames.push({ step, agents: now, events, moves, desk, spent });
+      frames.push({ step, agents: now, events, refs, moves, desk, spent });
       continue;
     }
     const busy = new Set<AgentId>();
@@ -131,18 +134,18 @@ export function simulateDay(plan: WorkPlan, credits: number, opts: { reject?: Re
         idle[a]++;
         if (idle[a] <= PATIENCE) { now[a] = { doing: 'waiting', credits: 0, waiting: 0, finished: 0 }; was[a] = 'waiting'; continue; }
         now[a] = { doing: 'break', why: 'idle', credits: 0, waiting: 0, finished: 0 };
-        if (was[a] !== 'break') events.push(`${PERSON[a].name} has nothing waiting and went to the break area.`);
+        if (was[a] !== 'break') say(`${PERSON[a].name} has nothing waiting and went to the break area.`);
         was[a] = 'break';
         continue;
       }
       idle[a] = 0;
       if (left[a] <= 0) {
         now[a] = { doing: 'break', why: 'credits', assetId: jobs[q[0]].id, asset: jobs[q[0]].title, credits: 0, waiting: 0, finished: 0 };
-        if (was[a] !== 'credits') events.push(`${PERSON[a].name} ran out of credits with ${q.length} waiting, and went to the break area.`);
+        if (was[a] !== 'credits') say(`${PERSON[a].name} ran out of credits with ${q.length} waiting, and went to the break area.`);
         was[a] = 'credits';
         continue;
       }
-      if (was[a] === 'break' || was[a] === 'credits') events.push(`${PERSON[a].name} is back at the desk.`);
+      if (was[a] === 'break' || was[a] === 'credits') say(`${PERSON[a].name} is back at the desk.`);
       was[a] = 'working';
       const job = jobs[q[0]], stage = job.stages[job.at];
       now[a] = { doing: 'working', assetId: job.id, asset: job.title, verb: stage.verb, credits: 0, waiting: 0, finished: 0 };
@@ -159,7 +162,7 @@ export function simulateDay(plan: WorkPlan, credits: number, opts: { reject?: Re
         const o = job.owner, free = o !== a && queue[o].length === 0 && !busy.has(o) && !next.some(t => t.to === o || t.from === o || t.from === a) && !arriving.some(([to]) => to === o);
         if (free) next.push({ from: a, to: o, job: i, left: TALK_STEPS }); else arriving.push([o, i]);
         moves.push({ from: a, to: job.owner, assetId: job.id, asset: job.title, back: true });
-        events.push(`${PERSON[a].name} sent “${job.title}” back to ${PERSON[job.owner].name}: it does not meet its standard yet.`);
+        say(`${PERSON[a].name} sent “${job.title}” back to ${PERSON[job.owner].name}: it does not meet its standard yet.`, job.id);
         continue;
       }
       job.at++;
@@ -167,12 +170,12 @@ export function simulateDay(plan: WorkPlan, credits: number, opts: { reject?: Re
       if (!after) {
         desk = [...desk, job.id];
         moves.push({ from: a, to: 'people', assetId: job.id, asset: job.title, back: false });
-        events.push(`${PERSON[a].name} ${stage.done} “${job.title}”. It is at the sign-off desk, waiting for people.`);
+        say(`${PERSON[a].name} ${stage.done} “${job.title}”. It is at the sign-off desk, waiting for people.`, job.id);
         continue;
       }
       job.left = after.units;
       moves.push({ from: a, to: after.agent, assetId: job.id, asset: job.title, back: false });
-      events.push(`${PERSON[a].name} ${stage.done} “${job.title}” and passed it to ${PERSON[after.agent].name}.`);
+      say(`${PERSON[a].name} ${stage.done} “${job.title}” and passed it to ${PERSON[after.agent].name}.`, job.id);
       arriving.push([after.agent, i]);
     }
     for (const [to, i] of arriving) queue[to].push(i);
@@ -182,7 +185,7 @@ export function simulateDay(plan: WorkPlan, credits: number, opts: { reject?: Re
       now[a].credits = left[a]; now[a].waiting = queue[a].length; now[a].finished = finished[a];
       if (queue[a].length > (bottleneck?.waiting ?? 1) && a !== 'producer') bottleneck = { agent: a, waiting: queue[a].length };
     }
-    frames.push({ step, agents: now, events, moves, desk, spent });
+    frames.push({ step, agents: now, events, refs, moves, desk, spent });
     if (step <= lastDecision) continue;
     if (desk.length === jobs.length) return end('finished');
     if (!moved && talks.length === 0) break;

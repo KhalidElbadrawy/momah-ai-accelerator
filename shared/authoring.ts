@@ -164,6 +164,23 @@ export function workPlan(init: Initiative, standards: StandardsRecord, adoption:
   return { assets, byAgent, byMode: [...modes].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)), learnerMinutes: assets.reduce((s, a) => s + a.learnerMinutes, 0), openPoints: [...new Set(open)] };
 }
 
+// The work plan as it is read on the page: by journey, then by where in the journey the asset sits,
+// so the journey is named once and not on every row.
+export interface PlanJourney { journeyId: string; journey: string; count: number; groups: { name: string; assets: PlanAsset[] }[] }
+export const groupOf = (a: PlanAsset): string => a.kind === 'support' ? a.where.split(' · ').slice(0, 2).join(' · ') : a.where;
+export function groupPlan(assets: PlanAsset[]): PlanJourney[] {
+  const out: PlanJourney[] = [];
+  for (const a of assets) {
+    let j = out.find(x => x.journeyId === a.journeyId);
+    if (!j) { j = { journeyId: a.journeyId, journey: a.journey, count: 0, groups: [] }; out.push(j); }
+    const name = groupOf(a);
+    let g = j.groups.find(x => x.name === name);
+    if (!g) { g = { name, assets: [] }; j.groups.push(g); }
+    g.assets.push(a); j.count++;
+  }
+  return out;
+}
+
 // The work plan as a file a production team could use today, with or without an engine.
 // The status message a connected authoring engine would send for the floor to show real work in
 // place of this simulation. Nothing sends or receives it in this version: it is the agreed shape.
