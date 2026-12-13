@@ -45,7 +45,8 @@ function Headline() {
 }
 
 export function Home() {
-  const { initiatives, solutions, taxonomyRecord } = useApp();
+  const { initiatives, solutions: allSolutions, taxonomyRecord } = useApp();
+  const solutions = allSolutions.filter(s => !s.data.archived);
   const latest = initiatives[0];
   // The strip under the hero shows the state of the work, and each figure leads to where it is handled.
   const views = initiatives.map(r => viewOf(r, solutions, taxonomyRecord));

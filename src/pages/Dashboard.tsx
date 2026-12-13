@@ -94,7 +94,7 @@ export function Dashboard() {
   const recentId = mostRecent(initiatives)?.id;
   const recent = views.find(v => v.row.id === recentId);
   const listed = filter ? views.filter(v => matchesAttention(attention.get(v.row.id)!, filter)) : views;
-  const groups = [...solutions.map(s => ({ id: s.id, name: s.data.name, mine: listed.filter(v => v.row.data.solutionId === s.id) })),
+  const groups = [...solutions.filter(s => !s.data.archived || views.some(v => v.row.data.solutionId === s.id)).map(s => ({ id: s.id, name: s.data.name, mine: listed.filter(v => v.row.data.solutionId === s.id) })),
     { id: 'none', name: 'Solution no longer in the list', mine: listed.filter(v => !v.solution) }]
     // With a filter on, only the solutions that have a matching initiative are listed.
     .filter(g => g.mine.length || (!filter && g.id !== 'none'));
