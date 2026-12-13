@@ -20,6 +20,39 @@ export const AGENTS: Record<AgentId, { name: string; does: string; receives: str
   localiser: { name: 'Arabic localiser', does: 'Makes every asset work in Arabic.', receives: 'Each finished English asset and the Arabic a person has already confirmed.', produces: 'The Arabic version, for a fluent person to confirm.' },
   reviewer: { name: 'Quality reviewer', does: 'Checks each asset before a person sees it.', receives: 'Each asset and the “Accept” part of its delivery standard.', produces: 'A pass, or a list of what does not meet the standard.' }
 };
+// What each agent is responsible for inside the engine, what it is good at, and where its part ends.
+export const AGENT_ROLE: Record<AgentId, { duties: string[]; skills: string[]; limit: string }> = {
+  producer: {
+    duties: ['Turns the approved design into a work plan: every asset, its owner, its order and its standard.', 'Keeps work moving between desks and spots where it queues up.', 'Tracks what has reached the sign-off desk and what was sent back.'],
+    skills: ['Work planning', 'Sequencing and dependencies', 'Reading a design package', 'Progress tracking'],
+    limit: 'Does not change the design or decide that an asset is good enough.'
+  },
+  writer: {
+    duties: ['Writes storyboards, lesson text and job aids from the objectives and tasks.', 'Writes facilitator and coach guides and the support messages for each persona track.', 'Reworks text the reviewer or a person sends back.'],
+    skills: ['Instructional writing', 'Storyboarding', 'Plain language', 'Writing for the workflow'],
+    limit: 'Does not invent content the design does not ask for, or confirm accuracy: a subject expert does.'
+  },
+  assessor: {
+    duties: ['Builds simulations and scenario assessments from the practice scenarios.', 'Writes questions and scoring guides against the rubrics.', 'Keeps every test tied to an objective and its pass threshold.'],
+    skills: ['Assessment design', 'Scenario and simulation design', 'Rubric-based scoring', 'Question writing'],
+    limit: 'Does not set rubrics or pass thresholds: the capability owner approves them.'
+  },
+  media: {
+    duties: ['Produces video, visuals and short clips from the storyboards.', 'Records narration from the approved scripts.', 'Keeps media to the delivery standard for its learning mode.'],
+    skills: ['Video production', 'Visual design', 'Narration and audio', 'Accessible media'],
+    limit: 'Does not change a script or publish anything to a learning platform.'
+  },
+  localiser: {
+    duties: ['Makes the Arabic version of every finished asset.', 'Reuses Arabic a person has already confirmed, word for word.', 'Updates the Arabic when an asset is reworked.'],
+    skills: ['Arabic localisation', 'Terminology consistency', 'Right-to-left layout', 'Tone for a government audience'],
+    limit: 'Does not confirm its own Arabic: a fluent Arabic reviewer does.'
+  },
+  reviewer: {
+    duties: ['Checks each asset against the “Accept” part of its delivery standard.', 'Passes it, or sends it back to its builder with what does not meet the standard.', 'Checks reworked assets again before people see them.'],
+    skills: ['Quality review', 'Reading delivery standards', 'Accessibility checks', 'Clear, specific feedback'],
+    limit: 'Does not sign anything off: people decide at the sign-off desk.'
+  }
+};
 // What stays with people, whatever the engine does.
 export const HUMAN_CHECKS = [
   { who: 'Subject expert', what: 'Confirms each asset is accurate against the current version of the solution.' },

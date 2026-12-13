@@ -3,7 +3,7 @@ import type { Initiative } from '../shared/model.ts';
 import { DEFAULT_ADOPTION } from '../shared/adoption.ts';
 import { permitLicensingInitiative } from '../shared/seed/permitLicensing.ts';
 import { startingStandards } from '../shared/standards.ts';
-import { AGENT_IDS, AGENT_TOPICS, PERSON, agentAnswer, agentBrief, productionBrief, workPlan } from '../shared/authoring.ts';
+import { AGENT_IDS, AGENT_ROLE, AGENT_TOPICS, PERSON, agentAnswer, agentBrief, productionBrief, workPlan } from '../shared/authoring.ts';
 
 const seed = (): Initiative => structuredClone(permitLicensingInitiative());
 const plan = (i: Initiative) => workPlan(i, startingStandards(), DEFAULT_ADOPTION);
@@ -79,5 +79,15 @@ describe('authoring engine team conversations', () => {
   it('says there is nothing to do when the design has no journey', () => {
     const i = seed(); i.journeys = [];
     for (const a of AGENT_IDS) expect(agentAnswer(i, std, DEFAULT_ADOPTION, a, 'work')).toMatch(/nothing for me to do yet/);
+  });
+});
+
+describe('what each agent is responsible for', () => {
+  it('gives every agent responsibilities, skills and a limit that leaves decisions with people', () => {
+    for (const a of AGENT_IDS) {
+      expect(AGENT_ROLE[a].duties.length).toBeGreaterThanOrEqual(3);
+      expect(AGENT_ROLE[a].skills.length).toBeGreaterThanOrEqual(3);
+      expect(AGENT_ROLE[a].limit).toMatch(/^Does not /);
+    }
   });
 });

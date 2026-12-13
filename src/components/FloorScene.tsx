@@ -55,7 +55,7 @@ function Plant({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
   );
 }
 
-function Desk({ a, on }: { a: AgentId; on: boolean }) {
+function Desk({ a, on }: { a: AgentId; on: Screen }) {
   const [x, y] = DESK[a];
   return (
     <g transform={`translate(${x} ${y})`}>
@@ -67,13 +67,14 @@ function Desk({ a, on }: { a: AgentId; on: boolean }) {
       <g transform="translate(0 16)"><ellipse cx="0" cy="150" rx="32" ry="9" fill="#0000001f" />
         <path d="M0 132v16M-24 150l24-6 24 6M-15 157l15-13 15 13" stroke="#4b5754" strokeWidth="4" strokeLinecap="round" fill="none" />
         <ellipse cx="0" cy="124" rx="34" ry="18" fill="#6f9a2a" /><ellipse cx="0" cy="121" rx="34" ry="18" fill="#88b925" /></g>
-      {/* Screen: dark until this person is working. */}
+      {/* Screen: off when nobody is at the desk, on when someone sits there, and writing while they work. */}
       <rect x="-8" y="6" width="16" height="12" rx="2" fill="#5d6966" /><rect x="-24" y="16" width="48" height="6" rx="3" fill="#74807d" />
-      <g className={`scr${on ? ' on' : ''}`}>
+      <g className={`scr${on === 'off' ? '' : ' on'}${on === 'busy' ? ' busy' : ''}`}>
         <rect className="scr-glow" x="-58" y="-64" width="116" height="84" rx="14" />
         <rect x="-50" y="-56" width="100" height="66" rx="7" fill="#243432" />
         <rect className="scr-face" x="-45" y="-51" width="90" height="56" rx="4" />
-        <g className="scr-lines"><rect x="-38" y="-44" width="34" height="5" rx="2.5" /><rect x="-38" y="-34" width="70" height="4" rx="2" /><rect x="-38" y="-25" width="56" height="4" rx="2" /><rect x="-38" y="-16" width="64" height="4" rx="2" /><rect x="-38" y="-7" width="40" height="4" rx="2" /></g>
+        <g className="scr-ui"><rect x="-45" y="-51" width="90" height="9" rx="4" /><circle cx="-39" cy="-46.5" r="1.8" /><circle cx="-33" cy="-46.5" r="1.8" /><rect x="-45" y="-42" width="20" height="47" /><rect x="-41" y="-37" width="12" height="3" rx="1.5" /><rect x="-41" y="-30" width="12" height="3" rx="1.5" /><rect x="-41" y="-23" width="9" height="3" rx="1.5" /></g>
+        <g className="scr-lines" transform="translate(22 6) scale(.72)"><rect x="-38" y="-44" width="34" height="5" rx="2.5" /><rect x="-38" y="-34" width="70" height="4" rx="2" /><rect x="-38" y="-25" width="56" height="4" rx="2" /><rect x="-38" y="-16" width="64" height="4" rx="2" /><rect x="-38" y="-7" width="40" height="4" rx="2" /><rect className="scr-caret" x="-2" y="-5" width="3" height="7" /></g>
         <circle className="scr-dot" cx="0" cy="-23" r="3" />
       </g>
       <rect x="-30" y="36" width="60" height="16" rx="4" fill="#f7f8f6" stroke="#cfd5d1" strokeWidth="1.5" /><path d="M-24 41h48M-24 46h48" stroke="#d9dedb" strokeWidth="2" strokeDasharray="5 3" />
@@ -84,7 +85,8 @@ function Desk({ a, on }: { a: AgentId; on: boolean }) {
 }
 
 /** The room: walls, windows, desks, lounge and handover table. Screens light up for whoever is working. */
-export function FloorRoom({ working, meeting }: { working: Partial<Record<AgentId, boolean>>; meeting: boolean }) {
+export type Screen = 'off' | 'idle' | 'busy';
+export function FloorRoom({ screens, meeting }: { screens: Record<AgentId, Screen>; meeting: boolean }) {
   const planks = Array.from({ length: 12 }, (_, i) => 200 + i * 60);
   return (
     <svg className="floor-room" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true" focusable="false">
@@ -127,7 +129,7 @@ export function FloorRoom({ working, meeting }: { working: Partial<Record<AgentI
       <g transform="translate(590 96)"><circle r="26" fill="#f4f7f3" stroke="#0a2c2b" strokeWidth="4" /><path d="M0 0V-15M0 0l11 6" stroke={INK} strokeWidth="3.5" strokeLinecap="round" /></g>
       <Plant x={44} y={236} s={1.15} /><Plant x={968} y={236} /><Plant x={1556} y={250} s={1.1} /><Plant x={52} y={840} s={1.25} />
       <g><rect x="56" y="468" width="74" height="40" rx="6" fill="#f4f1ea" stroke="#d6d0c2" strokeWidth="2" /><rect x="66" y="476" width="54" height="12" rx="2" fill="#2c3b39" /><rect x="70" y="492" width="46" height="10" rx="2" fill="#fff" stroke="#cfd5d1" /></g>
-      {(Object.keys(DESK) as AgentId[]).map(a => <Desk key={a} a={a} on={!!working[a]} />)}
+      {(Object.keys(DESK) as AgentId[]).map(a => <Desk key={a} a={a} on={screens[a]} />)}
     </svg>
   );
 }

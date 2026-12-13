@@ -687,7 +687,11 @@ details.std[open] > summary { margin-block-end: var(--s-4); }
 .scr-lines rect { fill: #0f6b68; opacity: 0; transform-box: fill-box; transform-origin: left center; }
 .scr-lines rect:first-child { fill: #6f9a2a; }
 .scr-dot { fill: #3d5c58; }
-.scr.on .scr-glow { opacity: .55; } .scr.on .scr-face { fill: #f3fff6; } .scr.on .scr-lines rect { opacity: 1; } .scr.on .scr-dot { opacity: 0; }
+.scr-ui { opacity: 0; transition: opacity .4s ease; } .scr-ui rect:first-child { fill: #0f6b68; } .scr-ui circle { fill: #b6f36a; } .scr-ui rect:nth-of-type(2) { fill: #dcefe4; } .scr-ui rect:nth-of-type(n+3) { fill: #9fcbc6; }
+.scr-caret { fill: #0f6b68; opacity: 0; }
+.scr.on .scr-glow { opacity: .3; } .scr.on .scr-face { fill: #f3fff6; } .scr.on .scr-ui { opacity: 1; } .scr.on .scr-lines rect { opacity: .45; } .scr.on .scr-dot { opacity: 0; }
+.scr.busy .scr-glow { opacity: .6; } .scr.busy .scr-lines rect { opacity: 1; }
+@keyframes scr-blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
 @keyframes p-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.8px); } }
 @keyframes p-step { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
 @keyframes p-swing { 0%, 100% { transform: rotate(-27deg); } 50% { transform: rotate(27deg); } }
@@ -718,10 +722,20 @@ details.std[open] > summary { margin-block-end: var(--s-4); }
   .tok.speaks .p-head, .tok.replies .p-head { transform-origin: 30px 33px; animation: p-nod 1.1s ease-in-out infinite; }
   .tok.replies .p-head { animation-delay: .5s; }
   .tok.speaks .view-side .arm.l { transform-origin: 30px 39px; animation: p-point 2.4s ease-in-out infinite; }
-  .scr.on .scr-lines rect { animation: scr-write 2.6s ease-out infinite; }
-  .scr.on .scr-lines rect:nth-child(2) { animation-delay: .35s; } .scr.on .scr-lines rect:nth-child(3) { animation-delay: .7s; } .scr.on .scr-lines rect:nth-child(4) { animation-delay: 1.05s; } .scr.on .scr-lines rect:nth-child(5) { animation-delay: 1.4s; }
+  .floor.is-playing .scr.busy .scr-lines rect:not(.scr-caret) { animation: scr-write 3.2s ease-out infinite; }
+  .floor.is-playing .scr.busy .scr-lines rect:nth-child(2) { animation-delay: .4s; } .floor.is-playing .scr.busy .scr-lines rect:nth-child(3) { animation-delay: .8s; } .floor.is-playing .scr.busy .scr-lines rect:nth-child(4) { animation-delay: 1.2s; } .floor.is-playing .scr.busy .scr-lines rect:nth-child(5) { animation-delay: 1.6s; }
+  .scr.on .scr-lines .scr-caret { opacity: 1; animation: scr-blink 1.1s steps(1) infinite; }
   .floor-room .leafs { transform-box: fill-box; transform-origin: 50% 100%; animation: leaf-sway 5s ease-in-out infinite; }
 }
 .tok-say.meet em { white-space: normal; }
 .tok.is-meeting.is-seated .tok-say { bottom: calc(100% + 4px); }
 @media (prefers-reduced-motion: no-preference) { .tok.is-meeting:not(.is-moving) .p-head { transform-origin: 30px 33px; animation: p-look 5.5s ease-in-out infinite; animation-delay: var(--d, 0s); } }
+.talk-role { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--s-5); padding: var(--s-4) var(--s-5); border-radius: var(--r-lg); background: var(--surface); border: 1px solid var(--border); }
+.talk-role > div { display: flex; flex-direction: column; gap: var(--s-2); min-width: 0; }
+.talk-role h3 { margin: 0; font: 600 13px/18px var(--font); color: var(--text-primary); }
+.talk-duties { list-style: disc; margin: 0; padding-inline-start: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 20px; color: var(--text-secondary); }
+.talk-skills { list-style: none; margin: 0 0 var(--s-1); padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.talk-skills li { font: 500 12px/18px var(--font); padding: 2px 10px; border-radius: 999px; background: var(--primary-50); color: var(--primary-700); border: 1px solid var(--primary-200); }
+.talk-limit { display: flex; gap: var(--s-2); align-items: start; margin: 0; font-size: 13px; line-height: 18px; color: var(--text-secondary); }
+.talk-limit .icon { width: 16px; height: 16px; flex: none; margin-block-start: 1px; color: var(--momah-teal); }
+@media (max-width: 900px) { .talk-role { grid-template-columns: 1fr; gap: var(--s-3); } }

@@ -157,7 +157,9 @@ const unfold = async (page, sel) => { const b = page.locator(sel).first(); await
     await floor.locator('.floor-feed-spec summary').click();
     ok(await floor.getByText(/"kind": "momah.agent-status"/).first().isVisible() && /engine not connected/i.test(await floor.locator('.floor-board').innerText()), 'the floor says no engine is connected and shows the status message one would send');
     await floor.getByRole('button', { name: /^Sara, Assessment designer/ }).click();
-    await page.getByRole('dialog', { name: /At Sara/ }).waitFor();
+    const sara = page.getByRole('dialog', { name: /At Sara/ });
+    await sara.waitFor();
+    ok(await sara.getByRole('heading', { name: 'Responsibilities in the engine' }).isVisible() && await sara.getByText('Assessment design', { exact: true }).isVisible() && await sara.getByText(/Does not set rubrics or pass thresholds/).isVisible(), 'selecting an agent shows its responsibilities, its skills and where its part ends');
     await page.keyboard.press('Escape');
     await page.getByRole('dialog').waitFor({ state: 'detached' });
     ok(true, 'selecting someone on the floor opens a conversation with them');

@@ -11,9 +11,9 @@ export const REJECT_RULES = [0, 5, 3] as const;
 export type RejectRule = typeof REJECT_RULES[number];
 const MAX_STEPS = 1200;
 
-// An agent with nothing waiting stays at the desk for a couple of steps before taking a break.
+// An agent with nothing waiting stays at the desk for a good while before taking a break.
 export type Doing = 'working' | 'waiting' | 'chatting' | 'meeting' | 'break';
-const PATIENCE = 2;
+const PATIENCE = 6;
 // How many steps two people spend at the table talking through work that was sent back.
 const TALK_STEPS = 2;
 // The whole team meets to align when the day starts and again when half the work has reached the sign-off desk.

@@ -13,7 +13,7 @@ import { teamImage } from '../media.ts';
 import { LiveFloor } from '../components/LiveFloor.tsx';
 import { download } from './Manifest.tsx';
 import { minutes } from '../../shared/names.ts';
-import { AGENTS, AGENT_IDS, AGENT_TOPICS, CONCEPT_NOTE, ENGINE_FLOW, HUMAN_CHECKS, MAX_AGENT_QUESTION, PERSON, TOPIC_QUESTIONS, productionBrief, workPlan, type AgentId, type AgentTopic, type WorkPlan } from '../../shared/authoring.ts';
+import { AGENT_ROLE, AGENTS, AGENT_IDS, AGENT_TOPICS, CONCEPT_NOTE, ENGINE_FLOW, HUMAN_CHECKS, MAX_AGENT_QUESTION, PERSON, TOPIC_QUESTIONS, productionBrief, workPlan, type AgentId, type AgentTopic, type WorkPlan } from '../../shared/authoring.ts';
 
 const ICON: Record<AgentId, IconName> = { producer: 'route', writer: 'edit', assessor: 'target', media: 'play', localiser: 'book', reviewer: 'shield' };
 interface Turn { from: 'you' | 'agent'; text: string; source?: 'ai' | 'rules'; note?: string; failed?: boolean }
@@ -223,6 +223,17 @@ function DeskTalk({ initiativeId, plan, desk, onDesk, threads, setThreads }: { i
           </nav>
         </aside>
         <div className="talk-main">
+          <section className="talk-role" aria-label={`${person.name}’s responsibilities and skills in the engine`}>
+            <div>
+              <h3>Responsibilities in the engine</h3>
+              <ul className="talk-duties">{AGENT_ROLE[a].duties.map(d => <li key={d}>{d}</li>)}</ul>
+            </div>
+            <div>
+              <h3>Skills</h3>
+              <ul className="talk-skills">{AGENT_ROLE[a].skills.map(k => <li key={k}>{k}</li>)}</ul>
+              <p className="talk-limit"><Icon name="shield" /><span>{AGENT_ROLE[a].limit}</span></p>
+            </div>
+          </section>
           <p className="talk-note"><Icon name="info" /> Concept preview. {person.name} is not running: the answers describe what this agent would do, worked out from your design.</p>
           <div className="talk-log" role="log" aria-live="polite" aria-label={`Conversation with ${person.name}`}>
             <div className="bubble agent"><span className="bubble-who">{person.name}</span><p>{person.hello}</p></div>

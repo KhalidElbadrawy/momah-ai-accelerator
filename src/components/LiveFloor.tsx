@@ -7,7 +7,7 @@ import { useReducedMotion } from 'motion/react';
 import { Icon } from './Icon.tsx';
 import { Select } from './Form.tsx';
 import { teamImage } from '../media.ts';
-import { ChairBack, DESK, FloorPerson, FloorRoom, LOUNGE, MEETING, MEETING_MID, SIGN, TABLE, facingOf, pileAt, route, seat, type Facing, type Pose, type Spot, type XY } from './FloorScene.tsx';
+import { ChairBack, DESK, FloorPerson, FloorRoom, LOUNGE, MEETING, MEETING_MID, SIGN, TABLE, facingOf, pileAt, route, seat, type Facing, type Pose, type Screen, type Spot, type XY } from './FloorScene.tsx';
 import { AGENTS, AGENT_IDS, HUMAN_CHECKS, PERSON, type AgentId, type WorkPlan } from '../../shared/authoring.ts';
 import { CREDITS, FLOOR_NOTE, STATUS_FIELDS, dayVerdict, frameStatuses, simulateDay, type AgentNow, type Frame, type RejectRule, type SendBack } from '../../shared/floor.ts';
 
@@ -143,7 +143,7 @@ export function LiveFloor({ plan, onTalk }: { plan: WorkPlan; onTalk: (a: AgentI
       <p className="floor-note"><Icon name="info" /><span><b>Simulation.</b> {FLOOR_NOTE.replace('A simulation, not live work. ', '')}</span></p>
       <div className="floor-scroll" tabIndex={0} role="group" aria-label="The office floor. Scroll sideways to see all of it.">
         <div className={`floor${playing ? ' is-playing' : ''}`} ref={scene}>
-          <FloorRoom working={Object.fromEntries(AGENT_IDS.map(a => [a, started && now(a).doing === 'working' && body[a].pose === 'seat' && !body[a].moving]))} meeting={started && AGENT_IDS.some(a => now(a).doing === 'meeting' && !body[a].moving)} />
+          <FloorRoom screens={Object.fromEntries(AGENT_IDS.map(a => [a, body[a].pose !== 'seat' || body[a].moving || body[a].p[0] !== DESK[a][0] ? 'off' : started && now(a).doing === 'working' ? 'busy' : 'idle'])) as Record<AgentId, Screen>} meeting={started && AGENT_IDS.some(a => now(a).doing === 'meeting' && !body[a].moving)} />
           <div className="floor-board" aria-hidden="true">
             <span className="board-top"><i /> Engine not connected · simulated day</span>
             <dl>
