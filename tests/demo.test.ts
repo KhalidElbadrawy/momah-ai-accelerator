@@ -2,7 +2,8 @@
 // saved five-domain framework is brought up to seven, and how the demonstration set is reset.
 import { describe, expect, it } from 'vitest';
 import type { AddressInfo } from 'node:net';
-import { DEMO_INITIATIVE_ID, DEMO_LIVE_IMPACT, PERMIT_SOLUTION, permitLicensingInitiative } from '../shared/seed/permitLicensing.ts';
+import { DEMO_INITIATIVE_ID, DEMO_LIVE_IMPACT, OFFICER_ARABIC, PERMIT_SOLUTION, permitLicensingInitiative } from '../shared/seed/permitLicensing.ts';
+import { arabicCount, arabicSlots, arabicState, confirmedArabic } from '../shared/assist.ts';
 import { demoInitiatives, demoSolutions } from '../shared/seed/demo.ts';
 import { CITIZEN_ENQUIRY_INITIATIVE_ID, INSPECTION_TRIAGE_INITIATIVE_ID } from '../shared/seed/portfolio.ts';
 import { architecture } from '../shared/rules/architecture.ts';
@@ -264,5 +265,31 @@ describe('resetting the demonstration set', () => {
       expect(refused.status).toBe(409);
       expect(await refused.json()).toEqual({ error: 'demo_parked' });
     } finally { shown.app.close(); parked.app.close(); await store.close(); }
+  });
+});
+
+describe('DM7: the Officer journey in Arabic', () => {
+  const j = permitLicensingInitiative().journeys.find(x => x.id === 'j-officer')!;
+  const slots = arabicSlots(j);
+  it('every line a learner reads is filled, confirmed by a person, and matches its current English', () => {
+    expect(slots.length).toBe(48);
+    for (const s of slots) {
+      const a = j.arabic?.[s.key];
+      expect(a, s.key).toBeDefined();
+      expect(a!.en, s.key).toBe(s.en);
+      expect(a!.confirmed, s.key).toBe(true);
+      expect(a!.source, s.key).toBe('person');
+      expect(a!.ar.trim().length, s.key).toBeGreaterThan(0);
+      expect(/[\u0600-\u06FF]/.test(a!.ar), s.key).toBe(true);
+      expect(/[A-Za-z]/.test(a!.ar), s.key).toBe(false);
+      expect(arabicState(j, s), s.key).toBe('confirmed');
+    }
+    expect(arabicCount(j)).toEqual({ total: 48, missing: 0, draft: 0, stale: 0, confirmed: 48 });
+    expect(Object.keys(confirmedArabic(j)).sort()).toEqual(slots.map(s => s.key).sort());
+  });
+  it('holds no Arabic for text that does not exist, and uses the agreed name for the agent', () => {
+    expect(Object.keys(j.arabic!).sort()).toEqual(slots.map(s => s.key).sort());
+    expect(new Set(OFFICER_ARABIC.map(x => x[0])).size).toBe(OFFICER_ARABIC.length);
+    for (const key of ['title', 'welcome', 'm:ms-understand:narration']) expect(j.arabic![key].ar).toContain('الوكيل الذكي للتراخيص والتصاريح');
   });
 });

@@ -1,7 +1,7 @@
 // The learner preview. It walks a journey the way a learner would, from a simulated state: which
 // items are done, which assessments were passed, and whether prior proficiency meets a target.
 // Nothing here is a real record; the preview exists to test the design.
-import type { DapCoverage, Journey, JourneyNode } from '../model.ts';
+import type { DapCoverage, Initiative, Journey, JourneyNode, Scenario } from '../model.ts';
 import { dapBlocked, journeyNodeOrder } from './graph.ts';
 
 export interface SimState {
@@ -18,6 +18,8 @@ export interface NodeView {
   // Why it is locked or blocked, in words.
   reason: string;
   waitingOn: string[];
+  // The same items by id, so the screen can link to them.
+  waitingIds: string[];
   // For a blocked item: the item shown to the learner in its place.
   fallbackId: string | null;
   // Opened early by a branch (for example a fast track).
@@ -57,16 +59,21 @@ export function simulate(j: Journey, dap: DapCoverage[], s: SimState): Preview {
     while (stack.length) { const id = stack.pop()!; if (seen.has(id)) continue; seen.add(id); stack.push(...(next.get(id) ?? [])); }
     return seen;
   };
+  const order = journeyNodeOrder(j).filter(id => byId.has(id));
+  // An optional item counts as stepped over when it leads to the branch's end, or when it follows
+  // the branch's start and sits before its end on the path.
+  const at = new Map(order.map((id, n) => [id, n]));
   const bypassed = new Set<string>();
   for (const b of branches) for (const id of reach(b.from)) {
-    if (id !== b.to && reach(id).has(b.to) && !byId.get(id)!.mandatory) bypassed.add(id);
+    if (id === b.to || byId.get(id)!.mandatory) continue;
+    const between = at.has(id) && at.has(b.to) && at.get(id)! < at.get(b.to)!;
+    if (reach(id).has(b.to) || between) bypassed.add(id);
   }
 
-  const order = journeyNodeOrder(j).filter(id => byId.has(id));
   const views = new Map<string, NodeView>();
   for (const id of order) {
     const node = byId.get(id)!;
-    const base = { node, waitingOn: [] as string[], fallbackId: null as string | null, viaBranch: false };
+    const base = { node, waitingOn: [] as string[], waitingIds: [] as string[], fallbackId: null as string | null, viaBranch: false };
     if (done.has(id)) { views.set(id, { ...base, status: 'done', reason: '' }); continue; }
     if (blocked.has(id)) {
       const fb = node.fallbackNodeId && byId.has(node.fallbackNodeId) ? node.fallbackNodeId : null;
@@ -77,7 +84,7 @@ export function simulate(j: Journey, dap: DapCoverage[], s: SimState): Preview {
     if (opened.has(id)) { views.set(id, { ...base, status: 'available', reason: '', viaBranch: waiting.length > 0 }); continue; }
     if (waiting.length) {
       const names = waiting.map(e => byId.get(e.from)!.title);
-      views.set(id, { ...base, status: 'locked', waitingOn: names, reason: `Opens after: ${names.join(', ')}.` });
+      views.set(id, { ...base, status: 'locked', waitingOn: names, waitingIds: waiting.map(e => e.from), reason: `Opens after: ${names.join(', ')}.` });
       continue;
     }
     views.set(id, { ...base, status: bypassed.has(id) ? 'bypassed' : 'available', reason: bypassed.has(id) ? 'Optional on the fast track: prior proficiency already meets the target.' : '' });
@@ -90,4 +97,24 @@ export function simulate(j: Journey, dap: DapCoverage[], s: SimState): Preview {
     complete: mandatory.length > 0 && mandatoryDone === mandatory.length,
     next: order.find(id => views.get(id)!.status === 'available') ?? null
   };
+}
+
+// ---- Designer notes ----
+// An open decision written into learner text, such as "pass mark [to be set with MoMAH]", is a note
+// for the design team. The learner preview shows the text without it and the note beside it, marked.
+const NOTE = /\s*\[\s*((?:to be |tbd|tbc|todo|to do|to confirm|to decide|to agree|placeholder|pending|awaiting|open decision|not (?:yet )?(?:set|agreed|decided|written|confirmed))[^\]]*)\]/gi;
+export function splitDesignNotes(s: string | undefined | null): { text: string; notes: string[] } {
+  const notes: string[] = [];
+  const text = (s ?? '').replace(NOTE, (_m, note: string) => { notes.push(note.trim()); return ''; })
+    .replace(/\s+([.,;:!?])/g, '$1').replace(/\s{2,}/g, ' ').trim();
+  return { text, notes };
+}
+
+// ---- A sample of the activity ----
+// A written practice scenario belongs to an objective. It is shown on the practice items that build
+// that objective, so the item page shows something of the activity itself.
+export function samplesFor(init: Pick<Initiative, 'activities' | 'scenarios'>, node: JourneyNode): Scenario[] {
+  if (node.kind !== 'practice') return [];
+  const a = init.activities.find(x => x.id === node.activityId);
+  return a ? (init.scenarios ?? []).filter(sc => a.objectiveIds.includes(sc.objectiveId)) : [];
 }
