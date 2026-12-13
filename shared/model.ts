@@ -78,6 +78,8 @@ export interface Solution {
   synthetic: boolean;
   // Part of the guided demonstration. Loaded and reset as a set; never mixed with real work.
   demo?: boolean;
+  // Retired from the list of solutions and from "Start an initiative". Its initiatives are kept.
+  archived?: boolean;
   userTypes?: UserType[];
   roles?: SolutionRole[];
 }
