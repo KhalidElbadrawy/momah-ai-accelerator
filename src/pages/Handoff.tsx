@@ -250,7 +250,7 @@ export function PackagesPage() {
   return (
     <Ready>
       <div className="wrap page pkg">
-        <div className="page-head"><div><h1 className="heading-xl">Design packages</h1><p className="muted">Every handoff package that has been generated, under its initiative, with the latest version first. A package is generated in an initiative's Handoff tab.</p></div></div>
+        <div className="page-head"><div><h1 className="heading-xl">Packages</h1><p className="muted">Every handoff package that has been generated, under its initiative, with the latest version first. A package is generated in an initiative's Handoff tab.</p></div></div>
         {groups.length === 0 ? (
           <section className="stack-sm" aria-labelledby="pkg-none">
             <div className="state"><Icon name="file" /><h2 className="heading-sm" id="pkg-none">No package has been generated</h2>

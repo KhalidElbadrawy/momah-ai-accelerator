@@ -24,10 +24,10 @@ export interface DapReadiness {
 }
 
 export function dapReadiness(c: DapCoverage | undefined): DapReadiness {
-  if (!c) return { deliveryReady: false, display: 'proposed', reason: 'No DAP coverage record exists for this task.' };
+  if (!c) return { deliveryReady: false, display: 'proposed', reason: 'No on-screen guidance record exists for this task.' };
   switch (c.state) {
     case 'notAssessed':
-      return { deliveryReady: false, display: 'proposed', reason: 'DAP coverage for this task has not been assessed.' };
+      return { deliveryReady: false, display: 'proposed', reason: 'On-screen guidance for this task has not been assessed.' };
     case 'unavailable':
       return { deliveryReady: false, display: 'blocked', reason: 'No DAP overlay is available for this task.' };
     case 'planned':

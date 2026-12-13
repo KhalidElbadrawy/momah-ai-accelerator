@@ -884,7 +884,7 @@ function NodeEditor({ node, journey, init, change, onDelete, taxonomy }: { node:
       <section className="editor-section">
         <h3 className="label">On-screen guidance</h3>
         <Select label="Needs on-screen guidance on" value={node.dapCoverageId ?? ''} onChange={v => set(n => { n.dapCoverageId = v || null; if (!v) n.fallbackNodeId = null; })}
-          options={[['', 'No DAP dependency'], ...init.dap.map(c => [c.id, init.tasks.find(t => t.id === c.taskId)?.name ?? c.taskId] as const)]}
+          options={[['', 'No on-screen guidance needed'], ...init.dap.map(c => [c.id, init.tasks.find(t => t.id === c.taskId)?.name ?? c.taskId] as const)]}
           hint="Guided walkthroughs and in-workflow practice depend on an overlay being validated for the exact task." />
         {node.dapCoverageId && (
           <>
