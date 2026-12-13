@@ -25,6 +25,72 @@ const ROLES = [
   { id: 'director', name: 'Director of Licensing Services', type: 'ut-decision-maker', people: 5, cohort: 'Directors of licensing services' }
 ] as const;
 
+// Arabic for the Licensing Officer's journey: [key, the English it stands for, the Arabic].
+// Terms kept the same throughout: الوكيل الذكي للتراخيص والتصاريح (the agent, then الوكيل الذكي),
+// المرحلة (milestone), التحقق من المخرجات (verifying output), نقطة التحقق البشري (human checkpoint).
+export const OFFICER_ARABIC: [key: string, en: string, ar: string][] = [
+  ['title', 'Licensing Officer: working with the Permit & Licensing Agent', 'موظف التراخيص: العمل مع الوكيل الذكي للتراخيص والتصاريح'],
+  ['outcomes', 'Review permits with the agent, verify its output, decide, and escalate exceptions.', 'مراجعة طلبات التصاريح بمساندة الوكيل الذكي، والتحقق من مخرجاته، واتخاذ القرار، وتصعيد الحالات الاستثنائية.'],
+  ['welcome', 'Welcome to your learning journey for working with the Permit and Licensing Agent. Over five milestones, you will learn what the agent does, prepare for the new way of reviewing permits, practise in a safe environment, show what you can do, and build habits that last. Let\'s begin.',
+    'مرحبًا بك في رحلتك التعليمية للعمل مع الوكيل الذكي للتراخيص والتصاريح. على مدى خمس مراحل، ستتعرّف على ما يقوم به الوكيل الذكي، وتستعد للأسلوب الجديد في مراجعة التصاريح، وتتدرّب في بيئة آمنة، وتُثبت ما تستطيع القيام به، وتبني عادات عمل تدوم. لنبدأ.'],
+
+  ['m:ms-understand:title', 'Understand', 'الفهم'],
+  ['m:ms-understand:outcome', 'Knows what the agent does and how to use it responsibly.', 'يعرف ما يقوم به الوكيل الذكي وكيف يستخدمه استخدامًا مسؤولًا.'],
+  ['m:ms-understand:narration', 'Milestone one: Understand. Here you learn what the Permit and Licensing Agent can and cannot do, and how to use it responsibly.',
+    'المرحلة الأولى: الفهم. تتعرّف هنا على ما يستطيع الوكيل الذكي للتراخيص والتصاريح القيام به وما لا يستطيعه، وعلى كيفية استخدامه استخدامًا مسؤولًا.'],
+  ['d:mod-start:title', 'Where you are starting from', 'من أين تبدأ'],
+  ['n:n-check:title', 'Prior proficiency check', 'قياس مستوى الإتقان السابق'],
+  ['d:mod-foundations:title', 'Foundations', 'الأساسيات'],
+  ['n:n-fundamentals:title', 'AI fundamentals for permit work', 'أساسيات الذكاء الاصطناعي في أعمال التصاريح'],
+  ['d:mod-responsible:title', 'Responsible use', 'الاستخدام المسؤول'],
+  ['n:n-responsible:title', 'Responsible use of the agent: policy and data rules', 'الاستخدام المسؤول للوكيل الذكي: السياسة وضوابط البيانات'],
+  ['n:n-knowledge:title', 'Knowledge check', 'اختبار المعرفة'],
+
+  ['m:ms-prepare:title', 'Prepare', 'الاستعداد'],
+  ['m:ms-prepare:outcome', 'Has seen the workflow and knows each human checkpoint.', 'اطّلع على سير العمل ويعرف كل نقطة تحقق بشري فيه.'],
+  ['m:ms-prepare:narration', 'Milestone two: Prepare. You will watch the new review workflow, and get a job aid for checking the agent\'s output.',
+    'المرحلة الثانية: الاستعداد. ستشاهد سير العمل الجديد للمراجعة، وتحصل على دليل مساند للتحقق من مخرجات الوكيل الذكي.'],
+  ['d:mod-ready:title', 'Get ready', 'التهيئة'],
+  ['n:n-demo:title', 'Workflow demonstration', 'عرض توضيحي لسير العمل'],
+  ['n:n-jobaid:title', 'Verification job aid', 'الدليل المساند للتحقق'],
+  ['n:n-ack:title', 'Human checkpoint acknowledgement', 'الإقرار بنقاط التحقق البشري'],
+
+  ['m:ms-apply:title', 'Apply', 'التطبيق'],
+  ['m:ms-apply:outcome', 'Can carry out and verify a review in a safe environment.', 'يستطيع إجراء المراجعة والتحقق منها في بيئة آمنة.'],
+  ['m:ms-apply:narration', 'Milestone three: Apply. Practise reviewing permit applications in a sandbox, and verify what the agent recommends before you decide.',
+    'المرحلة الثالثة: التطبيق. تدرّب على مراجعة طلبات التصاريح في بيئة تجريبية، وتحقّق من توصيات الوكيل الذكي قبل أن تتخذ قرارك.'],
+  ['d:mod-practise:title', 'Practise', 'التدرّب'],
+  ['n:n-lab:title', 'Sandbox review lab', 'مختبر المراجعة في البيئة التجريبية'],
+  ['n:n-exercise:title', 'Output verification exercise', 'تمرين التحقق من المخرجات'],
+  ['n:n-walkthrough:title', 'Guided walkthrough in the live workflow', 'جولة إرشادية في سير العمل الفعلي'],
+
+  ['m:ms-demonstrate:title', 'Demonstrate', 'الإثبات'],
+  ['m:ms-demonstrate:outcome', 'Shows the capability against a rubric.', 'يُثبت القدرة وفق معايير تقييم محددة.'],
+  ['m:ms-demonstrate:narration', 'Milestone four: Demonstrate. Complete an applied permit review, assessed against a clear rubric.',
+    'المرحلة الرابعة: الإثبات. أنجز مراجعة تطبيقية لطلب تصريح، تُقيَّم وفق معايير تقييم واضحة.'],
+  ['d:mod-show:title', 'Show readiness', 'إثبات الجاهزية'],
+  ['n:n-applied:title', 'Applied permit review', 'مراجعة تطبيقية لطلب تصريح'],
+  ['n:n-case:title', 'Exception escalation case', 'حالة تطبيقية في تصعيد الاستثناءات'],
+
+  ['m:ms-reinforce:title', 'Reinforce', 'الترسيخ'],
+  ['m:ms-reinforce:outcome', 'Keeps the practice going on the job.', 'يواصل الممارسة الجديدة في عمله اليومي.'],
+  ['m:ms-reinforce:narration', 'Milestone five: Reinforce. Your supervisor, a checklist and a peer clinic help you keep the new practice going on the job.',
+    'المرحلة الخامسة: الترسيخ. يساعدك مشرفك المباشر وقائمة التحقق وجلسة تبادل الخبرات بين الزملاء على مواصلة الممارسة الجديدة في عملك اليومي.'],
+  ['d:mod-sustain:title', 'Keep it going', 'الاستمرار'],
+  ['n:n-coaching:title', 'Supervisor coaching conversation', 'جلسة توجيه مع المشرف المباشر'],
+  ['n:n-checklist:title', 'Verification checklist', 'قائمة التحقق من المخرجات'],
+  ['n:n-clinic:title', 'Peer clinic', 'جلسة تبادل الخبرات بين الزملاء'],
+
+  ['s:ts-o-skeptics-1:title', 'A peer shows one real case, start to finish', 'زميل يعرض حالة واقعية واحدة من بدايتها إلى نهايتها'],
+  ['s:ts-o-skeptics-2:title', 'Questions and concerns session with the solution owner', 'جلسة للأسئلة والملاحظات مع مالك الحل'],
+  ['s:ts-o-skeptics-3:title', 'Safe practice where mistakes do not count', 'تدرّب آمن لا تُحتسب فيه الأخطاء'],
+  ['s:ts-o-learners-1:title', 'Guided practice clinic on real tasks', 'جلسة تدرّب موجَّه على مهام واقعية'],
+  ['s:ts-o-learners-2:title', 'A named person to ask', 'زميل محدَّد تتوجه إليه بأسئلتك'],
+  ['s:ts-o-learners-3:title', 'Check-in on the first unaided cases', 'متابعة أولى الحالات التي تنجزها دون مساعدة'],
+  ['s:ts-o-practitioners-1:title', 'Edge cases and error patterns', 'الحالات غير المألوفة وأنماط الأخطاء'],
+  ['s:ts-o-practitioners-2:title', 'Share an error pattern with the team', 'مشاركة نمط خطأ مع الفريق']
+];
+
 export const PERMIT_SOLUTION: Solution = {
   id: 'sol-permit-licensing',
   name: 'Permit & Licensing Agent',
@@ -271,8 +337,10 @@ export function permitLicensingInitiative(): Initiative {
         node('n-clinic', 'a-clinic', 'support', false)
       ],
       edges: [
-        pre('n-check', 'n-fundamentals'), pre('n-fundamentals', 'n-responsible'), pre('n-responsible', 'n-knowledge'),
-        // Fast track: validated proficiency in AI literacy skips the Foundations module.
+        // The mandatory path starts at the responsible-use item and waits on nothing optional: the
+        // diagnostic and the Foundations module can be skipped.
+        pre('n-check', 'n-fundamentals'), pre('n-responsible', 'n-knowledge'),
+        // Fast track: validated proficiency in AI literacy marks the Foundations module as one to skip.
         // The mandatory responsible-use item and every assessment are kept.
         { id: 'e-fasttrack', from: 'n-check', to: 'n-responsible', kind: 'branch', condition: { type: 'proficiencyMeetsTarget', domainId: F } },
         pre('n-knowledge', 'n-demo', 'passed'), pre('n-demo', 'n-ack'), pre('n-ack', 'n-lab', 'passed'),
@@ -410,6 +478,10 @@ export function permitLicensingInitiative(): Initiative {
     { id: 'dec-approved', at: '2026-12-10T11:00:00.000Z', by: 'Capability design reviewer (demonstration)', kind: 'approved', note: 'Approved. Both findings are resolved. The guided walkthrough stays blocked until an overlay is validated; the sandbox lab is delivered in its place.', snapshotVersion: 1, snapshot: snapshotOf(i, DEFAULT_TAXONOMY) }
   ];
   i.packages = [{ id: 'pkg-1', at: '2026-12-10T11:30:00.000Z', snapshotVersion: 1, recipient: 'Learning delivery team (demonstration)', caveats: packageCaveats(i, PERMIT_SOLUTION, DEFAULT_TAXONOMY) }];
+
+  // The Officer's journey in Arabic: every line a learner reads, written by a person and confirmed.
+  // Each line keeps the English it stands for, so a later change to the English shows as stale.
+  i.journeys[0].arabic = Object.fromEntries(OFFICER_ARABIC.map(([key, en, ar]) => [key, { ar, en, confirmed: true, source: 'person' as const }]));
 
   // One change after approval, so the review and the package show what an approval no longer covers.
   const clinic = byAct.get('a-clinic')!; clinic.durationMin = 30;

@@ -197,7 +197,7 @@ export function twoRoleDesign(): Initiative {
         node('n-clinic', 'a-clinic', 'support', false)
       ],
       edges: [
-        pre('n-check', 'n-fundamentals'), pre('n-fundamentals', 'n-responsible'), pre('n-responsible', 'n-knowledge'),
+        pre('n-check', 'n-fundamentals'), pre('n-responsible', 'n-knowledge'),
         // Fast-track: validated proficiency in AI fundamentals skips the Foundations module.
         // The mandatory responsible-use scenario and every assessment are kept.
         { id: 'e-fasttrack', from: 'n-check', to: 'n-responsible', kind: 'branch', condition: { type: 'proficiencyMeetsTarget', domainId: 'ai-fundamentals' } },

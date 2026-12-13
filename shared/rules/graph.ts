@@ -5,7 +5,7 @@ import type { DapCoverage, Edge, Journey, JourneyNode, Milestone } from '../mode
 import { dapReadiness } from './dap.ts';
 
 export interface GraphFinding {
-  code: 'cycle' | 'danglingEdge' | 'unplaced' | 'unreachableMandatory' | 'dapBlockedNoFallback' | 'assessmentNoRubric';
+  code: 'cycle' | 'danglingEdge' | 'unplaced' | 'unreachableMandatory' | 'dapBlockedNoFallback' | 'assessmentNoRubric' | 'mandatoryAfterOptional';
   severity: 'critical' | 'warning';
   nodeIds: string[];
   message: string;
@@ -71,11 +71,42 @@ export function validateJourney(j: Journey, dap: DapCoverage[]): GraphFinding[] 
     if (n.mandatory && !dead.has(n.id) && unreachable(n.id)) out.push({ code: 'unreachableMandatory', severity: 'critical', nodeIds: [n.id], message: `"${n.title}" is mandatory but can never be unlocked.` });
   }
 
+  // A mandatory item must not wait on an optional one: the learner could not skip the optional item,
+  // so it is not optional. A fast-track branch does not excuse it, because it opens the item only
+  // for learners whose prior proficiency meets the target.
+  for (const f of mandatoryAfterOptional(j)) {
+    const names = f.optionalIds.map(id => `"${title(id)}"`);
+    out.push({ code: 'mandatoryAfterOptional', severity: 'critical', nodeIds: [f.nodeId, ...f.optionalIds],
+      message: `"${title(f.nodeId)}" is mandatory but opens only after the optional ${names.length === 1 ? `item ${names[0]}` : `items ${names.join(' and ')}`}, so a learner cannot skip ${names.length === 1 ? 'it' : 'them'}. Make ${names.length === 1 ? 'that item' : 'those items'} mandatory, or remove the link.` });
+  }
+
   // JRN-02 / AT-09: an assessment needs a rubric and a pass threshold.
   for (const n of j.nodes) {
     if (n.kind === 'assessment' && !(n.assessment && n.assessment.rubric.trim() && n.assessment.passThreshold.trim())) {
       out.push({ code: 'assessmentNoRubric', severity: 'critical', nodeIds: [n.id], message: `"${n.title}" is an assessment without a rubric and pass threshold.` });
     }
+  }
+  return out;
+}
+
+// Mandatory items that wait on optional ones. Each is reported once, where the fault starts: a
+// mandatory item with an optional item directly before it, and the optional items that one waits on
+// in turn. Mandatory items further down the path are not repeated.
+export function mandatoryAfterOptional(j: Journey): { nodeId: string; optionalIds: string[] }[] {
+  const byId = new Map(j.nodes.map(n => [n.id, n]));
+  const prereqs = new Map<string, string[]>();
+  for (const e of j.edges) if (e.kind === 'prerequisite' && byId.has(e.from) && byId.has(e.to)) prereqs.set(e.to, [...(prereqs.get(e.to) ?? []), e.from]);
+  const placed = journeyNodeOrder(j);
+  const out: { nodeId: string; optionalIds: string[] }[] = [];
+  for (const n of j.nodes) {
+    if (!n.mandatory) continue;
+    const found = new Set<string>(); const stack = [...(prereqs.get(n.id) ?? [])];
+    while (stack.length) {
+      const id = stack.pop()!;
+      if (found.has(id) || byId.get(id)!.mandatory) continue;
+      found.add(id); stack.push(...(prereqs.get(id) ?? []));
+    }
+    if (found.size) out.push({ nodeId: n.id, optionalIds: [...found].sort((a, b) => placed.indexOf(a) - placed.indexOf(b)) });
   }
   return out;
 }

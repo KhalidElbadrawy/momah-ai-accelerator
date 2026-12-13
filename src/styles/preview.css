@@ -1,0 +1,119 @@
+/* The learner preview: present mode, the phone frame, designer notes, the folding path panel,
+   the activity sample and the right-to-left Arabic view. The base .lp-* rules are in journey.css.
+   The layout answers to the width of the frame, not of the window, so a phone-width frame inside a
+   wide window lays out as a phone would. */
+.lp-frame { container: lp / inline-size; }
+@container lp (min-width: 1000px) {
+  .lp-grid { grid-template-columns: 320px 1fr; align-items: start; }
+  .lp-side { position: sticky; top: 168px; max-height: calc(100vh - 188px); overflow: auto; }
+  .lp-side-toggle { display: none; }
+}
+@container lp (max-width: 999px) { .lp-side:not(.open) .lp-side-in { display: none; } .lp-side-more { display: none; } }
+@container lp (min-width: 768px) { .lp-film-text { inset-inline: var(--s-10); bottom: var(--s-8); } .lp-body { padding: var(--s-8) var(--s-10); } }
+@container lp (min-width: 900px) { .lp-film-text h1 { font-size: 38px; line-height: 46px; } }
+@container lp (max-width: 700px) { .lp-film, .lp-cover, .lp-card > .lp-cover { aspect-ratio: auto; min-height: 340px; } .lp-cover.small, .lp-card > .lp-cover { min-height: 220px; } }
+@container lp (max-width: 560px) {
+  .lp-row { grid-template-columns: 40px 1fr; } .lp-status { grid-column: 2; }
+  .lp-support { grid-template-columns: 1fr; } .lp-support img { width: 72px; }
+  .lp-dl div { grid-template-columns: 1fr; gap: 0; }
+  .lp-finish { padding: var(--s-10) var(--s-4); } .lp-finish h1 { font-size: 28px; line-height: 36px; }
+}
+
+/* The banner's controls */
+.lp-sim > span { min-width: 0; }
+.lp-banner .row { flex-wrap: wrap; gap: var(--s-2); }
+.lp-seg { display: inline-flex; border: 1px solid #ffffff3d; border-radius: var(--r-md); overflow: hidden; }
+.lp-seg button { min-height: 32px; padding: 4px var(--s-3); background: #ffffff0f; border: 0; color: #ffffffcc; font: 500 13px/20px var(--font); cursor: pointer; transition: background-color .15s ease; }
+.lp-seg button + button { border-inline-start: 1px solid #ffffff3d; }
+.lp-seg button:hover { background: #ffffff24; color: #fff; }
+.lp-seg button[aria-pressed="true"] { background: #fff; color: var(--teal-950); font-weight: 600; }
+.lp-seg button:focus-visible { outline-offset: -3px; }
+.lp-seg button[aria-pressed="true"]:focus-visible { outline-color: var(--teal-950); }
+.lp-btn[aria-pressed="true"] { background: #ffffff33; border-color: #ffffff8c; }
+/* A phone-width frame is pointless in a window that is already that narrow. */
+@media (max-width: 640px) { .lp-seg { display: none; } }
+
+/* V1 present mode: over the studio's header, notice bar and footer; never over the guide strip. */
+body.lp-presenting { overflow: hidden; }
+.lp.present { position: fixed; inset: 0; z-index: 250; overflow: auto; overscroll-behavior: contain; min-height: 0; }
+body.walk-on .lp.present { bottom: var(--guide-h, 0px); }
+.lp.present .lp-banner { top: 0; font-size: 13px; }
+.lp.present .lp-banner .wrap { padding-block: 6px; flex-wrap: nowrap; }
+.lp.present .lp-sim { align-items: center; white-space: nowrap; padding: 2px var(--s-3); border: 1px solid #ffffff33; border-radius: var(--r-full); background: #ffffff14; }
+.lp.present .lp-sim b { font-weight: 500; }
+.lp.present .lp-sim .icon { width: 16px; height: 16px; }
+.lp.present .lp-grid { padding-block-start: var(--s-6); }
+@container lp (min-width: 1000px) {
+  .lp.present .lp-side { top: 68px; max-height: calc(100vh - 92px); }
+  body.walk-on .lp.present .lp-side { max-height: calc(100vh - 92px - var(--guide-h, 0px)); }
+}
+
+/* V2 the phone frame */
+.lp.phone .lp-device { display: grid; justify-items: center; padding: var(--s-6) var(--s-4) var(--s-10); }
+.lp.phone .lp-frame { box-sizing: border-box; width: min(410px, 100%); height: min(820px, calc(100vh - 200px)); min-height: 420px; overflow: auto; overscroll-behavior: contain; border: 10px solid #000b; border-radius: 44px; outline: 1px solid #ffffff40; box-shadow: 0 50px 90px -40px #000000d9; scrollbar-width: none;
+  background: radial-gradient(500px 320px at 85% -5%, #0a8a7f47, transparent 60%), linear-gradient(170deg, var(--teal-950), #011a19); }
+.lp.phone .lp-frame::-webkit-scrollbar { display: none; }
+.lp.phone .lp-frame:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.lp.phone .lp-grid { padding-block: var(--s-5) var(--s-8); gap: var(--s-4); }
+.lp.phone.present .lp-device { padding-block: var(--s-4); }
+.lp.phone.present .lp-frame { height: min(820px, calc(100vh - 84px)); }
+body.walk-on .lp.phone.present .lp-frame { height: min(820px, calc(100vh - 84px - var(--guide-h, 0px))); }
+
+/* V3 designer notes: beside learner text, never part of it */
+.lp-note { display: inline-flex; align-items: flex-start; gap: 6px; margin-inline-start: 6px; padding: 2px var(--s-2); border: 1px dashed #fdb022; border-radius: var(--r-sm); background: #fdb0221a; color: #ffe3a6; font: 400 12px/18px var(--font); font-style: normal; letter-spacing: 0; text-transform: none; text-align: start; vertical-align: baseline; white-space: normal; }
+.lp-note .icon { width: 14px; height: 14px; flex: none; margin-block-start: 2px; color: #fdb022; }
+.lp-note b { display: inline; font: 600 12px/18px var(--font); color: #fff; }
+.lp-note i { font-style: normal; color: #ffffffa6; }
+.lp-note.block { display: flex; margin: 0; padding: var(--s-3) var(--s-4); border-radius: var(--r-md); font-size: 14px; line-height: 20px; }
+.lp-note.block b { font-size: 14px; line-height: 20px; }
+.lp-note.block .icon { width: 18px; height: 18px; margin-block-start: 1px; }
+.lp-note.mini { padding: 1px; border-radius: 50%; vertical-align: middle; }
+.lp-note.mini .icon { width: 12px; height: 12px; margin: 0; }
+.lp-dl dd .lp-note:first-child, .lp-sample-card li .lp-note { margin-inline-start: 0; }
+
+/* V4 the whole path in the side panel: milestones fold, and the panel says when there is more below */
+.lp-path ul[hidden] { display: none; }
+.lp-ms-row { display: flex; align-items: center; gap: 2px; }
+.lp-ms-row .lp-ms { min-width: 0; flex: 1; }
+.lp-ms-name { min-width: 0; flex: 1; }
+.lp-ms-count { flex: none; font: 500 12px/28px var(--font); color: #ffffffa6; font-variant-numeric: tabular-nums; }
+.lp-ms-fold { flex: none; width: 32px; height: 32px; display: grid; place-items: center; background: none; border: 0; border-radius: var(--r-md); color: #ffffffb3; cursor: pointer; transition: background-color .15s ease; }
+.lp-ms-fold:hover { background: #ffffff14; color: #fff; }
+.lp-ms-fold .icon { width: 16px; height: 16px; transition: transform .2s var(--ease-out); }
+.lp-ms-fold[aria-expanded="true"] .icon { transform: rotate(90deg); }
+[dir="rtl"] .lp-ms-fold .icon { transform: scaleX(-1); }
+[dir="rtl"] .lp-ms-fold[aria-expanded="true"] .icon { transform: rotate(90deg); }
+.lp-path { gap: var(--s-1); }
+.lp-side-more { position: sticky; bottom: 0; display: grid; justify-items: center; padding: var(--s-6) var(--s-3) var(--s-2); margin-block-start: calc(-1 * var(--s-10)); background: linear-gradient(to top, #062e2c 45%, #062e2c00); pointer-events: none; border-radius: 0 0 var(--r-lg) var(--r-lg); }
+.lp-side-more button { pointer-events: auto; display: inline-flex; align-items: center; gap: var(--s-1); padding: 3px var(--s-3); border-radius: var(--r-full); border: 1px solid #ffffff4d; background: #0b3b39; color: #fff; font: 500 12px/18px var(--font); cursor: pointer; }
+.lp-side-more button:hover { background: #12514e; }
+.lp-side-more .icon { width: 14px; height: 14px; }
+
+/* V6 a link to the item that unlocks this one, and a sample of the activity */
+.lp-link { display: inline; padding: 0; background: none; border: 0; color: #fff; font: inherit; font-weight: 600; text-decoration: underline; text-decoration-color: #b9e36a; text-underline-offset: 3px; cursor: pointer; border-radius: 2px; text-align: start; }
+.lp-link:hover { color: #d7f0a3; }
+.lp-sample h2 { flex-wrap: wrap; }
+.lp-sample-card { display: grid; gap: var(--s-3); padding: var(--s-5); border: 1px solid var(--lp-line); border-inline-start: 3px solid var(--momah-green); border-radius: var(--r-md); background: #ffffff0a; }
+.lp-sample-card > b { font: 600 16px/24px var(--font); color: #fff; }
+.lp-sample-card p { color: #ffffffd9; }
+.lp-sample-card ol { display: grid; gap: var(--s-3); margin: 0; padding-inline-start: var(--s-5); list-style: decimal; color: #fff; }
+.lp-sample-card li { padding-inline-start: var(--s-1); }
+.lp-sample-card li > span:first-child { display: block; font-weight: 500; }
+.lp-sample-card li .lp-note { margin-block-start: var(--s-1); }
+.lp-sample-card .caption { color: #ffffff8c; }
+
+/* The Arabic view: right to left. Letter spacing breaks joined Arabic letters, so it is removed. */
+.lp-frame[dir="rtl"] { font-family: 'IBM Plex Sans Arabic', 'Noto Sans Arabic', 'Segoe UI', Tahoma, sans-serif; }
+.lp-frame[dir="rtl"] .kicker, .lp-frame[dir="rtl"] .tag, .lp-frame[dir="rtl"] .lp-pill { letter-spacing: 0; }
+.lp-frame[dir="rtl"] .lp-film-text h1 { line-height: 1.4; }
+.lp-frame[dir="rtl"] .lp-narration p { line-height: 30px; }
+.lp-frame[dir="rtl"] .lp-facts dt { direction: rtl; }
+.lp-en { unicode-bidi: isolate; }
+.lp-objectives li > span, .lp-dl dd { min-width: 0; overflow-wrap: anywhere; }
+.lp-frame[dir="rtl"] .lp-objectives b .lp-en, .lp-frame[dir="rtl"] .lp-objectives small .lp-en, .lp-frame[dir="rtl"] .lp-block > p > .lp-en { display: block; text-align: left; }
+@media (hover: hover) and (pointer: fine) { [dir="rtl"] .lp-row:hover { transform: translateX(-3px); } }
+
+@media (prefers-reduced-motion: reduce) { .lp-ms-fold .icon, .lp-seg button { transition: none; } }
+
+.lp-narration .tag { justify-self: start; }
+.lp-en-block { display: block; text-align: left; margin-block-start: var(--s-1); }

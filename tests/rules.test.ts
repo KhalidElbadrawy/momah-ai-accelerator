@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { CapabilityEvidence, CapabilityTarget, DapCoverage, DapState } from '../shared/model.ts';
 import { capabilityGap, needsLearning } from '../shared/rules/gap.ts';
 import { dapReadiness } from '../shared/rules/dap.ts';
-import { journeyDuration, validateJourney } from '../shared/rules/graph.ts';
+import { journeyDuration, mandatoryAfterOptional, validateJourney } from '../shared/rules/graph.ts';
 import { confirmBasis, needsReview } from '../shared/rules/review.ts';
 import { progress } from '../shared/rules/gates.ts';
 import { TWO_ROLE_SOLUTION, twoRoleDesign } from './fixtures/twoRoleDesign.ts';
@@ -150,6 +150,27 @@ describe('journey graph', () => {
     j.nodes.find(n => n.id === 'n-applied')!.assessment!.rubric = ' ';
     expect(validateJourney(j, []).some(x => x.code === 'assessmentNoRubric')).toBe(true);
   });
+  it('V5: a mandatory item that waits on an optional one is a critical finding, reported once', () => {
+    const i = twoRoleDesign(); const j = i.journeys[0];
+    j.edges.push({ id: 'old', from: 'n-fundamentals', to: 'n-responsible', kind: 'prerequisite', condition: { type: 'completed' } });
+    const f = validateJourney(j, i.dap).filter(x => x.code === 'mandatoryAfterOptional');
+    expect(f).toHaveLength(1);
+    expect(f[0].severity).toBe('critical');
+    // The mandatory item first, then every optional item it waits on, in path order.
+    expect(f[0].nodeIds).toEqual(['n-responsible', 'n-check', 'n-fundamentals']);
+    expect(f[0].message).toMatch(/is mandatory but opens only after the optional items/);
+    // The fast-track branch into the item does not excuse it, and items further on are not repeated.
+    expect(j.edges.some(e => e.kind === 'branch' && e.to === 'n-responsible')).toBe(true);
+    expect(mandatoryAfterOptional(j).map(x => x.nodeId)).toEqual(['n-responsible']);
+  });
+  it('V5: an optional item may wait on a mandatory one, and making the item mandatory clears the finding', () => {
+    const i = twoRoleDesign(); const j = i.journeys[0];
+    expect(mandatoryAfterOptional(j)).toEqual([]);
+    j.edges.push({ id: 'old', from: 'n-jobaid', to: 'n-ack', kind: 'prerequisite', condition: { type: 'completed' } });
+    expect(mandatoryAfterOptional(j)).toEqual([{ nodeId: 'n-ack', optionalIds: ['n-jobaid'] }]);
+    j.nodes.find(n => n.id === 'n-jobaid')!.mandatory = true;
+    expect(mandatoryAfterOptional(j)).toEqual([]);
+  });
   it('reports mandatory and optional time separately', () => {
     expect(journeyDuration(officer())).toEqual({ mandatoryMin: 205, optionalMin: 90 });
   });
@@ -220,7 +241,8 @@ describe('an unfinished design (the two-role fixture)', () => {
 });
 
 // ---- Learner preview and manifest ----
-import { simulate, emptySim } from '../shared/rules/preview.ts';
+import { simulate, emptySim, splitDesignNotes, samplesFor } from '../shared/rules/preview.ts';
+import { permitLicensingInitiative } from '../shared/seed/permitLicensing.ts';
 import { journeyManifest } from '../shared/manifest.ts';
 import { FIVE_DOMAIN_TAXONOMY as TAX } from '../shared/taxonomy.ts';
 import { twoRoleDesign as seedInit } from './fixtures/twoRoleDesign.ts';
@@ -239,21 +261,58 @@ describe('learner preview (simulated)', () => {
     expect(v.fallbackId).toBe('n-lab');
     expect(v.reason).toMatch(/planned/i);
   });
-  it('a fast track opens the mandatory scenario and makes the optional module skippable, never the mandatory one', () => {
+  it('a fast track marks the optional module as one to skip, never the mandatory one', () => {
     const p = simulate(j, i.dap, { done: ['n-check'], failed: [], meets: ['ai-fundamentals'] });
     expect(p.views.get('n-responsible')!.status).toBe('available');
-    expect(p.views.get('n-responsible')!.viaBranch).toBe(true);
     expect(p.views.get('n-fundamentals')!.status).toBe('bypassed');
     expect(p.views.get('n-knowledge')!.status).toBe('locked');
   });
-  it('without the fast track the same learner must take the foundations first', () => {
+  it('without the fast track the optional module is open, and the mandatory item never waits on it', () => {
     const p = simulate(j, i.dap, { done: ['n-check'], failed: [], meets: [] });
-    expect(p.views.get('n-responsible')!.status).toBe('locked');
+    expect(p.views.get('n-fundamentals')!.status).toBe('available');
+    expect(p.views.get('n-responsible')!.status).toBe('available');
+    expect(simulate(j, i.dap, emptySim()).views.get('n-responsible')!.status).toBe('available');
+  });
+  it('a branch still opens a locked item early, and a locked item names what it waits on by id', () => {
+    const k = seedInit().journeys[0];
+    k.edges.push({ id: 'old', from: 'n-fundamentals', to: 'n-responsible', kind: 'prerequisite', condition: { type: 'completed' } });
+    const locked = simulate(k, i.dap, { done: ['n-check'], failed: [], meets: [] }).views.get('n-responsible')!;
+    expect(locked.status).toBe('locked');
+    expect(locked.waitingIds).toEqual(['n-fundamentals']);
+    expect(locked.reason).toBe('Opens after: AI fundamentals for permit work.');
+    const fast = simulate(k, i.dap, { done: ['n-check'], failed: [], meets: ['ai-fundamentals'] });
+    expect(fast.views.get('n-responsible')!.viaBranch).toBe(true);
+    expect(fast.views.get('n-fundamentals')!.status).toBe('bypassed');
   });
   it('is complete when every deliverable mandatory item is done', () => {
     const all = j.nodes.filter(n => n.mandatory).map(n => n.id);
     expect(simulate(j, i.dap, { done: all, failed: [], meets: [] }).complete).toBe(true);
     expect(simulate(j, i.dap, { done: all.slice(1), failed: [], meets: [] }).complete).toBe(false);
+  });
+});
+
+describe('learner preview: designer notes and samples', () => {
+  it('V3: an open decision is taken out of learner text and kept as a designer note', () => {
+    expect(splitDesignNotes('Pass threshold [to be set with MoMAH]')).toEqual({ text: 'Pass threshold', notes: ['to be set with MoMAH'] });
+    expect(splitDesignNotes('Scored out of 10, pass mark [To be set with MoMAH].')).toEqual({ text: 'Scored out of 10, pass mark.', notes: ['To be set with MoMAH'] });
+    expect(splitDesignNotes('[TBD]')).toEqual({ text: '', notes: ['TBD'] });
+  });
+  it('V3: ordinary text, and ordinary square brackets, are left as they are', () => {
+    expect(splitDesignNotes('8 of 10 correct')).toEqual({ text: '8 of 10 correct', notes: [] });
+    expect(splitDesignNotes('See the checklist [version 2].')).toEqual({ text: 'See the checklist [version 2].', notes: [] });
+    expect(splitDesignNotes(undefined)).toEqual({ text: '', notes: [] });
+  });
+  it('V6: the written practice scenario is the sample on the practice items that build its objective', () => {
+    const d = permitLicensingInitiative(); const o = d.journeys.find(x => x.id === 'j-officer')!;
+    const ids = o.nodes.filter(n => samplesFor(d, n).some(sc => sc.id === 'sc-verify')).map(n => n.id);
+    expect(ids).toEqual(['n-lab', 'n-exercise']);
+    expect(samplesFor(d, o.nodes.find(n => n.id === 'n-applied')!)).toEqual([]);
+    expect(samplesFor({ activities: d.activities }, o.nodes.find(n => n.id === 'n-lab')!)).toEqual([]);
+  });
+  it('V5: none of the five demonstration journeys makes a mandatory item wait on an optional one', () => {
+    const d = permitLicensingInitiative();
+    expect(d.journeys).toHaveLength(5);
+    for (const jn of d.journeys) expect(validateJourney(jn, d.dap), jn.id).toEqual([]);
   });
 });
 
