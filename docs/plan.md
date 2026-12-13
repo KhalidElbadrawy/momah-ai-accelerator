@@ -303,3 +303,30 @@ The Rafeeq button sits on top of "Approve this design" (J7). The journey checks 
 ## Left alone
 
 The three decisions and the rule that a return or exception needs a note, "Advice only: it never blocks approval" with Add to note and Dismiss, the separation of the studio's rules from Rafeeq, the typed reviewer name with its explanation (until sign-in exists), and the decision log.
+
+# Handoff page
+
+Everything a delivery team needs is here, spread over nine cards.
+
+## Remaining
+
+| # | Change | Why |
+|---|--------|-----|
+| H1 | Say on the button that the package is a draft | The demo design is unapproved with two incomplete steps, yet the main button reads "Generate and download the package" in full green. Label it "Generate a draft package" until the design is approved, and stamp the file as a draft. |
+| H2 | Put every download in one place | There are nine download controls in five cards: the package, the design document, the architecture as "Spreadsheet", "Data" and "Page for PDF", "Rule and survey", another "Page for PDF", and two manifests. One "Downloads" card lists each file with its type. |
+| H3 | Shorten "Delivery standards that apply" | Eleven collapsed rows take the most room on the page. The one with an exception is marked only by small grey text. Show a one-line summary, list exceptions first, and fold the rest. |
+| H4 | Make "What the package contains" clickable and flag the empty parts | The fifteen tiles are counts only. "Readiness evidence design 0" and "Decision log 0" look the same as the full ones. Each tile opens its step, and a zero is marked. |
+| H5 | Move "Packages generated" next to the generate button | It is the last card in the side column, so the result appears far from the click. Show it under the button with a link to the Design packages page. |
+| H6 | Move the long placement rule out of the narrow column | Six paragraphs of rule text run down a 300-pixel column. Show a two-line summary with "Read the full rule", and keep the downloads. |
+
+## Order
+
+H2 first: a delivery team comes to this page to collect files.
+
+## Seen here, already planned
+
+The header differs from the other steps (R6). The Rafeeq button covers the side column (J7).
+
+## Left alone
+
+The caveats worked out from the design that cannot be removed by hand, allowing a draft package to be generated, the "Concept preview · not functional" label on the authoring engine, and recording why a design cannot follow a standard.
