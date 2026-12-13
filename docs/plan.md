@@ -76,6 +76,7 @@ Renaming "Solutions" and "Foundations" changes words used in page titles, breadc
 | D4 | Show when each initiative was last changed | Nothing tells a fresh design from a stale one. The "continue" card shows the first initiative in the list; check that this is the one edited most recently, and make it so. |
 | D5 | Remove the second "Start an initiative" button | The same button is in the menu bar and again in the page header. |
 | D6 | Add shortcuts on each row | Links to the initiative's journey, its virtual office and its package, next to the existing link to the next step. |
+| D7 | Add a second view, "Capability across solutions" | Owner decision: the view across all solutions lives in the dashboard, not on a page of its own. A switch at the top moves between "Work in progress" (today's dashboard) and this view. One row per solution, one column per capability domain; each cell shows the largest gap any role has, and Unknown is shown as unknown, never as zero. Selecting a cell opens the roles behind it. Solutions with no design yet show as such. It shows gaps between target and recorded evidence in the designs and never says anyone is ready. Built with the guided demo, whose finish ends on it. |
 
 ## To decide with these
 
@@ -577,7 +578,7 @@ About 12 minutes. One lesson is questioned at the start and answered at stage 5.
 | 5 | Learning journey | Ask Rafeeq for a draft, live; accept or edit it. Open the Officer's journey and the Sandbox review lab: it names the change, the gap and the objective. Then the phone and Arabic view. | Rafeeq drafts, a person decides. The opening question is answered. | 2.5 min |
 | 6 | Readiness and handoff | Readiness evidence and the design review. Go back, change one rating to High, return: the review flags it. Then the handoff package and the design document. | The design reacts. The studio says how readiness will be assessed and never claims it is achieved. | 2 min |
 | 7 | Authoring engine | Press "Play the day" on the floor. | From design to production, labelled as a simulation. | 1 min |
-| Finish | Solutions, then ministry view | Five solutions at different stages. Start a second initiative from the approved architecture. Close on the view across all solutions. | The second solution is faster. | 1 min |
+| Finish | Solutions, then the dashboard | Five solutions at different stages. Start a second initiative from the approved architecture. Close on the dashboard's "Capability across solutions" view (D7). | The second solution is faster. | 1 min |
 
 Stage 6 holds the only backward step, and it is deliberate.
 
@@ -597,9 +598,8 @@ Stage 6 holds the only backward step, and it is deliberate.
 ## Order
 
 1. C1–C6, DM1, DM2, DM3, DM8: the seven domains and the finished initiative.
-2. DM4, DM5, DM6, and the authoring floor as the main thing (E1–E8).
+2. DM4, DM5, DM6, the authoring floor as the main thing (E1–E8), and the dashboard's "Capability across solutions" view (D7).
 3. DM7 and the polish the stages rely on: V1 (full-screen preview), V5, N1–N2, Y1–Y2, G1.
-4. The ministry-wide view, if approved.
 
 ## Depends on
 
@@ -608,7 +608,6 @@ Stage 6 holds the only backward step, and it is deliberate.
 
 ## To decide
 
-- The ministry-wide view (capability across every solution) is a new screen. If it is not approved, the finish ends on starting the second initiative.
 - Whether the "what to notice" notes on the strip show to the room or only to the presenter.
 - Whether to add finished sample assets (a storyboard, a scenario assessment with its rubric, a job aid, narration in English and Arabic), labelled as synthetic samples, so a signed-off asset can be opened.
 
