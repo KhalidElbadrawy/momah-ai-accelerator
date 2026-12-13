@@ -251,3 +251,30 @@ J1 and J2 first: the landing page promises an interactive journey canvas, and th
 ## Left alone
 
 The milestone pictures and numbered headers, the colour bar plus type label on each item, the "Blocked by DAP" card that names its alternative, the up and down arrows (the keyboard route for reordering), and "Preview as learner" as the main button.
+
+# Learner preview
+
+The best-looking screen in the tool. The changes make it more convincing; they do not fix it.
+
+## Remaining
+
+| # | Change | Why |
+|---|--------|-----|
+| V1 | Add a full-screen "present" mode | The preview sits inside the studio's menu, notice bar and footer. For showing a journey to a sponsor it fills the screen, with one small "simulated preview" label and an exit button. |
+| V2 | Add a phone and desktop switch | Learners will often open this on a phone. The designer should see both without resizing the browser. |
+| V3 | Separate designer notes from what a learner would read | The learner view shows "pass mark [to be set with MoMAH]" and "Pass threshold [to be set with MoMAH]". Open decisions appear as a marked designer note, not as learner text. |
+| V4 | Show the whole path in the side panel | The panel stops partway through milestone 2, and milestone 3 is cut in half at the bottom edge with no sign it scrolls. Collapse finished milestones or scroll visibly. |
+| V5 | Flag a mandatory item that waits on an optional one | "Responsible use scenario" is mandatory but opens only after two optional items, so a learner cannot skip the optional ones. The journey checks say "pass". Add it to the checks and show a note in the preview. |
+| V6 | Make "Opens after: …" a link, and show a sample of the item | A locked item names what unlocks it but cannot be clicked through. An item page shows what it builds and how it is assessed, but nothing of the activity itself, even where a practice scenario has been written for it. |
+
+## Order
+
+V5 first: it is a design fault the tool lets through. V1 gives the biggest gain for a demo.
+
+## Not tested
+
+The Arabic view and the end-of-journey screen.
+
+## Left alone
+
+The dark theme, the pictures and the welcome screen, the "Learner preview… simulated" bar (kept in some form in every mode), "Simulate a pass" and "Simulate not yet passed", the fast-track tick box and persona selector, and the collapsed "Your path" bar on the phone.
