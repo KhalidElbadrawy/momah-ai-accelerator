@@ -77,4 +77,12 @@ describe('media studio', () => {
     await expect(studio.start('picture', 'a scene')).rejects.toMatchObject({ code: 'media_limit' });
     expect(calls.length).toBe(n);
   });
+
+  it('tells a plan that does not cover pictures apart from a busy service', async () => {
+    const studio = mediaStudio(put);
+    answers.push(() => json({ detail: { code: 'paid_plan_required' } }, 402));
+    await expect(studio.start('picture', 'a scene')).rejects.toMatchObject({ code: 'media_plan' });
+    answers.push(() => json({ detail: 'slow down' }, 429));
+    await expect(studio.start('clip', 'a scene')).rejects.toMatchObject({ code: 'media_busy' });
+  });
 });

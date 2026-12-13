@@ -44,7 +44,7 @@ export function mediaStudio(put: Put, dailyLimit = Number(env.MEDIA_DAILY_LIMIT)
     });
     if (!res.ok) {
       console.error('media create:', res.status, (await res.text()).slice(0, 300));
-      throw fail(res.status === 401 || res.status === 403 ? 'media_key_rejected' : res.status === 429 || res.status === 402 ? 'media_busy' : 'media_unavailable');
+      throw fail(res.status === 401 || res.status === 403 ? 'media_key_rejected' : res.status === 402 ? 'media_plan' : res.status === 429 ? 'media_busy' : 'media_unavailable');
     }
     const id = ((await res.json()) as { id?: unknown }).id;
     if (typeof id !== 'string' || !/^[\w-]{6,80}$/.test(id)) throw fail('media_unavailable');

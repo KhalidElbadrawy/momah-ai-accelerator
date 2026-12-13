@@ -65,7 +65,8 @@ export function errorMessage(e: unknown): string {
   if (code === 'voice_unavailable') return 'The recording could not be made. Try again.';
   if (code === 'media_off') return 'Making pictures and clips is switched off: no ElevenLabs key has been set on the server.';
   if (code === 'media_key_rejected') return 'ElevenLabs did not accept the key set on the server.';
-  if (code === 'media_busy') return 'ElevenLabs is busy or out of credits. Try again later.';
+  if (code === 'media_busy') return 'ElevenLabs is busy. Try again shortly.';
+  if (code === 'media_plan') return 'The ElevenLabs plan or credits on this account do not cover pictures and clips. Voice recording still works.';
   if (code === 'media_limit') return 'This server has reached its daily limit for new pictures and clips. Try again tomorrow, or upload one.';
   if (code === 'media_unavailable') return 'The picture could not be started. Try again.';
   if (code === 'ai_off') return 'Rafeeq cannot read documents: no AI key has been set on the server. A CSV or Excel file can still be imported, or type the items in.';
