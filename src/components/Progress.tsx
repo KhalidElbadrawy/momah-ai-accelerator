@@ -1,4 +1,6 @@
+import { Link } from 'react-router-dom';
 import { Icon } from './Icon.tsx';
+import { stepPath } from '../../shared/model.ts';
 import type { InitiativeView } from '../view.ts';
 import type { StepState } from '../../shared/rules/gates.ts';
 
@@ -21,11 +23,20 @@ export function StepTag({ state }: { state: StepState }) {
   return <span className="tag neutral"><Icon name="circle" /> Not started</span>;
 }
 
-export function Blockers({ view }: { view: InitiativeView }) {
-  if (!view.progress.blockers.length) return <p className="body-sm faint">No blockers.</p>;
+// With `links`, each blocker opens the step where it is fixed. `max` shortens a long list and
+// points to the initiative's overview for the rest.
+export function Blockers({ view, links = false, max }: { view: InitiativeView; links?: boolean; max?: number }) {
+  const all = view.progress.blockers;
+  if (!all.length) return <p className="body-sm faint">No blockers.</p>;
+  const shown = max ? all.slice(0, max) : all;
   return (
     <ul className="blockers">
-      {view.progress.blockers.map((b, i) => <li key={i}><Icon name="warn" /><span>{b.message}</span></li>)}
+      {shown.map((b, i) => (
+        <li key={i}><Icon name="warn" />
+          {links ? <Link to={stepPath(view.row.id, b.step)}>{b.message}</Link> : <span>{b.message}</span>}
+        </li>
+      ))}
+      {shown.length < all.length && <li className="more"><Link to={`/i/${view.row.id}`}>and {all.length - shown.length} more</Link></li>}
     </ul>
   );
 }
