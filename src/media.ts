@@ -31,3 +31,5 @@ export const isClip = (key: string | undefined | null): boolean => !!key && key.
 // The authoring engine team: one illustrated character per agent, each at a desk.
 export const teamImage = (agent: string): string => images[`team-${agent}`];
 export const teamFloor: string = images['team-floor'];
+export const teamBody = (agent: string): string => images[`team-body-${agent}`];
+export const teamSeat = (agent: string): string => images[`team-seat-${agent}`];

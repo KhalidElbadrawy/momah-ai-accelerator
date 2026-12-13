@@ -1,18 +1,23 @@
 // The authoring engine's floor, played as a simulated day. Nothing here is live: the frames come
-// from simulateDay, which works the design's plan through by fixed rules. The roster under the
-// scene says the same thing in words, so the picture is never the only way to follow it.
+// from simulateDay, which works the design's plan through by fixed rules. The roster, the sign-off
+// desk and the feed under the scene say the same thing in words, so the picture is never the only
+// way to follow it.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useReducedMotion } from 'motion/react';
 import { Icon } from './Icon.tsx';
-import { teamImage, teamFloor } from '../media.ts';
-import { AGENTS, AGENT_IDS, PERSON, type AgentId, type WorkPlan } from '../../shared/authoring.ts';
-import { CREDITS, FLOOR_NOTE, dayVerdict, simulateDay, type AgentNow, type Frame } from '../../shared/floor.ts';
+import { Select } from './Form.tsx';
+import { teamBody, teamFloor, teamImage, teamSeat } from '../media.ts';
+import { AGENTS, AGENT_IDS, HUMAN_CHECKS, PERSON, type AgentId, type WorkPlan } from '../../shared/authoring.ts';
+import { CREDITS, FLOOR_NOTE, STATUS_FIELDS, dayVerdict, frameStatuses, simulateDay, type AgentNow, type Frame, type RejectRule, type SendBack } from '../../shared/floor.ts';
 
 type XY = [number, number];
-// Places on the picture, as percentages of its width and height.
-const DESK: Record<AgentId, XY> = { producer: [10.2, 36.5], writer: [27.2, 36.5], assessor: [43.6, 36.5], media: [7.4, 62], localiser: [26.6, 62.5], reviewer: [44, 62.5] };
-const LOUNGE: Record<AgentId, XY> = { producer: [67.5, 34], writer: [75, 27], assessor: [82.5, 31], media: [86, 50.5], localiser: [90.5, 37], reviewer: [75, 51] };
-const TABLE: [XY, XY][] = [[[55.5, 47.5], [57, 65]], [[72.5, 62], [74.5, 78]], [[46, 82], [54, 86]]];
+// Where feet stand on the picture, as percentages of its width and height.
+const DESK: Record<AgentId, XY> = { producer: [10.4, 47], writer: [27.4, 47], assessor: [43.8, 47], media: [7.6, 73.5], localiser: [26.8, 74], reviewer: [44.2, 74] };
+const LOUNGE: Record<AgentId, XY> = { producer: [66, 48.5], writer: [73, 41], assessor: [80, 46.5], media: [82.5, 64], localiser: [92, 54], reviewer: [87, 41.5] };
+const TABLE: [XY, XY][] = [[[54.5, 62], [61, 79]], [[74, 71], [69, 89]], [[42, 92], [50, 95]]];
+const SIGN: XY = [86.5, 86];
+// Where each desk keeps its pile of waiting work.
+const pile = (a: AgentId): XY => [DESK[a][0] + 5.2, DESK[a][1] - 13.5];
 // Where each face sits in its portrait, as a fraction of the picture.
 const FACE: Record<AgentId, XY> = { producer: [0.55, 0.27], writer: [0.47, 0.17], assessor: [0.52, 0.22], media: [0.47, 0.3], localiser: [0.41, 0.3], reviewer: [0.5, 0.27] };
 const ZOOM = 3.6;
@@ -20,6 +25,7 @@ const face = (a: AgentId): React.CSSProperties => {
   const [fx, fy] = FACE[a], sy = ZOOM * 9 / 16, clamp = (n: number) => Math.max(0, Math.min(100, n));
   return { backgroundImage: `url(${teamImage(a)})`, backgroundSize: `${ZOOM * 100}% auto`, backgroundPosition: `${clamp((fx * ZOOM - 0.5) / (ZOOM - 1) * 100)}% ${clamp((fy * sy - 0.5) / (sy - 1) * 100)}%` };
 };
+const xy = ([x, y]: XY) => ({ '--x': x, '--y': y }) as React.CSSProperties;
 
 const START: AgentNow = { doing: 'waiting', credits: 0, waiting: 0, finished: 0 };
 const short = (s: string, n = 34) => s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s;
@@ -34,15 +40,22 @@ function words(s: AgentNow, started: boolean): { state: string; line: string } {
 export function LiveFloor({ plan, onTalk }: { plan: WorkPlan; onTalk: (a: AgentId) => void }) {
   const reduce = useReducedMotion();
   const [credits, setCredits] = useState<number>(CREDITS.start);
+  const [reject, setReject] = useState<RejectRule>(5);
+  const [sendBacks, setSendBacks] = useState<SendBack[]>([]);
+  // What the person at the sign-off desk approved, and at which step.
+  const [approved, setApproved] = useState<Record<string, number>>({});
   const [step, setStep] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
-  const day = useMemo(() => simulateDay(plan, credits), [plan, credits]);
+  const day = useMemo(() => simulateDay(plan, credits, { reject, sendBacks }), [plan, credits, reject, sendBacks]);
   const last = day.frames.length;
   const scene = useRef<HTMLDivElement>(null);
+  const signPanel = useRef<HTMLElement>(null);
   const auto = useRef(false);
+  const title = useMemo(() => Object.fromEntries(plan.assets.map(a => [a.id, a])), [plan]);
 
-  useEffect(() => { setStep(0); }, [day]);
+  // A new plan or new rules start a new day; decisions at the sign-off desk belong to the old one.
+  useEffect(() => { setStep(0); setSendBacks([]); setApproved({}); }, [plan, credits, reject]);
   // The day starts by itself the first time the floor comes into view, unless motion is reduced.
   useEffect(() => {
     if (reduce || !scene.current || last === 0 || auto.current) return;
@@ -58,11 +71,16 @@ export function LiveFloor({ plan, onTalk }: { plan: WorkPlan; onTalk: (a: AgentI
   }, [playing, step, last, speed]);
 
   const started = step > 0;
-  const frame: Frame | null = started ? day.frames[step - 1] : null;
+  const frame: Frame | null = started ? day.frames[Math.min(step, last) - 1] ?? null : null;
   const now = (a: AgentId): AgentNow => frame ? frame.agents[a] : { ...START, credits };
   const ended = started && step >= last;
-  const ready = frame?.ready ?? 0;
+  const desk = frame?.desk ?? [];
+  const signed = desk.filter(id => approved[id] !== undefined && approved[id] <= step);
+  const waiting = desk.filter(id => !signed.includes(id));
+  const reworked = new Set(sendBacks.map(s => s.assetId));
+  const sentBackSoFar = useMemo(() => day.frames.slice(0, step).reduce((n, f) => n + f.moves.filter(m => m.back).length, 0), [day, step]);
   const feed = useMemo(() => day.frames.slice(0, step).flatMap(f => f.events.map(e => ({ step: f.step, text: e }))).slice(-7).reverse(), [day, step]);
+  const jam = frame ? AGENT_IDS.map(a => ({ a, n: frame.agents[a].waiting })).sort((p, q) => q.n - p.n)[0] : null;
 
   // Who stands where: at the desk, in the lounge, or in pairs at the table.
   const place = useMemo(() => {
@@ -70,47 +88,98 @@ export function LiveFloor({ plan, onTalk }: { plan: WorkPlan; onTalk: (a: AgentI
     let pair = 0; const seen = new Set<AgentId>();
     for (const a of AGENT_IDS) {
       const s = frame ? frame.agents[a] : START;
-      if (s.doing === 'break') at[a] = LOUNGE[a];
+      if (s.doing === 'break') at[a] = LOUNGE[AGENT_IDS[(AGENT_IDS.indexOf(a) + Math.floor((frame?.step ?? 0) / 5)) % AGENT_IDS.length]];
       else if (s.doing === 'chatting' && s.with) {
         if (seen.has(a)) continue;
         const spots = TABLE[Math.min(pair++, TABLE.length - 1)];
-        at[a] = spots[0]; at[s.with] = spots[1]; seen.add(a); seen.add(s.with);
+        const giver = s.verb === 'Handing over' ? a : s.with;
+        const taker = giver === a ? s.with : a;
+        at[giver] = spots[0]; at[taker] = spots[1]; seen.add(a); seen.add(s.with);
       } else at[a] = DESK[a];
     }
     return at;
   }, [frame]);
+  // Who is on the move, and which way they face, for the length of the walk.
+  const before = useRef(place);
+  const [walk, setWalk] = useState<Partial<Record<AgentId, 'left' | 'right'>>>({});
+  const walkTime = Math.max(0.55, 1.1 / Math.sqrt(speed));
+  useEffect(() => {
+    const moving: Partial<Record<AgentId, 'left' | 'right'>> = {};
+    for (const a of AGENT_IDS) { const p = before.current[a], q = place[a]; if (p && q && (p[0] !== q[0] || p[1] !== q[1])) moving[a] = q[0] < p[0] ? 'left' : 'right'; }
+    before.current = place;
+    if (Object.keys(moving).length === 0) return;
+    setWalk(moving);
+    const t = setTimeout(() => setWalk({}), walkTime * 1000 + 40);
+    return () => clearTimeout(t);
+  }, [place, walkTime]);
+  // Work that changes desks this step without a conversation flies across as a folder.
+  const flights = useMemo(() => {
+    if (!frame || !playing || reduce) return [];
+    const after = day.frames[frame.step];
+    return frame.moves.filter(m => !(m.from !== 'people' && m.to !== 'people' && after?.agents[m.from].doing === 'chatting' && after.agents[m.from].assetId === m.assetId))
+      .map(m => ({ key: `${frame.step}-${m.assetId}`, from: m.from === 'people' ? SIGN : pile(m.from), to: m.to === 'people' ? SIGN : pile(m.to), back: m.back }));
+  }, [frame, playing, reduce, day]);
 
   if (day.outcome === 'empty') return <div className="state"><Icon name="route" /><h3 className="heading-sm">The floor is empty</h3><p>The simulated day plays out the work plan. Build a journey and the team has something to do.</p></div>;
   const play = () => { if (step >= last) setStep(0); setPlaying(true); };
   const more = Math.min(CREDITS.max, credits + 20);
+  const approve = (ids: string[]) => setApproved(m => ({ ...m, ...Object.fromEntries(ids.map(id => [id, step])) }));
+  const sendBack = (id: string) => { setSendBacks(s => [...s, { assetId: id, step }]); auto.current = true; setPlaying(true); };
+  const example = frame ? frameStatuses(frame, new Date().toISOString().slice(0, 19) + 'Z').slice(0, 2) : null;
 
   return (
     <div className="floor-wrap">
       <p className="floor-note"><Icon name="info" /><span><b>Simulation.</b> {FLOOR_NOTE.replace('A simulation, not live work. ', '')}</span></p>
       <div className="floor-scroll" tabIndex={0} role="group" aria-label="The office floor. Scroll sideways to see all of it.">
-        <div className={`floor${playing ? ' is-playing' : ''}`} ref={scene} style={{ backgroundImage: `url(${teamFloor})` }}>
-          <span className="floor-zone" style={{ '--x': 27, '--y': 24.5 } as React.CSSProperties}>Desks</span>
-          <span className="floor-zone" style={{ '--x': 64, '--y': 76 } as React.CSSProperties}>Handover table</span>
-          <span className="floor-zone" style={{ '--x': 80, '--y': 61 } as React.CSSProperties}>Break area</span>
+        <div className={`floor${playing ? ' is-playing' : ''}`} ref={scene} style={{ backgroundImage: `url(${teamFloor})`, '--walk': `${walkTime}s` } as React.CSSProperties}>
+          <div className="floor-board" aria-hidden="true">
+            <span className="board-top"><i /> Engine not connected · simulated day</span>
+            <dl>
+              <div><dt>Step</dt><dd>{step}<small> / {last}</small></dd></div>
+              <div><dt>At sign-off</dt><dd>{desk.length}<small> / {day.assets}</small></dd></div>
+              <div><dt>Signed off</dt><dd>{signed.length}</dd></div>
+              <div><dt>Sent back</dt><dd>{sentBackSoFar}</dd></div>
+              <div><dt>Credits used</dt><dd>{frame?.spent ?? 0}<small> / {credits * AGENT_IDS.length}</small></dd></div>
+              <div className="wide"><dt>Longest queue</dt><dd>{jam && jam.n > 0 ? <>{PERSON[jam.a].name}<small> · {jam.n} waiting</small></> : <small>none</small>}</dd></div>
+            </dl>
+          </div>
+          <span className="floor-zone" style={xy([27, 24.5])}>Desks</span>
+          <span className="floor-zone" style={xy([56, 91])}>Handover table</span>
+          <span className="floor-zone" style={xy([87.5, 13.5])}>Break area</span>
+          {AGENT_IDS.map(a => { const n = now(a).waiting; return n > 0 && (
+            <span key={a} className={`floor-pile${n > 3 ? ' tall' : ''}`} style={xy(pile(a))} aria-hidden="true"><i /><i /><i /><b>{n}</b></span>
+          ); })}
+          {flights.map(f => <span key={f.key} className={`floor-fly${f.back ? ' back' : ''}`} style={{ '--x0': f.from[0], '--y0': f.from[1], '--x1': f.to[0], '--y1': f.to[1] } as React.CSSProperties} aria-hidden="true" />)}
           {AGENT_IDS.map(a => {
             const s = now(a), w = words(s, started), [x, y] = place[a] ?? DESK[a];
-            const speaks = s.doing === 'chatting' && s.verb === 'Handing over';
+            const talking = started && s.doing === 'chatting', speaks = talking && s.verb === 'Handing over', replies = talking && !speaks;
             const pct = Math.round(s.credits / credits * 100);
+            const onBreak = started && s.doing === 'break', others = AGENT_IDS.filter(o => o !== a && frame?.agents[o].doing === 'break');
+            // Which way the character faces: the way it walks, toward the person it talks to, or a look around while waiting.
+            // At the desk the character sits and types; it stands only to walk, hand work over or take a break.
+            const seated = !walk[a] && !talking && !onBreak;
+            const partnerX = talking && s.with ? (place[s.with] ?? DESK[s.with])[0] : null;
+            const left = seated ? false : walk[a] ? walk[a] === 'left' : partnerX !== null ? partnerX < x : onBreak ? (step + AGENT_IDS.indexOf(a)) % 2 === 0 : started && s.doing === 'waiting' && (step + AGENT_IDS.indexOf(a)) % 3 === 0;
+            const chatter = onBreak && s.why !== 'credits' && others.length > 0 && (step + AGENT_IDS.indexOf(a)) % 3 === 0;
             return (
-              <button key={a} type="button" className={`tok is-${started ? s.doing : 'waiting'}${s.why === 'credits' ? ' no-credits' : ''}`} style={{ '--x': x, '--y': y } as React.CSSProperties}
+              <button key={a} type="button" className={`tok is-${started ? s.doing : 'waiting'}${s.why === 'credits' ? ' no-credits' : ''}${walk[a] ? ' is-moving' : ''}${left ? ' faces-left' : ''}${speaks ? ' speaks' : ''}${replies ? ' replies' : ''}${seated ? ' is-seated' : ''}`}
+                style={{ ...xy([x, y]), zIndex: 10 + Math.round(y), '--d': `${-AGENT_IDS.indexOf(a) * 0.37}s` } as React.CSSProperties}
                 onClick={() => onTalk(a)} aria-label={`${PERSON[a].name}, ${AGENTS[a].name}. ${w.state}: ${w.line}. Open a conversation.`}>
-                {started && (s.doing === 'working' || speaks) && (
-                  <span className="tok-say" aria-hidden="true">
-                    {s.doing === 'working' && <><b>{s.verb}</b><em>{short(s.asset!)}</em></>}
-                    {speaks && <em>“{short(s.asset!, 28)}” is yours, {PERSON[s.with!].name}.</em>}
-                  </span>
-                )}
-                <span className="tok-face" style={face(a)} aria-hidden="true" />
-                <span className="tok-name" aria-hidden="true">{PERSON[a].name}{started && s.doing === 'break' && <small>{s.why === 'credits' ? 'no credits' : 'break'}</small>}<i><i style={{ transform: `scaleX(${pct / 100})` }} /></i></span>
+                {started && s.doing === 'working' && !walk[a] && <span className="tok-say" aria-hidden="true"><b>{s.verb}<i className="typing"><i /><i /><i /></i></b><em>{short(s.asset!)}</em></span>}
+                {speaks && <span className="tok-say" aria-hidden="true"><em>“{short(s.asset!, 28)}” is yours, {PERSON[s.with!].name}.</em></span>}
+                {replies && <span className="tok-say late" aria-hidden="true"><em>Got it, {PERSON[s.with!].name}. I’ll take it from here.</em></span>}
+                {chatter && !walk[a] && <span className="tok-say small" aria-hidden="true"><i className="typing"><i /><i /><i /></i></span>}
+                <span className="tok-body" aria-hidden="true"><img src={seated ? teamSeat(a) : teamBody(a)} alt="" draggable={false} />{onBreak && s.why === 'credits' && <i className="tok-empty" />}</span>
+                <span className="tok-name" aria-hidden="true">{PERSON[a].name}{onBreak && <small>{s.why === 'credits' ? 'no credits' : 'break'}</small>}<i><i style={{ transform: `scaleX(${pct / 100})` }} /></i></span>
               </button>
             );
           })}
-          <div className="floor-tray" aria-hidden="true"><Icon name="check" /><span><b>{ready}</b> of {day.assets}</span><small>ready for people to sign off</small><i><i style={{ transform: `scaleX(${ready / day.assets})` }} /></i></div>
+          <button type="button" className={`floor-sign${waiting.length ? ' has-work' : ''}`} style={xy(SIGN)} onClick={() => { signPanel.current?.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' }); signPanel.current?.focus({ preventScroll: true }); }}
+            title="Go to the sign-off desk">
+            <span className="sign-icon" aria-hidden="true"><Icon name="people" /></span>
+            <span><b>Sign-off desk</b><small>{waiting.length ? `${waiting.length} waiting for you` : signed.length ? `${signed.length} signed off` : 'People decide here'}</small></span>
+            {waiting.length > 0 && <span className="floor-pile on-sign" aria-hidden="true"><i /><i /><i /><b>{waiting.length}</b></span>}
+          </button>
         </div>
       </div>
 
@@ -128,7 +197,8 @@ export function LiveFloor({ plan, onTalk }: { plan: WorkPlan; onTalk: (a: AgentI
           <input type="range" min={0} max={last} value={step} onChange={e => { setPlaying(false); setStep(Number(e.target.value)); }} aria-valuetext={`Step ${step} of ${last}`} /></label>
         <label className="floor-range"><span>Credits for each agent: <b>{credits}</b></span>
           <input type="range" min={CREDITS.min} max={CREDITS.max} step={CREDITS.step} value={credits} onChange={e => { setPlaying(false); setCredits(Number(e.target.value)); }} aria-describedby="floor-credits" /></label>
-        <p className="caption faint" id="floor-credits">One credit is one step of an agent’s work. The number is illustrative, not a price. Changing it starts the day again.</p>
+        <Select label="Majed sends work back" value={String(reject)} onChange={v => { setPlaying(false); setReject(Number(v) as RejectRule); }} options={[['0', 'Never'], ['5', 'One asset in five'], ['3', 'One asset in three']]} />
+        <p className="caption faint" id="floor-credits">One credit is one step of an agent’s work. Credits and send-backs are illustrative, not a price or a forecast. Changing either starts the day again.</p>
       </div>
 
       {ended && (
@@ -139,6 +209,29 @@ export function LiveFloor({ plan, onTalk }: { plan: WorkPlan; onTalk: (a: AgentI
           </div>
         </div>
       )}
+
+      <section className="card floor-signoff" ref={signPanel} tabIndex={-1} aria-labelledby="floor-sign-h">
+        <div className="signoff-head">
+          <div><h3 className="heading-sm" id="floor-sign-h">Sign-off desk: needs people</h3>
+            <p className="body-sm muted">Nothing leaves the floor without a person. In this simulation you stand in for them: {HUMAN_CHECKS.map(h => h.who.toLowerCase().replace('arabic', 'Arabic')).join(', ')}.</p></div>
+          <div className="signoff-count"><span><b>{waiting.length}</b> waiting</span><span><b>{signed.length}</b> signed off</span></div>
+        </div>
+        {waiting.length === 0
+          ? <p className="body-sm muted signoff-empty"><Icon name={signed.length ? 'check' : 'clock'} /> {signed.length ? 'Nothing is waiting for you at this step.' : started ? 'Nothing has reached the desk yet.' : 'Play the day and finished assets arrive here.'}</p>
+          : <>
+            <ul className="signoff-list">{waiting.map(id => { const a = title[id]; return (
+              <li key={id}>
+                <span><b>{a.title}</b><small>{a.modeName} · built by {PERSON[a.owner].name}{a.standard ? ` · ${a.standard.name} standard, ${a.standard.acceptChecks} acceptance check${a.standard.acceptChecks === 1 ? '' : 's'}` : ''}{reworked.has(id) ? ' · reworked after you sent it back' : ''}</small></span>
+                <span className="row">
+                  <button className="btn btn-primary btn-sm" type="button" onClick={() => approve([id])} aria-label={`Sign off ${a.title}`}><Icon name="check" /> Sign off</button>
+                  <button className="btn btn-outline btn-sm" type="button" onClick={() => sendBack(id)} disabled={reworked.has(id)} aria-label={`Send back ${a.title}`} title={reworked.has(id) ? 'Already reworked once in this simulated day' : undefined}><Icon name="restore" /> Send back</button>
+                </span>
+              </li>
+            ); })}</ul>
+            <div className="row"><button className="btn btn-outline btn-sm" type="button" onClick={() => approve(waiting)}><Icon name="check" /> Sign off all {waiting.length}</button>
+              <span className="caption faint">An asset can be sent back once in a simulated day. Signing off here is part of the simulation and approves nothing real.</span></div>
+          </>}
+      </section>
 
       <div className="floor-below">
         <div className="table-scroll" tabIndex={0} role="region" aria-label="What each agent is doing">
@@ -161,6 +254,16 @@ export function LiveFloor({ plan, onTalk }: { plan: WorkPlan; onTalk: (a: AgentI
             : <ol>{feed.map((e, i) => <li key={`${e.step}-${e.text}`} className={i === 0 ? 'new' : ''}><span>Step {e.step}</span>{e.text}</li>)}</ol>}
         </div>
       </div>
+
+      <details className="std floor-feed-spec">
+        <summary><Icon name="chevron" /><span><b>How this floor would show real work</b><small>The status message a connected engine would send. Not connected in this version.</small></span></summary>
+        <div className="stack-sm">
+          <p className="body-sm">When an authoring engine is connected, each agent would report its own status in the message below, and the floor would show those reports in place of the simulation. It would show only what agents report, and mark a report as stale when it is old. The same definition is in the production brief.</p>
+          <dl className="spec-fields">{STATUS_FIELDS.map(f => <div key={f.field}><dt><code>{f.field}</code></dt><dd>{f.meaning}</dd></div>)}</dl>
+          <p className="caption faint">{example ? `Step ${frame!.step} of the simulation, said in that message (first two agents):` : 'Play the day to see a step of the simulation said in that message.'}</p>
+          {example && <pre className="spec-code" tabIndex={0}>{JSON.stringify(example, null, 2)}</pre>}
+        </div>
+      </details>
     </div>
   );
 }

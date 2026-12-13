@@ -145,7 +145,17 @@ const unfold = async (page, sel) => { const b = page.locator(sel).first(); await
     await floor.getByRole('button', { name: /Give each agent 60 credits and play again/ }).click();
     await floor.getByRole('button', { name: 'Pause' }).click();
     await stepRange.fill(await stepRange.getAttribute('max'));
-    ok(await floor.getByText('The simulated day is done').isVisible() && /24\s*of 24/.test(await floor.locator('.floor-tray').innerText()), 'with enough credits every asset reaches sign-off');
+    ok(await floor.getByText('The simulated day is done').isVisible() && /24\s*waiting/.test(await floor.locator('.signoff-count').innerText()), 'with enough credits every asset reaches the sign-off desk');
+    ok(/Sent back\s*[1-9]/.test(await floor.locator('.floor-board').innerText()), 'the reviewer sends some work back and the board counts it');
+    await floor.locator('.signoff-list li').first().getByRole('button', { name: /^Sign off / }).click();
+    ok(/23\s*waiting/.test(await floor.locator('.signoff-count').innerText()) && /1\s*signed off/.test(await floor.locator('.signoff-count').innerText()), 'a person signs an asset off at the sign-off desk');
+    await floor.locator('.signoff-list li').first().getByRole('button', { name: /^Send back / }).click();
+    await floor.getByText(/You sent “.+” back to/).first().waitFor();
+    if (await floor.getByRole('button', { name: 'Pause' }).isVisible()) await floor.getByRole('button', { name: 'Pause' }).click();
+    await stepRange.fill(await stepRange.getAttribute('max'));
+    ok(await floor.getByText(/reworked after you sent it back/).isVisible() && await floor.locator('.signoff-list li', { hasText: 'reworked after you sent it back' }).getByRole('button', { name: /^Send back / }).isDisabled(), 'an asset sent back by a person is reworked, returns to the desk, and cannot be sent back twice');
+    await floor.locator('.floor-feed-spec summary').click();
+    ok(await floor.getByText(/"kind": "momah.agent-status"/).first().isVisible() && /engine not connected/i.test(await floor.locator('.floor-board').innerText()), 'the floor says no engine is connected and shows the status message one would send');
     await floor.getByRole('button', { name: /^Sara, Assessment designer/ }).click();
     await page.getByRole('dialog', { name: /At Sara/ }).waitFor();
     await page.keyboard.press('Escape');

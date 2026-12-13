@@ -132,6 +132,34 @@ export function workPlan(init: Initiative, standards: StandardsRecord, adoption:
 }
 
 // The work plan as a file a production team could use today, with or without an engine.
+// The status message a connected authoring engine would send for the floor to show real work in
+// place of this simulation. Nothing sends or receives it in this version: it is the agreed shape.
+export const STATUS_KIND = 'momah.agent-status';
+export const STATUS_VERSION = 1;
+export const AGENT_STATUSES = ['working', 'waiting', 'handing-over', 'on-break', 'out-of-credits', 'needs-people', 'error'] as const;
+export type AgentStatus = typeof AGENT_STATUSES[number];
+export interface StatusMessage { kind: typeof STATUS_KIND; version: number; agent: AgentId; status: AgentStatus; assetId?: string; asset?: string; with?: AgentId; note?: string; at: string }
+export const STATUS_FIELDS: { field: string; meaning: string }[] = [
+  { field: 'agent', meaning: `Which agent is reporting: ${AGENT_IDS.join(', ')}.` },
+  { field: 'status', meaning: `One of: ${AGENT_STATUSES.join(', ')}. “needs-people” means the asset is waiting for a person to sign it off.` },
+  { field: 'assetId, asset', meaning: 'The asset in hand, by its id in the production brief and its title. Left out when the agent has none.' },
+  { field: 'with', meaning: 'The other agent in a handover.' },
+  { field: 'note', meaning: 'A short plain-language reason, for example why work was sent back or what the error is.' },
+  { field: 'at', meaning: 'When the agent reported it, as an ISO date and time. The floor shows a status as stale when it is old.' }
+];
+export function statusProblem(m: unknown): string | null {
+  if (!m || typeof m !== 'object') return 'A status must be an object.';
+  const s = m as Record<string, unknown>;
+  if (s.kind !== STATUS_KIND) return `kind must be ${STATUS_KIND}.`;
+  if (s.version !== STATUS_VERSION) return `version must be ${STATUS_VERSION}.`;
+  if (!AGENT_IDS.includes(s.agent as AgentId)) return 'agent is not one of the team.';
+  if (!AGENT_STATUSES.includes(s.status as AgentStatus)) return 'status is not one the floor knows.';
+  if (s.with !== undefined && !AGENT_IDS.includes(s.with as AgentId)) return 'with is not one of the team.';
+  for (const k of ['assetId', 'asset', 'note']) if (s[k] !== undefined && (typeof s[k] !== 'string' || (s[k] as string).length > 300)) return `${k} must be text of at most 300 characters.`;
+  if (typeof s.at !== 'string' || Number.isNaN(Date.parse(s.at))) return 'at must be a date and time.';
+  return null;
+}
+
 export function productionBrief(init: Initiative, standards: StandardsRecord, adoption: AdoptionModel, now = new Date()) {
   const plan = workPlan(init, standards, adoption);
   return {
@@ -145,6 +173,12 @@ export function productionBrief(init: Initiative, standards: StandardsRecord, ad
     team: AGENT_IDS.map(a => ({ id: a, ...AGENTS[a], ...plan.byAgent[a] })),
     peopleDecide: HUMAN_CHECKS,
     openPoints: plan.openPoints,
+    // How a connected engine would report progress back, so the studio's floor can show real work.
+    statusFeed: {
+      connected: false,
+      kind: STATUS_KIND, version: STATUS_VERSION, statuses: AGENT_STATUSES, fields: STATUS_FIELDS,
+      example: { kind: STATUS_KIND, version: STATUS_VERSION, agent: plan.assets[0]?.owner ?? 'writer', status: 'working', ...(plan.assets[0] ? { assetId: plan.assets[0].id, asset: plan.assets[0].title } : {}), at: now.toISOString() } as StatusMessage
+    },
     totals: { assets: plan.assets.length, learnerMinutes: plan.learnerMinutes, byMode: plan.byMode },
     assets: plan.assets.map(a => ({ ...a, owner: AGENTS[a.owner].name, withAgents: a.withAgents.map(x => AGENTS[x].name) }))
   };

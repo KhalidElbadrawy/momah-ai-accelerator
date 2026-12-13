@@ -1,11 +1,15 @@
 // A simulated day on the authoring engine's floor. Nothing here runs an agent: it is a worked
 // example of how the team would move through the work plan, one step at a time, by fixed rules.
-// The same plan and the same credits always give the same day.
-import { AGENT_IDS, PERSON, type AgentId, type PlanAsset, type WorkPlan } from './authoring.ts';
+// The same plan, credits, review rule and decisions always give the same day.
+import { AGENT_IDS, PERSON, STATUS_KIND, STATUS_VERSION, type AgentId, type AgentStatus, type PlanAsset, type StatusMessage, type WorkPlan } from './authoring.ts';
+export { AGENT_STATUSES, STATUS_FIELDS, STATUS_KIND, STATUS_VERSION, statusProblem, type AgentStatus, type StatusMessage } from './authoring.ts';
 
-export const FLOOR_NOTE = 'A simulation, not live work. No agent is running: the floor plays out how this team would move through your work plan. Steps and credits are illustrative.';
+export const FLOOR_NOTE = 'A simulation, not live work. No agent is running: the floor plays out how this team would move through your work plan. Steps, credits and send-backs are illustrative.';
 export const CREDITS = { min: 10, max: 100, step: 10, start: 40 } as const;
-const MAX_STEPS = 800;
+// How often the reviewer sends an asset back the first time it is checked: never, or one in N.
+export const REJECT_RULES = [0, 5, 3] as const;
+export type RejectRule = typeof REJECT_RULES[number];
+const MAX_STEPS = 1200;
 
 // An agent with nothing waiting stays at the desk for a couple of steps before taking a break.
 export type Doing = 'working' | 'waiting' | 'chatting' | 'break';
@@ -15,20 +19,35 @@ export interface AgentNow {
   // Why the agent is on a break: out of credits with work waiting, or nothing to do.
   why?: 'credits' | 'idle';
   // What is in hand, and the verb for this agent's part in it.
-  asset?: string; verb?: string;
+  assetId?: string; asset?: string; verb?: string;
   with?: AgentId;
   credits: number;
   waiting: number;
   finished: number;
 }
-export interface Frame { step: number; agents: Record<AgentId, AgentNow>; events: string[]; ready: number }
+// Where a piece of work went in a step: to another agent, or to the people who sign off.
+export interface Move { from: AgentId | 'people'; to: AgentId | 'people'; assetId: string; asset: string; back: boolean }
+export interface Frame {
+  step: number;
+  agents: Record<AgentId, AgentNow>;
+  events: string[];
+  moves: Move[];
+  // The assets at the sign-off desk, in the order they arrived.
+  desk: string[];
+  spent: number;
+}
+// A decision made at the sign-off desk while watching: sent back after this step.
+export interface SendBack { assetId: string; step: number }
 export interface Day {
   frames: Frame[];
   assets: number;
   outcome: 'finished' | 'stalled' | 'empty';
-  ready: number;
+  atDesk: number;
+  sentBack: number;
   outOfCredits: AgentId[];
   credits: number;
+  // The agent with the most work waiting at any one step.
+  bottleneck: { agent: AgentId; waiting: number } | null;
 }
 
 interface Stage { agent: AgentId; units: number; verb: string; done: string }
@@ -42,11 +61,17 @@ const chain = (a: PlanAsset): Stage[] => {
     { agent: 'reviewer', units: 1, verb: 'Checking', done: 'checked' }
   ];
 };
+const rework = (owner: AgentId): Stage[] => [
+  { agent: owner, units: 1, verb: 'Reworking', done: 'reworked' },
+  { agent: 'localiser', units: 1, verb: 'Updating the Arabic of', done: 'updated the Arabic of' },
+  { agent: 'reviewer', units: 1, verb: 'Checking again', done: 'checked' }
+];
 
-export function simulateDay(plan: WorkPlan, credits: number): Day {
+export function simulateDay(plan: WorkPlan, credits: number, opts: { reject?: RejectRule; sendBacks?: SendBack[] } = {}): Day {
   const budget = Math.max(CREDITS.min, Math.min(CREDITS.max, Math.round(credits)));
-  if (plan.assets.length === 0) return { frames: [], assets: 0, outcome: 'empty', ready: 0, outOfCredits: [], credits: budget };
-  const jobs = plan.assets.map(a => ({ title: a.title, stages: chain(a), at: 0, left: 1 }));
+  const reject = opts.reject ?? 0, sendBacks = opts.sendBacks ?? [];
+  if (plan.assets.length === 0) return { frames: [], assets: 0, outcome: 'empty', atDesk: 0, sentBack: 0, outOfCredits: [], credits: budget, bottleneck: null };
+  const jobs = plan.assets.map(a => ({ id: a.id, title: a.title, owner: a.owner, stages: chain(a), at: 0, left: 1, returned: false }));
   const queue = Object.fromEntries(AGENT_IDS.map(a => [a, [] as number[]])) as Record<AgentId, number[]>;
   jobs.forEach((_, i) => queue.producer.push(i));
   const left = Object.fromEntries(AGENT_IDS.map(a => [a, budget])) as Record<AgentId, number>;
@@ -56,19 +81,34 @@ export function simulateDay(plan: WorkPlan, credits: number): Day {
   const was = Object.fromEntries(AGENT_IDS.map(a => [a, 'working' as Doing | 'credits'])) as Record<AgentId, Doing | 'credits'>;
   const idle = Object.fromEntries(AGENT_IDS.map(a => [a, 0])) as Record<AgentId, number>;
   const frames: Frame[] = [];
-  let ready = 0;
+  let desk: string[] = [], checks = 0, sentBack = 0, spent = 0;
+  let bottleneck: Day['bottleneck'] = null;
+  const lastDecision = sendBacks.reduce((m, s) => Math.max(m, s.step), 0);
+  const end = (outcome: Day['outcome']): Day => ({ frames, assets: jobs.length, outcome, atDesk: desk.length, sentBack, outOfCredits: AGENT_IDS.filter(a => left[a] <= 0 && queue[a].length > 0), credits: budget, bottleneck });
 
   for (let step = 1; step <= MAX_STEPS; step++) {
-    const events: string[] = [], now = {} as Record<AgentId, AgentNow>, arriving: [AgentId, number][] = [], next: typeof talks = [];
+    const events: string[] = [], moves: Move[] = [], now = {} as Record<AgentId, AgentNow>, arriving: [AgentId, number][] = [], next: typeof talks = [];
+    // What the people at the sign-off desk sent back after the step before this one.
+    for (const s of sendBacks) {
+      if (s.step !== step - 1) continue;
+      const i = jobs.findIndex(j => j.id === s.assetId), job = jobs[i];
+      if (!job || !desk.includes(job.id) || job.returned) continue;
+      desk = desk.filter(id => id !== job.id);
+      job.returned = true; job.stages.push(...rework(job.owner)); job.left = 1;
+      sentBack++;
+      queue[job.owner].push(i);
+      moves.push({ from: 'people', to: job.owner, assetId: job.id, asset: job.title, back: true });
+      events.push(`You sent “${job.title}” back to ${PERSON[job.owner].name} from the sign-off desk.`);
+    }
     const busy = new Set<AgentId>();
     for (const t of talks) {
       busy.add(t.from); busy.add(t.to); idle[t.to] = 0; was[t.to] = 'working';
-      const title = jobs[t.job].title;
-      now[t.from] = { doing: 'chatting', with: t.to, asset: title, verb: 'Handing over', credits: 0, waiting: 0, finished: 0 };
-      now[t.to] = { doing: 'chatting', with: t.from, asset: title, verb: 'Taking on', credits: 0, waiting: 0, finished: 0 };
+      const job = jobs[t.job];
+      now[t.from] = { doing: 'chatting', with: t.to, assetId: job.id, asset: job.title, verb: 'Handing over', credits: 0, waiting: 0, finished: 0 };
+      now[t.to] = { doing: 'chatting', with: t.from, assetId: job.id, asset: job.title, verb: 'Taking on', credits: 0, waiting: 0, finished: 0 };
       arriving.push([t.to, t.job]);
     }
-    let moved = talks.length > 0;
+    let moved = talks.length > 0 || moves.length > 0;
     for (const a of AGENT_IDS) {
       if (busy.has(a)) continue;
       const q = queue[a];
@@ -82,7 +122,7 @@ export function simulateDay(plan: WorkPlan, credits: number): Day {
       }
       idle[a] = 0;
       if (left[a] <= 0) {
-        now[a] = { doing: 'break', why: 'credits', asset: jobs[q[0]].title, credits: 0, waiting: 0, finished: 0 };
+        now[a] = { doing: 'break', why: 'credits', assetId: jobs[q[0]].id, asset: jobs[q[0]].title, credits: 0, waiting: 0, finished: 0 };
         if (was[a] !== 'credits') events.push(`${PERSON[a].name} ran out of credits with ${q.length} waiting, and went to the break area.`);
         was[a] = 'credits';
         continue;
@@ -90,36 +130,66 @@ export function simulateDay(plan: WorkPlan, credits: number): Day {
       if (was[a] === 'break' || was[a] === 'credits') events.push(`${PERSON[a].name} is back at the desk.`);
       was[a] = 'working';
       const job = jobs[q[0]], stage = job.stages[job.at];
-      now[a] = { doing: 'working', asset: job.title, verb: stage.verb, credits: 0, waiting: 0, finished: 0 };
-      left[a]--; job.left--; moved = true;
+      now[a] = { doing: 'working', assetId: job.id, asset: job.title, verb: stage.verb, credits: 0, waiting: 0, finished: 0 };
+      left[a]--; spent++; job.left--; moved = true;
       if (job.left > 0) continue;
       const i = q.shift()!;
       finished[a]++;
+      // The reviewer's first check of every Nth asset fails, and the asset goes back to its builder.
+      if (a === 'reviewer' && stage.verb === 'Checking' && reject > 0 && ++checks % reject === 0) {
+        job.stages.splice(job.at + 1, 0, ...rework(job.owner));
+        sentBack++;
+        job.at++; job.left = 1;
+        arriving.push([job.owner, i]);
+        moves.push({ from: a, to: job.owner, assetId: job.id, asset: job.title, back: true });
+        events.push(`${PERSON[a].name} sent “${job.title}” back to ${PERSON[job.owner].name}: it does not meet its standard yet.`);
+        continue;
+      }
       job.at++;
       const after = job.stages[job.at];
-      if (!after) { ready++; events.push(`${PERSON[a].name} ${stage.done} “${job.title}”. It is ready for people to sign off.`); continue; }
+      if (!after) {
+        desk = [...desk, job.id];
+        moves.push({ from: a, to: 'people', assetId: job.id, asset: job.title, back: false });
+        events.push(`${PERSON[a].name} ${stage.done} “${job.title}”. It is at the sign-off desk, waiting for people.`);
+        continue;
+      }
       job.left = after.units;
+      moves.push({ from: a, to: after.agent, assetId: job.id, asset: job.title, back: false });
       events.push(`${PERSON[a].name} ${stage.done} “${job.title}” and passed it to ${PERSON[after.agent].name}.`);
       // The two talk it through only when the receiver is free; otherwise it joins the queue.
-      const free = queue[after.agent].length === 0 && !busy.has(after.agent) && !next.some(t => t.to === after.agent || t.from === after.agent || t.from === a) && !arriving.some(([to]) => to === after.agent);
+      const free = after.agent !== a && queue[after.agent].length === 0 && !busy.has(after.agent) && !next.some(t => t.to === after.agent || t.from === after.agent || t.from === a) && !arriving.some(([to]) => to === after.agent);
       if (free) next.push({ from: a, to: after.agent, job: i });
       else arriving.push([after.agent, i]);
     }
     for (const [to, i] of arriving) queue[to].push(i);
     // An agent picked for a talk next step must not also have been handed work this step.
     talks = next.filter(t => { if (queue[t.to].length === 0) return true; queue[t.to].push(t.job); return false; });
-    for (const a of AGENT_IDS) { now[a].credits = left[a]; now[a].waiting = queue[a].length; now[a].finished = finished[a]; }
-    frames.push({ step, agents: now, events, ready });
-    if (ready === jobs.length) return { frames, assets: jobs.length, outcome: 'finished', ready, outOfCredits: [], credits: budget };
+    for (const a of AGENT_IDS) {
+      now[a].credits = left[a]; now[a].waiting = queue[a].length; now[a].finished = finished[a];
+      if (queue[a].length > (bottleneck?.waiting ?? 1) && a !== 'producer') bottleneck = { agent: a, waiting: queue[a].length };
+    }
+    frames.push({ step, agents: now, events, moves, desk, spent });
+    if (step <= lastDecision) continue;
+    if (desk.length === jobs.length) return end('finished');
     if (!moved && talks.length === 0) break;
   }
-  return { frames, assets: jobs.length, outcome: 'stalled', ready, outOfCredits: AGENT_IDS.filter(a => left[a] <= 0 && queue[a].length > 0), credits: budget };
+  return end('stalled');
 }
 
 export function dayVerdict(day: Day): string {
   if (day.outcome === 'empty') return 'There is no work plan yet, so the floor is empty.';
-  if (day.outcome === 'finished') return `All ${day.assets} assets reached the people who sign off, in ${day.frames.length} steps with ${day.credits} credits each.`;
+  const back = day.sentBack ? ` ${day.sentBack} ${day.sentBack === 1 ? 'was' : 'were'} sent back and reworked on the way.` : '';
+  if (day.outcome === 'finished') return `All ${day.assets} assets reached the sign-off desk in ${day.frames.length} steps, with ${day.credits} credits for each agent.${back} People still decide whether each one is good enough.`;
   const who = day.outOfCredits.map(a => PERSON[a].name);
   const names = who.length <= 1 ? who.join('') : `${who.slice(0, -1).join(', ')} and ${who[who.length - 1]}`;
-  return `The work stopped at step ${day.frames.length}: ${day.ready} of ${day.assets} assets were ready. ${names || 'The team'} ran out of credits with work still waiting. Give the team more credits and play the day again.`;
+  return `The work stopped at step ${day.frames.length}: ${day.atDesk} of ${day.assets} assets reached the sign-off desk. ${names || 'The team'} ran out of credits with work still waiting. Give the team more credits and play the day again.`;
+}
+
+// One step of the simulation, said in the same messages a real engine would send.
+export function frameStatuses(frame: Frame, at: string): StatusMessage[] {
+  return AGENT_IDS.map(agent => {
+    const s = frame.agents[agent];
+    const status: AgentStatus = s.doing === 'working' ? 'working' : s.doing === 'chatting' ? 'handing-over' : s.doing === 'waiting' ? 'waiting' : s.why === 'credits' ? 'out-of-credits' : 'on-break';
+    return { kind: STATUS_KIND, version: STATUS_VERSION, agent, status, ...(s.assetId ? { assetId: s.assetId, asset: s.asset } : {}), ...(s.with ? { with: s.with } : {}), at };
+  });
 }
