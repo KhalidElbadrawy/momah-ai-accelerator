@@ -82,16 +82,17 @@ export function Home() {
         </div>
       </div>
 
-      <div className="wrap">
-        <dl className="facts" data-reveal>
-          {FACTS.map(([n, label, note, to]) => (
-            <div key={to + label}>
-              <dt><CountUp to={n} /></dt>
-              <dd><Link to={to}><b>{label}</b></Link><span>{note}</span></dd>
-            </div>
-          ))}
-        </dl>
-      </div>
+      <section className="section band-dark film-band" aria-labelledby="film-title">
+        <div className="wrap film-wrap">
+          <div className="film-head" data-reveal>
+            <span className="kicker">Watch first</span>
+            <h2 className="heading-xl" id="film-title">See the whole studio in 45 seconds</h2>
+          </div>
+          <video className="video-frame" src={introFilm.src} poster={introFilm.poster} controls playsInline preload="metadata" data-reveal
+            aria-label="Introduction video, 45 seconds, with music and no speech. It opens on the number 15, for the fifteen steps from an AI solution to a learning journey. Three chapters follow, each over screens of the studio: it maps impact, it designs journeys, and it runs production with six AI agents. It closes on the name of the studio." />
+          <p className="film-note body-sm" data-reveal>Music, no speech, so it reads the same with the sound off. Every figure comes from the demonstration design. The six steps below go through it in detail.</p>
+        </div>
+      </section>
 
       <section className="section">
         <div className="wrap">
@@ -111,18 +112,16 @@ export function Home() {
         </div>
       </section>
 
-      <section className="section band-dark">
-        <div className="wrap split">
-          <div data-reveal>
-            <span className="kicker">43-second tour</span>
-            <h2 className="heading-xl">Introduction video</h2>
-            <p>A short film of what the studio does: it maps the impact of an AI solution, designs a journey for each role, and runs the production of the learning assets.</p>
-            <p className="body-sm">The film has no sound. Every figure in it comes from the demonstration design.</p>
-          </div>
-          <video className="video-frame" src={introFilm.src} poster={introFilm.poster} controls playsInline preload="metadata" data-reveal
-            aria-label="Introduction video, 43 seconds, no sound. It opens on the number 15, for the fifteen steps from an AI solution to a learning journey. Three chapters follow, each over screens of the studio: it maps impact, it designs journeys, and it runs production with six AI agents. It closes on the name of the studio." />
-        </div>
-      </section>
+      <div className="wrap">
+        <dl className="facts facts-low" data-reveal>
+          {FACTS.map(([n, label, note, to]) => (
+            <div key={to + label}>
+              <dt><CountUp to={n} /></dt>
+              <dd><Link to={to}><b>{label}</b></Link><span>{note}</span></dd>
+            </div>
+          ))}
+        </dl>
+      </div>
 
       <section className="section">
         <div className="wrap">

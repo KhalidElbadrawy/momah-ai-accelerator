@@ -8,3 +8,5 @@ The landing-page film is drawn by `film.html`, one frame at a time.
 4. Copy the result to `src/assets/media/intro.mp4` and a poster frame to `intro-poster.webp`.
 
 Every figure in the film comes from the demonstration design. Check them again before re-rendering.
+
+The music was generated with ElevenLabs video-to-music from the silent film, so it has to be generated again if the timing changes. It is mixed in with ffmpeg at about -16 LUFS.
