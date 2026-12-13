@@ -132,6 +132,25 @@ const unfold = async (page, sel) => { const b = page.locator(sel).first(); await
     await page.getByRole('link', { name: 'Open the concept and work plan' }).click();
     await page.getByRole('heading', { name: 'Authoring engine', level: 1 }).waitFor();
     ok(await page.getByText('Conceptual, not functional', { exact: true }).isVisible() && await page.locator('.ae-agent').count() === 6, 'the authoring engine page says it is conceptual and shows a team of six agents');
+    // The team sits at desks; each can be asked what it would do, and answers from the rules with AI off.
+    const desks = page.locator('.ae-agent.desk');
+    const pics = await desks.locator('.desk-photo img').evaluateAll(els => els.filter(e => e.complete && e.naturalWidth > 0 && e.alt).length);
+    ok(pics === 6 && await desks.getByText('Not running in this version').count() === 6, 'each agent has a desk with a picture and says it is not running');
+    await page.getByRole('button', { name: 'Talk to Faisal' }).click();
+    const talk = page.getByRole('dialog', { name: /At Faisal/ });
+    await talk.waitFor();
+    ok(await talk.getByText(/Faisal is not running/).isVisible(), 'a conversation says the agent is a concept and is not running');
+    await talk.getByRole('button', { name: 'What would you build for this design?' }).click();
+    await talk.locator('.bubble.agent .bubble-src').first().waitFor();
+    ok(/I would build \d+ assets?/.test(await talk.locator('.talk-log').innerText()) && await talk.locator('.bubble-src', { hasText: 'From the studio’s rules' }).first().isVisible(), 'an agent answers a suggested question from the design and says where the answer came from');
+    ok(await talk.getByLabel('Your question for Faisal').isDisabled() && await talk.getByText(/needs Rafeeq’s AI, which is off/).isVisible(), 'typing a question is unavailable with AI off and says why');
+    await talk.getByRole('button', { name: /^Sara,/ }).click();
+    await page.getByRole('dialog', { name: /At Sara/ }).waitFor();
+    await page.getByRole('button', { name: /^Faisal,/ }).click();
+    ok(/I would build/.test(await page.locator('.talk-log').innerText()), 'walking to another desk and back keeps the conversation');
+    await page.keyboard.press('Escape');
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+    ok(await page.getByRole('button', { name: 'Continue with Faisal' }).isVisible(), 'a desk remembers that a conversation was started');
     const aeRows = await page.locator('.ae-table tbody tr').count();
     ok(aeRows > 5 && await page.locator('.ae-table').getByText(/exception recorded/).first().isVisible(), 'the work plan lists the assets of the design with the standard each must meet');
     await page.getByLabel('Show the work of').selectOption('assessor');

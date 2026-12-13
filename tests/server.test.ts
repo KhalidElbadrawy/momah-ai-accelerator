@@ -126,6 +126,22 @@ function suite(name: string, open: () => Promise<Store>) {
       expect((await putStd({ ...std, modes: { ...std.modes, video: { develop: [] } } })).status).toBeGreaterThanOrEqual(400);
       expect((await putStd({ ...std, version: 2, confirmed: true })).status).toBe(200);
     });
+    it('lets an agent of the authoring engine answer from the rules, and refuses what it cannot do', async () => {
+      await seedDemo(store);
+      const ask = (body: unknown, headers: Record<string, string> = WRITE) => fetch(`${base}/api/rafeeq/agent`, { method: 'POST', headers, body: JSON.stringify({ initiativeId: 'demo-permit-licensing', ...(body as object) }) });
+      const before = JSON.stringify((await store.initiatives.list()).find(r => r.id === 'demo-permit-licensing')!.data);
+      const r = await ask({ agent: 'writer', topic: 'work' });
+      expect(r.status).toBe(200);
+      const answer = await r.json();
+      expect(answer.source).toBe('rules');
+      expect(answer.answer).toMatch(/^I would build \d+ assets?/);
+      expect((await ask({ agent: 'writer', question: 'How long would the first lesson take you?' })).status).toBe(409);
+      expect((await ask({ agent: 'intern', topic: 'work' })).status).toBe(400);
+      expect((await ask({ agent: 'writer', topic: 'salary' })).status).toBe(400);
+      expect((await ask({ agent: 'writer' })).status).toBe(400);
+      expect((await ask({ agent: 'writer', topic: 'work' }, { 'content-type': 'application/json' })).status).toBe(403);
+      expect(JSON.stringify((await store.initiatives.list()).find(r => r.id === 'demo-permit-licensing')!.data)).toBe(before);
+    });
     it('accepts a real picture upload and refuses anything else', async () => {
       const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(32)]);
       const up = (body: Buffer, headers: Record<string, string>) => fetch(`${base}/api/media`, { method: 'POST', headers, body: new Uint8Array(body) });

@@ -3,7 +3,7 @@ import type { Initiative } from '../shared/model.ts';
 import { DEFAULT_ADOPTION } from '../shared/adoption.ts';
 import { permitLicensingInitiative } from '../shared/seed/permitLicensing.ts';
 import { startingStandards } from '../shared/standards.ts';
-import { AGENT_IDS, productionBrief, workPlan } from '../shared/authoring.ts';
+import { AGENT_IDS, AGENT_TOPICS, PERSON, agentAnswer, agentBrief, productionBrief, workPlan } from '../shared/authoring.ts';
 
 const seed = (): Initiative => structuredClone(permitLicensingInitiative());
 const plan = (i: Initiative) => workPlan(i, startingStandards(), DEFAULT_ADOPTION);
@@ -52,5 +52,32 @@ describe('authoring engine work plan', () => {
     expect(b.team.map(t => t.name)).toContain('Quality reviewer');
     expect(b.totals.assets).toBe(b.assets.length);
     expect(typeof b.assets[0].owner).toBe('string');
+  });
+});
+
+describe('authoring engine team conversations', () => {
+  const std = startingStandards();
+  it('gives every agent a name and an answer to every suggested question', () => {
+    const i = seed();
+    expect(new Set(AGENT_IDS.map(a => PERSON[a].name)).size).toBe(AGENT_IDS.length);
+    for (const a of AGENT_IDS) for (const t of AGENT_TOPICS) {
+      const said = agentAnswer(i, std, DEFAULT_ADOPTION, a, t);
+      expect(said.length).toBeGreaterThan(30);
+      expect(said).not.toMatch(/undefined|NaN|\[object/);
+      expect(said).not.toMatch(/\bI (have|\'ve) (built|written|recorded|produced|finished)\b/i);
+    }
+  });
+  it('answers from the design: the numbers match the work plan', () => {
+    const i = seed(), p = plan(i);
+    expect(agentAnswer(i, std, DEFAULT_ADOPTION, 'producer', 'work')).toContain(`all ${p.assets.length} assets`);
+    expect(agentAnswer(i, std, DEFAULT_ADOPTION, 'writer', 'work')).toContain(`${p.byAgent.writer.owns} asset`);
+    const brief = agentBrief(i, std, DEFAULT_ADOPTION, 'assessor');
+    expect(brief.totals).toEqual({ assetsInTheDesign: p.assets.length, youOwn: p.byAgent.assessor.owns, youHelpWith: p.byAgent.assessor.helps });
+    expect(brief.concept).toMatch(/^Conceptual, not functional/);
+    expect(brief.team).toHaveLength(5);
+  });
+  it('says there is nothing to do when the design has no journey', () => {
+    const i = seed(); i.journeys = [];
+    for (const a of AGENT_IDS) expect(agentAnswer(i, std, DEFAULT_ADOPTION, a, 'work')).toMatch(/nothing for me to do yet/);
   });
 });

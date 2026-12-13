@@ -149,3 +149,89 @@ export function productionBrief(init: Initiative, standards: StandardsRecord, ad
     assets: plan.assets.map(a => ({ ...a, owner: AGENTS[a.owner].name, withAgents: a.withAgents.map(x => AGENTS[x].name) }))
   };
 }
+
+// ---- Talking to the team ----
+// Each agent has a name and a way of speaking, so the team reads as people at their desks. An
+// agent explains its part of the work on this design. It does not do the work.
+export const PERSON: Record<AgentId, { name: string; hello: string }> = {
+  producer: { name: 'Noura', hello: 'I plan the work and keep it moving. Ask me what there is to build and who takes what.' },
+  writer: { name: 'Faisal', hello: 'I write what the learner reads, does and is told. Ask me what I would write for this design.' },
+  assessor: { name: 'Sara', hello: 'I build the practice and the tests of capability. Ask me how I would assess these roles.' },
+  media: { name: 'Omar', hello: 'I make what is seen and heard. Ask me what there is to record and film.' },
+  localiser: { name: 'Layla', hello: 'I make every asset work in Arabic. Ask me how that would go here.' },
+  reviewer: { name: 'Majed', hello: 'Nothing reaches a person before I have checked it. Ask me what I check.' }
+};
+export const AGENT_TOPICS = ['work', 'first', 'need', 'checked', 'handoff'] as const;
+export type AgentTopic = (typeof AGENT_TOPICS)[number];
+export const TOPIC_QUESTIONS: Record<AgentTopic, string> = {
+  work: 'What would you build for this design?',
+  first: 'Where would you start?',
+  need: 'What do you need before you can start?',
+  checked: 'How is your work checked?',
+  handoff: 'Who do you work with?'
+};
+export const MAX_AGENT_QUESTION = 400;
+
+const low = (s: string) => s.startsWith('Arabic') ? s : s.charAt(0).toLowerCase() + s.slice(1);
+const list = (xs: string[], max = 4) => xs.length <= max ? xs.join('; ') : `${xs.slice(0, max).join('; ')}; and ${xs.length - max} more`;
+const mine = (plan: WorkPlan, a: AgentId) => a === 'producer' ? plan.assets : plan.assets.filter(x => x.owner === a);
+const helped = (plan: WorkPlan, a: AgentId) => plan.assets.filter(x => x.withAgents.includes(a));
+
+// The facts an agent speaks from: its job, its assets in this design, the standards they must meet
+// and what is still open. Used for the rule-based answers and given to the model when AI is on.
+export function agentBrief(init: Initiative, standards: StandardsRecord, adoption: AdoptionModel, agent: AgentId) {
+  const plan = workPlan(init, standards, adoption);
+  const own = mine(plan, agent), help = helped(plan, agent);
+  const keys = [...new Set([...own, ...help].flatMap(a => a.standard ? [a.standard.key] : []))];
+  return {
+    concept: CONCEPT_NOTE,
+    you: { name: PERSON[agent].name, role: AGENTS[agent].name, does: AGENTS[agent].does, receives: AGENTS[agent].receives, produces: AGENTS[agent].produces },
+    team: AGENT_IDS.filter(a => a !== agent).map(a => ({ name: PERSON[a].name, role: AGENTS[a].name, does: AGENTS[a].does })),
+    peopleDecide: HUMAN_CHECKS,
+    initiative: init.name,
+    totals: { assetsInTheDesign: plan.assets.length, youOwn: own.length, youHelpWith: help.length },
+    yourAssets: own.slice(0, 40).map(a => ({ title: a.title, journey: a.journey, where: a.where, kind: a.modeName, produces: a.deliverable, learnerMinutes: a.learnerMinutes, mandatory: a.mandatory, standard: a.standard?.name ?? null, notes: a.notes })),
+    youHelpWith: help.slice(0, 40).map(a => ({ title: a.title, kind: a.modeName, owner: PERSON[a.owner].name })),
+    standards: {
+      version: standards.version, confirmedByTheMinistry: standards.confirmed,
+      thatApply: keys.map(k => { const [t, id] = k.split(':'); const st = t === 'mode' ? standards.modes[id as Modality] : standards.tracks[id as SegmentId]; return { name: t === 'mode' ? MODALITY_NAMES[id as Modality] : `${adoption.personas[id as SegmentId].name} support track`, ...st, exceptionInThisDesign: init.standardExceptions?.find(e => e.key === k)?.reason ?? null }; })
+    },
+    openPoints: plan.openPoints
+  };
+}
+
+// An answer worked out from the design by rule, for when AI is off or cannot be reached.
+export function agentAnswer(init: Initiative, standards: StandardsRecord, adoption: AdoptionModel, agent: AgentId, topic: AgentTopic): string {
+  const plan = workPlan(init, standards, adoption);
+  const own = mine(plan, agent), help = helped(plan, agent);
+  const n = (k: number, word: string) => `${k} ${word}${k === 1 ? '' : 's'}`;
+  if (plan.assets.length === 0) return 'There is nothing for me to do yet: this design has no journey. Once a journey is built, its items become the assets my team and I would work on.';
+  if (topic === 'work') {
+    if (agent === 'producer') return `I would plan all ${n(plan.assets.length, 'asset')} in this design: ${list(plan.byMode.map(m => `${m.count} × ${m.name}`), 6)}. I give each one an owner, an order and the standard it has to meet.`;
+    if (agent === 'localiser') return `Every one of the ${n(help.length, 'asset')} comes to me once the English is finished, and I make the Arabic version. A fluent person then confirms it; I do not sign off my own Arabic.`;
+    if (agent === 'reviewer') return `I would check all ${n(help.length, 'asset')} against the “Accept” part of its delivery standard before a person sees it. An asset either passes, or goes back with a list of what does not meet the standard.`;
+    if (own.length === 0) return `Nothing in this design is mine to build. ${help.length ? `I would help with ${n(help.length, 'asset')}: ${list(help.map(a => a.title))}.` : 'I would have no part in it as it stands.'}`;
+    return `I would build ${n(own.length, 'asset')}: ${list(own.map(a => `${a.title} (${a.modeName})`))}.${help.length ? ` I would also help with ${n(help.length, 'other')}.` : ''}`;
+  }
+  if (topic === 'first') {
+    const first = own.find(a => a.mandatory) ?? own[0] ?? help[0];
+    if (!first) return 'I have nothing to start on in this design as it stands.';
+    if (agent === 'producer') return `With the plan itself. Then the mandatory items in the first milestone, beginning with “${first.title}”, because everything later in the journey builds on them.`;
+    return `With “${first.title}” in ${first.journey}${first.mandatory ? ', because it is mandatory and sits early in the journey' : ''}. What I produce there: ${first.deliverable.charAt(0).toLowerCase()}${first.deliverable.slice(1)}.`;
+  }
+  if (topic === 'need') {
+    const flagged = (agent === 'producer' ? plan.assets : [...own, ...help]).filter(a => a.notes.length);
+    const parts = [`I work from what the design package gives me: ${AGENTS[agent].receives.charAt(0).toLowerCase()}${AGENTS[agent].receives.slice(1)}`];
+    if (plan.openPoints.length) parts.push(`Before starting I would ask about ${n(plan.openPoints.length, 'thing')}: ${list(plan.openPoints, 3)}`);
+    else parts.push('Nothing is open. The design gives me what I need to start.');
+    if (flagged.length) parts.push(`${n(flagged.length, 'asset')} of mine carr${flagged.length === 1 ? 'ies' : 'y'} a note, starting with “${flagged[0].title}”.`);
+    return parts.join(' ');
+  }
+  if (topic === 'checked') {
+    const st = [...new Set((agent === 'producer' || agent === 'reviewer' || agent === 'localiser' ? plan.assets : own).flatMap(a => a.standard ? [a.standard.name] : []))];
+    if (agent === 'reviewer') return `I am the check. I hold each asset against its delivery standard${st.length ? ` (${list(st, 5)})` : ''}, version ${standards.version}. After me, people decide: ${list(HUMAN_CHECKS.map(h => low(h.who)))}.`;
+    return `${st.length ? `Against the delivery standards for ${list(st, 5)}, version ${standards.version}${standards.confirmed ? '' : ', which the ministry has not confirmed yet'}.` : 'No delivery standard applies to what I would make here.'} ${PERSON.reviewer.name} checks each asset first. Then people decide: ${list(HUMAN_CHECKS.map(h => low(h.who)))}.`;
+  }
+  const mates = [...new Set(agent === 'producer' ? AGENT_IDS.filter(a => a !== 'producer') : [...own.flatMap(a => a.withAgents), ...help.map(a => a.owner)])].filter(a => a !== agent);
+  return `${mates.length ? `With ${list(mates.map(a => `${PERSON[a].name}, the ${low(AGENTS[a].name)}`), 6)}.` : 'With nobody on this design as it stands.'} ${agent === 'producer' ? 'I hand each of them their part of the plan.' : `${PERSON.producer.name} gives me my part of the plan, and ${PERSON.reviewer.name} checks what I finish.`} Nothing goes to the learning platform until people have signed it off.`;
+}

@@ -18,11 +18,12 @@ import { ConflictError, ID_RE, memoryStore, postgresStore, type Collection, type
 import { PERMIT_SOLUTION, permitLicensingInitiative } from '../shared/seed/permitLicensing.ts';
 import { randomUUID } from 'node:crypto';
 import { USER_TYPES_ID, userTypesProblem } from '../shared/userTypes.ts';
-import { STANDARDS_ID, standardsProblem } from '../shared/standards.ts';
+import { STANDARDS_ID, standardsProblem, startingStandards, type StandardsRecord } from '../shared/standards.ts';
+import { AGENT_IDS, AGENT_TOPICS, MAX_AGENT_QUESTION, type AgentId, type AgentTopic } from '../shared/authoring.ts';
 import { ADOPTION_ID, adoptionProblem, currentAdoption, startingAdoption, type AdoptionRecord } from '../shared/adoption.ts';
 import { TAXONOMY_ID, startingRecord, taxonomyAt, taxonomyProblem, type TaxonomyRecord } from '../shared/taxonomy.ts';
 import { SEGMENT_IDS, type Initiative, type Solution } from '../shared/model.ts';
-import { aiError, critiqueDesign, draftBrief, draftJourney, draftMessage, draftScenario, translateArabic, rafeeqStatus, readDocument, writeNarration } from './rafeeq.ts';
+import { aiError, critiqueDesign, draftBrief, draftJourney, draftMessage, draftScenario, translateArabic, rafeeqStatus, readDocument, writeNarration, agentReply, type AgentTurn } from './rafeeq.ts';
 import { MAX_DOCUMENT_BYTES, MAX_PDF_PAGES, READ_BY_RAFEEQ, fileKind, pdfPages } from '../shared/files.ts';
 import type { ImportKind } from '../shared/import.ts';
 
@@ -181,6 +182,19 @@ export function createApp({ store, staticDir = path.resolve('dist'), writeLimit 
         if (action === 'summary') return sendJson(res, 200, await draftBrief(init, solution));
         const s = await draftScenario(init, String(body.objectiveId), taxonomy);
         return s ? sendJson(res, 200, s) : sendJson(res, 404, { error: 'not_found' });
+      }
+      if (action === 'agent') {
+        // A question for one member of the authoring engine's team. It explains; it builds nothing.
+        const agent = body.agent as AgentId, topic = body.topic as AgentTopic | undefined;
+        const question = typeof body.question === 'string' ? body.question.replace(/\s+/g, ' ').trim() : '';
+        if (!(AGENT_IDS as readonly string[]).includes(agent) || (topic !== undefined && !(AGENT_TOPICS as readonly string[]).includes(topic))) return sendJson(res, 400, { error: 'bad_request' });
+        if (!topic && (question.length < 2 || question.length > MAX_AGENT_QUESTION)) return sendJson(res, 400, { error: question.length > MAX_AGENT_QUESTION ? 'too_long' : 'bad_request' });
+        const history = Array.isArray(body.history) ? (body.history as unknown[]).filter((t): t is AgentTurn => !!t && typeof (t as AgentTurn).text === 'string' && ((t as AgentTurn).from === 'you' || (t as AgentTurn).from === 'agent')).slice(-6) : [];
+        const settings = await store.settings.list();
+        const std = (settings.find(r => r.id === STANDARDS_ID)?.data as unknown as StandardsRecord | undefined) ?? startingStandards();
+        const ado = settings.find(r => r.id === ADOPTION_ID)?.data as unknown as AdoptionRecord | undefined;
+        try { return sendJson(res, 200, await agentReply(init, std, currentAdoption(ado ?? startingAdoption()), agent, { topic, question, history })); }
+        catch (e: any) { if (e.code === 'ai_off') return sendJson(res, 409, { error: 'ai_off' }); if (typeof e.code === 'string' && /^ai_/.test(e.code)) return sendJson(res, 502, { error: e.code }); throw e; }
       }
       if (action === 'message') {
         if (!(SEGMENT_IDS as readonly string[]).includes(body.segment)) return sendJson(res, 400, { error: 'bad_request' });
