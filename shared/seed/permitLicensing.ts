@@ -5,6 +5,7 @@
 // People are roles and groups; no person is named.
 import { newInitiative, type Activity, type Initiative, type Journey, type JourneyNode, type LevelId, type Modality, type Origin, type Provenance, type Solution, type SupportTrack } from '../model.ts';
 import { confirmBasis } from '../rules/review.ts';
+import { designMark } from '../rules/summary.ts';
 import { snapshotOf } from '../rules/changes.ts';
 import { STARTER_USER_TYPES } from '../rules/architecture.ts';
 import { packageCaveats } from '../package.ts';
@@ -487,6 +488,8 @@ export function permitLicensingInitiative(): Initiative {
   const clinic = byAct.get('a-clinic')!; clinic.durationMin = 30;
   i.journeys[0].nodes.find(n => n.id === 'n-clinic')!.durationMin = 30;
 
+  // The leadership summary was confirmed against the design as it stands, so it reads as current.
+  i.brief.design = designMark(i);
   confirmBasis(i);
   return i;
 }
