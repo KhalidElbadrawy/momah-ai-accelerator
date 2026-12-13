@@ -330,3 +330,34 @@ The header differs from the other steps (R6). The Rafeeq button covers the side 
 ## Left alone
 
 The caveats worked out from the design that cannot be removed by hand, allowing a draft package to be generated, the "Concept preview · not functional" label on the authoring engine, and recording why a design cannot follow a standard.
+
+# Rafeeq panel
+
+Reviewed with AI drafting off. The panel is a list of things to look at, each with a reason and a link.
+
+## Remaining
+
+| # | Change | Why |
+|---|--------|-----|
+| K1 | Put what concerns the current page first | The panel shows the same initiative-wide points on every page. On step 12 the first one ends with "Go to step 12", a link to the page already open. |
+| K2 | List what Rafeeq can do, with links | Its tools are spread over other pages: draft a journey, write narration, write practice scenarios, draft Arabic, give a second reading, draft the leadership summary, draft support messages. The panel mentions only two, and only when no initiative is open. |
+| K3 | Let a point be marked "Noted" | The orange count stays on every page, including for things already handled, such as the blocked item with an alternative in place. Once noted, the count shows only what is new. |
+| K4 | Offer a docked side panel | The panel floats over the page at 380 by 560 pixels and covers the content it is talking about. Docked, it sits beside the page. This also settles J7. |
+| K5 | Rewrite the reasons in plain words | "The first step whose gate does not pass" and "blocked by a DAP dependency" are internal terms. Match I2, which removes "gate" from the step pages. |
+| K6 | Make the panel useful outside an initiative | On the dashboard it says only "Open an initiative". It names the initiatives that need attention and why, matching D1. |
+
+## Folded into the above
+
+The "AI drafting off" explanation and the keyboard hint take permanent space at the top and bottom. Shrink both to a tag and a tooltip.
+
+## Order
+
+K1 and K2 first: together they turn the panel from a warning list into a guide.
+
+## To decide
+
+The panel has no box for typing a question. "Ask about this design" would be a new feature, not a fix, and is not in the six.
+
+## Left alone
+
+"Suggests, never decides" and "Why I say this" on every point, the AI on or off tag and working with AI off, hiding Rafeeq in the learner preview and the design document, and the draggable robot with its keyboard alternative and "Put it back".
