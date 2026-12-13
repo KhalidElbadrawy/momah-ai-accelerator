@@ -1,17 +1,10 @@
 // Home: what the tool does, with Start and Continue immediately visible.
+import { HeroCity } from '../components/HeroCity';
 import { Link } from 'react-router-dom';
 import { Icon, type IconName } from '../components/Icon.tsx';
 import { CountUp, spotlight, useTilt } from '../components/Motion.tsx';
 import { useApp } from '../state.tsx';
 import { viewOf } from '../view.ts';
-
-const MILESTONES: [string, string, string?][] = [
-  ['Understand', 'AI fundamentals and a responsible use scenario'],
-  ['Prepare', 'Workflow demonstration and a verification job aid'],
-  ['Apply', 'Sandbox review lab and output verification'],
-  ['Demonstrate', 'Applied permit review, assessed against a rubric'],
-  ['Reinforce', 'Supervisor coaching, checklist and peer clinic']
-];
 
 const STAGES: [string, string][] = [
   ['Solution and business', 'The AI solution, the tasks it changes and the human checkpoints.'],
@@ -78,24 +71,22 @@ export function Home() {
             </div>
           </div>
           <div className="pathway-stage">
-            <div className="pathway" ref={tilt} aria-label="Illustrative learning journey for the Permit & Licensing Agent">
-              <span className="cap">Illustrative journey · Licensing Officer</span>
-              <ol>
-                {MILESTONES.map(([title, text, blocked], i) => (
-                  <li key={title} style={{ '--i': i } as React.CSSProperties}>
-                    <span aria-hidden="true">{i + 1}</span>
-                    <div>
-                      <b>{title}</b>
-                      <small>{text}</small>
-                      {blocked && <div><em><Icon name="lock" /> {blocked}</em></div>}
-                    </div>
-                  </li>
-                ))}
-              </ol>
-              <span className="comet" aria-hidden="true"><i /></span>
+            <div className="pathway city" ref={tilt} role="img" aria-label="Illustration: a city district of buildings, parks and roads. An AI layer scans the plan, links buildings across the district and outlines a proposed building on an empty plot.">
+              <span className="cap" aria-hidden="true">Illustration · a city plan, read with AI</span>
+              <HeroCity />
+              <p className="city-status" aria-hidden="true">
+                <span className="pulse" />
+                <span className="city-lines">
+                  <span>Reading land use across the district</span>
+                  <span>Checking a proposed building against the plan</span>
+                  <span>Linking permits, services and inspections</span>
+                </span>
+              </p>
             </div>
-            <span className="float-chip a" aria-hidden="true"><Icon name="route" /> Fast-track branch when the target is already met</span>
-            <span className="float-chip b" aria-hidden="true"><Icon name="check" /> Assessed against a rubric</span>
+            <span className="float-chip a" aria-hidden="true"><Icon name="grid" /> Urban planning</span>
+            <span className="float-chip b" aria-hidden="true"><Icon name="file" /> Building permits</span>
+            <span className="float-chip c" aria-hidden="true"><Icon name="people" /> Municipal services</span>
+            <span className="float-chip d" aria-hidden="true"><Icon name="layers" /> Housing</span>
           </div>
         </div>
       </div>
