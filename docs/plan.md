@@ -418,3 +418,23 @@ How many solutions are expected: a handful (grouping by sector is enough) or doz
 ## Left alone
 
 The short single-column form, the sentence that nothing is assumed about people, leaving the name empty to accept the suggestion, and landing on the first step that needs work after creating.
+
+# Manifest page
+
+Decision by the owner: demote the page. The manifest file stays essential; it is what carries a journey out of the studio. The page is needed only by a developer or platform specialist who wants to inspect the file.
+
+## Remaining
+
+| # | Change | Why |
+|---|--------|-----|
+| X1 | Take "Manifest" out of the journey builder's toolbar | A designer or sponsor never needs it, and it sits next to "Preview as learner". |
+| X2 | Keep the download on the handoff page, with a small "View the file" link | The handoff page already has a download for each journey's manifest. The link is the way to the page for technical readers. Fits the single "Downloads" card in H2. |
+| X3 | Small fixes on the page itself | Show that the journey is a draft (the word appears only inside the JSON). Fix the notice that reads "Design only" as a title and then starts "Design only." again. Add a link back to the builder. |
+
+## Dropped with this decision
+
+A readable view beside the JSON, search and folding in the JSON, untangling the figures, and a field guide for recipients. Reconsider the field guide if a platform team asks for it.
+
+## Left alone
+
+The manifest file and its contents, "Download JSON" with "Copy" beside it, and the design-only notice, which is also written into the file.
