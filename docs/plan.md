@@ -438,3 +438,30 @@ A readable view beside the JSON, search and folding in the JSON, untangling the 
 ## Left alone
 
 The manifest file and its contents, "Download JSON" with "Copy" beside it, and the design-only notice, which is also written into the file.
+
+# Guidance readiness page
+
+A register of which tasks have a walkthrough overlay and what learners get meanwhile.
+
+## Remaining
+
+| # | Change | Why |
+|---|--------|-----|
+| G1 | Fix the step tabs showing two pages as selected | On this page both "Journey builder" and "Guidance readiness" are highlighted as the current tab. |
+| G2 | Show only the fields that fit the state | A "Planned" record still asks for validation evidence, validation date, launch address and revalidation date. Nine fields are shown at once, six squeezed into one row. Reveal each group as the state moves forward. |
+| G3 | Turn "Not delivery-ready" into a checklist | It says "A DAP overlay is planned, but not implemented". List what is still needed: implemented, validated with evidence, launch address recorded, access approved. Tick each as it is met. |
+| G4 | Drop the row of five state chips at the top, or make it a filter | The same five states appear again inside every record as the chooser. The top row looks clickable but does nothing. With many records it is useful as a filter with counts. |
+| G5 | Say which tasks need a record | "Add a coverage record" offers all remaining tasks, but only a task with a guided walkthrough in a journey needs one. Mark those as needed and the rest as optional. |
+| G6 | Allow a record to be removed, and tidy the state chooser | No way to remove a record added by mistake was seen. The state buttons inside the record are small and touch each other. |
+
+## Order
+
+G1 first: it is a visible bug. G2 and G3 together make the page much easier to fill in.
+
+## Seen here, already planned
+
+The header sits above the group bar, unlike the step pages (R6).
+
+## Left alone
+
+"Only the last state, with a launch address and approved access, is delivery-ready", "This tool never opens it" on the launch address, the "Depends on this record" list with its link to the journey item, the alternative and risk fields, and hiding this page until a design uses a guided walkthrough.
