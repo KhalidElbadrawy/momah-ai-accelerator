@@ -1,6 +1,8 @@
-# Landing page plan
+# Plan
 
 Status on 13 December 2026. Nothing below is built until it is agreed.
+
+# Landing page
 
 ## Done
 
@@ -34,3 +36,30 @@ Status on 13 December 2026. Nothing below is built until it is agreed.
 1. Item 7 first: it is a one-line change and removes the last thing tying the hero to one solution.
 2. Items 2 and 3 next: they add what the page is still missing, the office and Rafeeq.
 3. Items 8 and 5 last: they are polish on sections that already work.
+
+# Menu
+
+The menu today: Home, Dashboard, Solutions, Design packages, Foundations, Settings, and the "Start an initiative" button.
+
+## Remaining
+
+| # | Change | Why |
+|---|--------|-----|
+| M1 | Rename "Solutions" to "Initiatives" | The page lists every initiative, grouped by its AI solution. Initiatives are the main thing people work on, and the word is nowhere in the menu except the button. |
+| M2 | Remove "Home" from the menu | The logo already goes to the landing page. For someone returning to work, Dashboard is the real starting point. |
+| M3 | Rename "Foundations" to "Guides" | The page holds the three core ideas, user types, personas and delivery standards. "Foundations" does not tell a newcomer that this is where to read how things work. |
+| M4 | Add a visible "Help" link | Help has no menu entry; its address redirects into Foundations. A small "Help" next to Settings would open the studio guide directly. |
+| M5 | Shorten "Design packages" to "Packages" | Everything in the tool is design, so the first word adds length without meaning. |
+
+## Result
+
+Dashboard, Initiatives, Packages, Guides on the left. Help, Settings and "Start an initiative" on the right.
+
+## Left alone
+
+- The virtual office stays out of the menu. It belongs to one initiative at a time.
+- Settings keeps its name, although it mostly holds the capability framework.
+
+## Risk
+
+Renaming "Solutions" and "Foundations" changes words used in page titles, breadcrumbs and the tests. They change together with the menu.
