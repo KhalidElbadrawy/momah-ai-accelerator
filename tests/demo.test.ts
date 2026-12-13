@@ -3,6 +3,9 @@
 import { describe, expect, it } from 'vitest';
 import type { AddressInfo } from 'node:net';
 import { DEMO_INITIATIVE_ID, DEMO_LIVE_IMPACT, PERMIT_SOLUTION, permitLicensingInitiative } from '../shared/seed/permitLicensing.ts';
+import { demoInitiatives, demoSolutions } from '../shared/seed/demo.ts';
+import { CITIZEN_ENQUIRY_INITIATIVE_ID, INSPECTION_TRIAGE_INITIATIVE_ID } from '../shared/seed/portfolio.ts';
+import { architecture } from '../shared/rules/architecture.ts';
 import { DEFAULT_TAXONOMY, FIVE_DOMAIN_TAXONOMY, NEW_DOMAIN_IDS, currentTaxonomy, startingRecord, taxonomyProblem, withSevenDomains, type TaxonomyRecord } from '../shared/taxonomy.ts';
 import { progress } from '../shared/rules/gates.ts';
 import { needsReview } from '../shared/rules/review.ts';
@@ -64,6 +67,107 @@ describe('the shipped demonstration initiative', () => {
   });
 });
 
+describe('the demonstration portfolio', () => {
+  const domainIds = DEFAULT_TAXONOMY.domains.map(d => d.id);
+  const sols = demoSolutions(), inits = demoInitiatives();
+  const byId = (id: string) => inits.find(i => i.id === id)!;
+  const progressOf = (id: string) => { const i = byId(id); return progress(i, sols.find(s => s.id === i.solutionId), domainIds); };
+  const done = (id: string) => progressOf(id).steps.filter(s => s.state === 'complete').map(s => s.step.n);
+
+  it('has five solutions and three initiatives, all tagged Demo, with the finished design first', () => {
+    expect(sols).toHaveLength(5);
+    expect(inits).toHaveLength(3);
+    expect(sols[0].id).toBe(PERMIT_SOLUTION.id);
+    expect(inits[0].id).toBe(DEMO_INITIATIVE_ID);
+    expect(new Set(sols.map(s => s.id)).size).toBe(5);
+    expect(new Set(inits.map(i => i.id)).size).toBe(3);
+    for (const s of sols) expect(s, s.id).toMatchObject({ demo: true, synthetic: true });
+    for (const i of inits) expect(i, i.id).toMatchObject({ demo: true, synthetic: true, taxonomyVersion: DEFAULT_TAXONOMY.version });
+  });
+  it('every solution has a full profile, an owner marked as a demonstration and five user types', () => {
+    for (const s of sols) {
+      expect(s.name && s.sector && s.purpose, s.id).toBeTruthy();
+      expect(s.owner, s.id).toMatch(/\(demonstration\)$/);
+      expect(['planned', 'pilot', 'live'], s.id).toContain(s.status);
+      expect(s.userTypes, s.id).toHaveLength(5);
+      expect(s.roles!.length, s.id).toBeGreaterThanOrEqual(3);
+      for (const r of s.roles!) expect(s.userTypes!.some(u => u.id === r.userTypeId), `${s.id} ${r.id}`).toBe(true);
+    }
+    expect(new Set(sols.flatMap(s => s.roles!.map(r => r.id))).size).toBe(sols.reduce((n, s) => n + s.roles!.length, 0));
+  });
+  it('every initiative belongs to a solution in the set, and two solutions have no design yet', () => {
+    for (const i of inits) expect(sols.some(s => s.id === i.solutionId), i.id).toBe(true);
+    expect(sols.filter(s => !inits.some(i => i.solutionId === s.id)).map(s => s.id)).toEqual(['sol-land-asset-copilot', 'sol-housing-analytics']);
+  });
+  it('gives a fresh copy each time, so an edit to one does not reach the next', () => {
+    const a = demoSolutions(), b = demoInitiatives();
+    a[1].name = 'Edited'; b[1].roles.length = 0;
+    expect(demoSolutions()[1].name).toBe(sols[1].name);
+    expect(demoInitiatives()[1].roles).toHaveLength(3);
+  });
+  it('writes no em-dash anywhere in the set', () => {
+    expect(JSON.stringify([demoSolutions().slice(1), demoInitiatives().slice(1)])).not.toMatch(/—/);
+  });
+
+  it('the citizen enquiry design is complete through People and capability and stops in Learning design', () => {
+    const p = progressOf(CITIZEN_ENQUIRY_INITIATIVE_ID);
+    expect(done(CITIZEN_ENQUIRY_INITIATIVE_ID)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(p.completeCount).toBeGreaterThanOrEqual(7);
+    expect(p.completeCount).toBeLessThanOrEqual(9);
+    expect(p.current!.step.stage).toBe('Learning design');
+    expect(p.current!.state).toBe('draft');
+    const i = byId(CITIZEN_ENQUIRY_INITIATIVE_ID);
+    expect(i.roles).toHaveLength(3);
+    expect(i.tasks).toHaveLength(4);
+    expect(i.impacts).toHaveLength(4);
+    expect(i.targets).toHaveLength(3 * domainIds.length);
+    expect(i.objectives.length).toBeGreaterThanOrEqual(2);
+    expect([i.interventions, i.activities, i.journeys, i.reinforcement, i.evidenceDesign, i.decisions, i.packages].map(x => x.length)).toEqual([0, 0, 0, 0, 0, 0, 0]);
+  });
+  it('the citizen enquiry design has at least five gaps, one of them two levels, and its unknowns stay unknown', () => {
+    const i = byId(CITIZEN_ENQUIRY_INITIATIVE_ID);
+    const cells = architecture(i, DEFAULT_TAXONOMY).rows.flatMap(r => r.cells);
+    const gaps = cells.flatMap(c => c.gap.kind === 'gap' ? [c.gap] : []);
+    expect(gaps.length).toBeGreaterThanOrEqual(5);
+    expect(gaps.some(g => g.levels >= 2)).toBe(true);
+    expect(cells.every(c => c.gap.kind !== 'unset')).toBe(true);
+    // Unknown is recorded as Unknown, with no method and no date: never defaulted to a level.
+    const unknown = i.evidence.filter(e => e.current === 'unknown');
+    expect(unknown.map(e => e.id)).toEqual(['ev-r-ce-agent-responsible-ai', 'ev-r-ce-supervisor-ai-decision-making', 'ev-r-ce-content-workflow-redesign']);
+    for (const e of unknown) expect([e.method, e.evidenceDate], e.id).toEqual(['', '']);
+    expect(cells.filter(c => c.gap.kind === 'unknown').map(c => c.evidence!.id)).toEqual(unknown.map(e => e.id));
+    for (const e of i.evidence.filter(x => x.current !== 'unknown')) expect(e.method && e.evidenceDate, e.id).toBeTruthy();
+  });
+  it('the citizen enquiry design has one surveyed cohort with a persona mix, and the rest unassessed', () => {
+    const i = byId(CITIZEN_ENQUIRY_INITIATIVE_ID);
+    const surveyed = i.cohorts.filter(c => c.segment !== 'unassessed');
+    expect(surveyed).toHaveLength(1);
+    expect(Object.values(surveyed[0].mix!).reduce((n, v) => n + v, 0)).toBe(100);
+    expect(i.cohorts.filter(c => c.segment === 'unassessed' && !c.mix).length).toBeGreaterThanOrEqual(1);
+    for (const r of i.roles) expect(i.cohorts.some(c => c.roleId === r.id), r.id).toBe(true);
+  });
+  it('the inspection triage design has only just started: no roles, and nothing after the change assessment', () => {
+    const p = progressOf(INSPECTION_TRIAGE_INITIATIVE_ID);
+    expect(done(INSPECTION_TRIAGE_INITIATIVE_ID)).toEqual([1, 2]);
+    expect(['Solution and business', 'Change impact']).toContain(p.current!.step.stage);
+    const i = byId(INSPECTION_TRIAGE_INITIATIVE_ID);
+    expect(i.tasks.length).toBeGreaterThanOrEqual(1);
+    expect([i.roles, i.targets, i.evidence, i.cohorts, i.objectives, i.interventions, i.activities, i.journeys, i.reinforcement, i.evidenceDesign, i.decisions, i.packages].map(x => x.length)).toEqual(Array(12).fill(0));
+  });
+  it('neither unfinished design has anything waiting for review or any blocker', () => {
+    for (const id of [CITIZEN_ENQUIRY_INITIATIVE_ID, INSPECTION_TRIAGE_INITIATIVE_ID]) {
+      expect(needsReview(byId(id)), id).toEqual([]);
+      expect(progressOf(id).blockers, id).toEqual([]);
+    }
+  });
+  it('an unfinished design has no step complete after the first one that is not', () => {
+    for (const id of [CITIZEN_ENQUIRY_INITIATIVE_ID, INSPECTION_TRIAGE_INITIATIVE_ID]) {
+      const p = progressOf(id);
+      expect(p.steps.filter(s => s.step.n > p.current!.step.n && s.state === 'complete').map(s => s.step.n), id).toEqual([]);
+    }
+  });
+});
+
 describe('bringing a saved framework up to seven domains', () => {
   const onlyFive = (first = FIVE_DOMAIN_TAXONOMY): TaxonomyRecord => ({ ...startingRecord(), versions: [first] });
 
@@ -109,7 +213,7 @@ describe('resetting the demonstration set', () => {
 
   it('restores an edited demonstration, removes other Demo designs and leaves untagged work alone', async () => {
     const store = await memoryStore();
-    expect(await resetDemo(store)).toEqual({ solutions: 1, initiatives: 1, removed: 0 });
+    expect(await resetDemo(store)).toEqual({ solutions: 5, initiatives: 3, removed: 0 });
     const find = async (id: string) => (await store.initiatives.list()).find(r => r.id === id);
     const seeded = (await find(DEMO_INITIATIVE_ID))!;
     expect(seeded.data).toEqual(asData(permitLicensingInitiative()));
@@ -121,13 +225,14 @@ describe('resetting the demonstration set', () => {
     await store.initiatives.save('real-work', asData(real), null);
     const realBefore = (await find('real-work'))!;
 
-    expect(await resetDemo(store)).toEqual({ solutions: 1, initiatives: 1, removed: 1 });
+    expect(await resetDemo(store)).toEqual({ solutions: 5, initiatives: 3, removed: 1 });
     expect((await find(DEMO_INITIATIVE_ID))!.data).toEqual(asData(permitLicensingInitiative()));
     expect(await find('demo-started-in-a-walk')).toBeUndefined();
     const realAfter = (await find('real-work'))!;
     expect(realAfter.version).toBe(realBefore.version);
     expect(realAfter.data).toEqual(realBefore.data);
-    expect((await store.solutions.list()).map(s => s.id)).toEqual([PERMIT_SOLUTION.id]);
+    expect((await store.solutions.list()).map(s => s.id).sort()).toEqual(demoSolutions().map(s => s.id).sort());
+    expect((await store.initiatives.list()).map(r => r.id).sort()).toEqual([...demoInitiatives().map(i => i.id), 'real-work'].sort());
     await store.close();
   });
   it('brings the demonstration back after it was deleted', async () => {
@@ -151,7 +256,7 @@ describe('resetting the demonstration set', () => {
       expect((await fetch(`${shown.at}/api/demo/reset`)).status).toBe(405);
       const r = await fetch(`${shown.at}/api/demo/reset`, { method: 'POST', headers: WRITE });
       expect(r.status).toBe(200);
-      expect(await r.json()).toEqual({ solutions: 1, initiatives: 1, removed: 0 });
+      expect(await r.json()).toEqual({ solutions: 5, initiatives: 3, removed: 0 });
       // Shown unless parked: the default lists the demonstration, `scenario: false` hides it.
       expect((await (await fetch(`${shown.at}/api/initiatives`)).json()).items.some((x: { id: string }) => x.id === DEMO_INITIATIVE_ID)).toBe(true);
       expect((await (await fetch(`${parked.at}/api/initiatives`)).json()).items.some((x: { id: string }) => x.id === DEMO_INITIATIVE_ID)).toBe(false);
