@@ -1,5 +1,6 @@
 // The API: saving with version checks, soft delete and restore, write protection, security headers.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { startingStandards } from '../shared/standards.ts';
 import type { AddressInfo } from 'node:net';
 import type http from 'node:http';
 import { createApp, seedDemo } from '../server/index.ts';
@@ -119,6 +120,11 @@ function suite(name: string, open: () => Promise<Store>) {
       const putTypes = (types: unknown, baseVersion: number | null) => fetch(`${base}/api/settings/user-types`, { method: 'PUT', headers: WRITE, body: JSON.stringify({ data: { id: 'user-types', name: 'User types', types }, baseVersion }) });
       expect((await putTypes([{ id: 'ut-a', name: 'Operator', description: '', defaults: {}, milestones: [] }, { id: 'ut-b', name: 'operator', description: '', defaults: {}, milestones: [] }], null)).status).toBeGreaterThanOrEqual(400);
       expect((await putTypes([{ id: 'ut-a', name: 'Operator', description: 'Uses it.', defaults: {}, milestones: [] }], null)).status).toBe(200);
+      // The delivery standards: saved whole, refused with a part missing.
+      const std = startingStandards();
+      const putStd = (data: unknown) => fetch(`${base}/api/settings/delivery-standards`, { method: 'PUT', headers: WRITE, body: JSON.stringify({ data, baseVersion: null }) });
+      expect((await putStd({ ...std, modes: { ...std.modes, video: { develop: [] } } })).status).toBeGreaterThanOrEqual(400);
+      expect((await putStd({ ...std, version: 2, confirmed: true })).status).toBe(200);
     });
     it('accepts a real picture upload and refuses anything else', async () => {
       const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(32)]);

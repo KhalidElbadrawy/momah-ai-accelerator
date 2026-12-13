@@ -21,6 +21,7 @@ any other tool. All content in it is synthetic demonstration data, not approved 
 | Journey Builder, Learner Preview (simulated progress), journey manifest, DAP register | Built |
 | Design review with decision log, handoff package, printable design document | Built |
 | Rafeeq: observations, journey drafts, narration scripts | Built; AI is optional |
+| Delivery standards: how each learning mode and each persona's support track must be developed, implemented and accepted. One versioned set for the ministry (a starter set until confirmed), read in Foundations, edited in Settings. The handoff package and design document carry the standards for the modes and tracks a design uses, with any exception the design records | Built, unit tested |
 | Capability framework: observable behaviours for every domain at every level, versioned with the taxonomy; read in Foundations, edited in Settings | Built, unit tested |
 | Adoption personas page with a scene per persona, compare view and a ready-made pulse survey with scoring rubric ("Try it" is a labelled simulation); wording, statements and cut-offs versioned in Settings | Built, unit tested |
 | Persona mix per cohort with evidence, source and date; support tracks per persona inside each journey (never changing the core path or an assessment); placement rule for the learning platform in the handoff package and every manifest | Built, unit tested |

@@ -12,6 +12,8 @@ import { dapBlocked } from './rules/graph.ts';
 import { needsReview } from './rules/review.ts';
 import { changesSince } from './rules/changes.ts';
 import { stepStatuses } from './rules/gates.ts';
+import { startingStandards, standardsForPackage, type StandardsRecord } from './standards.ts';
+import { MODALITY_NAMES } from './names.ts';
 
 export const PACKAGE_VERSION = 1;
 
@@ -35,8 +37,9 @@ export function packageCaveats(init: Initiative, solution: Solution | undefined,
   return out;
 }
 
-export function handoffPackage(init: Initiative, taxonomy: Taxonomy, record: PackageRecord, opts: { solution?: Solution; now?: Date; adoption?: AdoptionModel } = {}) {
+export function handoffPackage(init: Initiative, taxonomy: Taxonomy, record: PackageRecord, opts: { solution?: Solution; now?: Date; adoption?: AdoptionModel; standards?: StandardsRecord } = {}) {
   const adoption = opts.adoption ?? DEFAULT_ADOPTION;
+  const standards = opts.standards ?? startingStandards();
   const now = opts.now ?? new Date(record.at);
   return {
     kind: 'momah.handoff-package',
@@ -75,9 +78,12 @@ export function handoffPackage(init: Initiative, taxonomy: Taxonomy, record: Pac
     ...(init.brief ? { leadershipSummary: init.brief } : {}),
     learningAndAssessmentModes: init.interventions,
     activityCatalogue: init.activities,
+    // How the learning modes and support tracks this design uses must be developed, implemented and
+    // accepted, with any departure this design records. Only the ones in use are listed.
+    deliveryStandards: standardsForPackage(init, standards, { mode: m => MODALITY_NAMES[m], track: s => adoption.personas[s].name }),
     // Present only when the design uses on-screen guidance.
     ...(usesDap(init) ? { dapRegister: init.dap.map(d => ({ ...d, readiness: dapReadiness(d) })) } : {}),
-    journeys: init.journeys.map(j => journeyManifest(init, j, taxonomy, { solution: opts.solution, recordVersion: record.snapshotVersion, now, adoption })),
+    journeys: init.journeys.map(j => journeyManifest(init, j, taxonomy, { solution: opts.solution, recordVersion: record.snapshotVersion, now, adoption, standards })),
     reinforcementPlan: init.reinforcement,
     readinessEvidenceDesign: init.evidenceDesign,
     decisionLog: init.decisions.map(({ snapshot: _s, ...d }) => d)

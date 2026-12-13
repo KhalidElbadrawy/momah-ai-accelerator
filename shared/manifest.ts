@@ -10,9 +10,10 @@ import { domainName, levelName } from './taxonomy.ts';
 import { architectureData } from './rules/architecture.ts';
 import { DEFAULT_ADOPTION, assignmentStatements, timingName, type AdoptionModel } from './adoption.ts';
 
+import type { StandardsRecord } from './standards.ts';
 export const MANIFEST_VERSION = 1;
 
-export function journeyManifest(init: Initiative, journey: Journey, taxonomy: Taxonomy, opts: { solution?: Solution; recordVersion?: number; now?: Date; adoption?: AdoptionModel } = {}) {
+export function journeyManifest(init: Initiative, journey: Journey, taxonomy: Taxonomy, opts: { solution?: Solution; recordVersion?: number; now?: Date; adoption?: AdoptionModel; standards?: Pick<StandardsRecord, 'version' | 'confirmed'> } = {}) {
   const adoption = opts.adoption ?? DEFAULT_ADOPTION;
   const node = new Map(journey.nodes.map(n => [n.id, n]));
   const findings = validateJourney(journey, init.dap);
@@ -23,6 +24,8 @@ export function journeyManifest(init: Initiative, journey: Journey, taxonomy: Ta
     generatedAt: (opts.now ?? new Date()).toISOString(),
     synthetic: init.synthetic,
     notice: 'Design only. This manifest defines a learning journey and how readiness would be assessed. It does not publish to a learning platform, enrol learners, launch a DAP walkthrough or report that readiness has been achieved.',
+    // The delivery standards this journey is to be built to. The standards themselves are in the handoff package.
+    deliveryStandards: { version: opts.standards?.version ?? 1, confirmed: opts.standards?.confirmed ?? false },
     initiative: { id: init.id, name: init.name, recordVersion: opts.recordVersion ?? null, taxonomyVersion: init.taxonomyVersion },
     solution: opts.solution ? { id: opts.solution.id, name: opts.solution.name } : { id: init.solutionId, name: null },
     journey: {

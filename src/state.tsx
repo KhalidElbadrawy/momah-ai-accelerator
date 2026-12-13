@@ -5,6 +5,7 @@ import { ApiError, api, errorMessage, type DeletedRow, type Row, type Status } f
 import type { Initiative, Solution } from '../shared/model.ts';
 import { TAXONOMY_ID, currentTaxonomy, startingRecord, taxonomyAt, type TaxonomyRecord } from '../shared/taxonomy.ts';
 import type { Taxonomy } from '../shared/model.ts';
+import { STANDARDS_ID, startingStandards, type StandardsRecord } from '../shared/standards.ts';
 import { USER_TYPES_ID, alignSolution, startingUserTypes, type StandardUserType, type UserTypesRecord } from '../shared/userTypes.ts';
 import { ADOPTION_ID, currentAdoption, startingAdoption, type AdoptionModel, type AdoptionRecord } from '../shared/adoption.ts';
 
@@ -26,6 +27,9 @@ interface AppState {
   // The ministry-wide user types. Saving also carries a changed name or meaning to the solutions that use the type.
   userTypes: StandardUserType[];
   saveUserTypes: (types: StandardUserType[]) => Promise<boolean>;
+  // The ministry-wide delivery standards. Each save is a new version.
+  standards: StandardsRecord;
+  saveStandards: (next: Pick<StandardsRecord, 'modes' | 'tracks' | 'confirmed'>) => Promise<boolean>;
   // The adoption personas and the pulse survey: current version, every version, and adding one.
   adoption: AdoptionModel;
   adoptionRecord: AdoptionRecord;
@@ -65,6 +69,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [tax, setTax] = useState<{ version: number | null; data: TaxonomyRecord }>({ version: null, data: startingRecord() });
   const [ado, setAdo] = useState<{ version: number | null; data: AdoptionRecord }>({ version: null, data: startingAdoption() });
   const [uts, setUts] = useState<{ version: number | null; data: UserTypesRecord }>({ version: null, data: startingUserTypes() });
+  const [std, setStd] = useState<{ version: number | null; data: StandardsRecord }>({ version: null, data: startingStandards() });
   const [save, setSave] = useState<SaveState>({ kind: 'idle' });
   const savedTimer = useRef<number | undefined>(undefined);
 
@@ -78,6 +83,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setAdo(a ? { version: a.version, data: a.data } : { version: null, data: startingAdoption() });
       const u = (settings as unknown as Row<UserTypesRecord>[]).find(r => r.id === USER_TYPES_ID);
       const types = (u?.data ?? startingUserTypes()).types;
+      const sd = (settings as unknown as Row<StandardsRecord>[]).find(r => r.id === STANDARDS_ID);
+      setStd(sd ? { version: sd.version, data: sd.data } : { version: null, data: startingStandards() });
       setUts(u ? { version: u.version, data: u.data } : { version: null, data: startingUserTypes() });
       // A solution saved before a type was renamed is shown with the current name; it is stored that way at its next save.
       setStatus(st); setSolutions(sols.map(r => ({ ...r, data: alignSolution(r.data, types) ?? r.data }))); setInitiatives(inits); setDeleted(del);
@@ -139,6 +146,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }), [run, uts, solutions]);
 
+  const saveStandards = useCallback((next: Pick<StandardsRecord, 'modes' | 'tracks' | 'confirmed'>) => run(async () => {
+    const data: StandardsRecord = { ...std.data, ...next, version: std.data.version + 1, changedAt: new Date().toISOString() };
+    const { version } = await api.save('settings', STANDARDS_ID, data, std.version);
+    setStd({ version, data });
+  }), [run, std]);
+
   const flush = useCallback(async (id: string) => {
     timers.current.delete(id);
     if (flushing.current.has(id)) return;
@@ -197,9 +210,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }), [run, setInitiatives]);
 
   const value = useMemo<AppState>(() => ({
-    loading, loadError, status, solutions, initiatives, deleted, save, taxonomy: currentTaxonomy(tax.data), taxonomyRecord: tax.data, saveTaxonomy, adoption: currentAdoption(ado.data), adoptionRecord: ado.data, saveAdoption, userTypes: uts.data.types, saveUserTypes,
+    loading, loadError, status, solutions, initiatives, deleted, save, taxonomy: currentTaxonomy(tax.data), taxonomyRecord: tax.data, saveTaxonomy, adoption: currentAdoption(ado.data), adoptionRecord: ado.data, saveAdoption, userTypes: uts.data.types, saveUserTypes, standards: std.data, saveStandards,
     reload, saveInitiative, saveSolution, updateInitiative, deleteInitiative, restoreInitiative
-  }), [tax, saveTaxonomy, ado, saveAdoption, uts, saveUserTypes, saveSolution, updateInitiative, loading, loadError, status, solutions, initiatives, deleted, save, reload, saveInitiative, deleteInitiative, restoreInitiative]);
+  }), [tax, saveTaxonomy, ado, saveAdoption, uts, saveUserTypes, std, saveStandards, saveSolution, updateInitiative, loading, loadError, status, solutions, initiatives, deleted, save, reload, saveInitiative, deleteInitiative, restoreInitiative]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

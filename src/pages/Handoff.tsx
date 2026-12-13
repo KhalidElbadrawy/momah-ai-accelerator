@@ -21,6 +21,8 @@ import { mixWords, sourceLine } from '../components/Adoption.tsx';
 import { capabilityGap } from '../../shared/rules/gap.ts';
 import { Pentagon } from '../components/Architecture.tsx';
 import { architecture, architectureCsv, architectureData, gapWords, roleSeries } from '../../shared/rules/architecture.ts';
+import { STANDARD_PARTS, modeKey, trackKey, usedStandards } from '../../shared/standards.ts';
+import { StandardView, StandardsStatus } from '../components/Standards.tsx';
 import { DAP_STATE_NAMES, dapReadiness, usesDap } from '../../shared/rules/dap.ts';
 import { journeyDuration, dapBlocked } from '../../shared/rules/graph.ts';
 
@@ -31,13 +33,17 @@ function Handoff() {
   const { view, init, update } = useInit();
   const taxonomy = useTaxonomy(init);
   const [recipient, setRecipient] = useState('');
-  const { adoption } = useApp();
+  const { adoption, standards } = useApp();
   if (!view || !init) return <Missing />;
   const caveats = packageCaveats(init, view.solution, taxonomy);
+  const used = usedStandards(init);
+  const applies = [...used.modes.map(m => ({ key: modeKey(m), name: MODALITY_NAMES[m], kind: 'Learning mode', standard: standards.modes[m] })), ...used.tracks.map(s => ({ key: trackKey(s), name: adoption.personas[s].name, kind: 'Support track', standard: standards.tracks[s] }))];
+  const reason = (key: string) => init.standardExceptions?.find(e => e.key === key)?.reason ?? '';
+  const setReason = (key: string, v: string) => update(d => { const rest = (d.standardExceptions ?? []).filter(e => e.key !== key); d.standardExceptions = v.trim() ? [...rest, { key, reason: v }] : rest; });
   const standing = standingApproval(init);
   const approved = !!standing;
   const drift = standing?.snapshot ? changesSince(init, standing.snapshot, taxonomy).total : 0;
-  const file = (rec: PackageRecord) => download(`${slug(init.name)}-package-v${rec.snapshotVersion}.json`, JSON.stringify(handoffPackage(init, taxonomy, rec, { solution: view.solution, adoption }), null, 2), 'application/json');
+  const file = (rec: PackageRecord) => download(`${slug(init.name)}-package-v${rec.snapshotVersion}.json`, JSON.stringify(handoffPackage(init, taxonomy, rec, { solution: view.solution, adoption, standards }), null, 2), 'application/json');
   const generate = () => {
     const rec: PackageRecord = { id: newId('pkg'), at: new Date().toISOString(), snapshotVersion: view.row.version + 1, recipient: recipient.trim(), caveats };
     update(d => { d.packages.push(rec); });
@@ -70,12 +76,26 @@ function Handoff() {
             </div>
           </section>
 
+          <section className="card stack-sm" aria-labelledby="ho-s" id="standards">
+            <h2 className="heading-sm" id="ho-s">Delivery standards that apply</h2>
+            <p className="body-sm muted">How the learning modes and support tracks this design uses must be developed, implemented and accepted. They come from the ministry's <Link to="/foundations/standards">delivery standards</Link> and go into the package. Where this design cannot follow one, record why.</p>
+            <div className="row"><StandardsStatus rec={standards} /></div>
+            {applies.length === 0 ? <p className="body-sm faint">No learning mode or support track has been chosen yet, so no standard applies.</p> : applies.map(a => (
+              <details className="ut std-apply" key={a.key}>
+                <summary><b>{a.name}</b><small>{a.kind}{reason(a.key).trim() ? ' · exception recorded' : ''}</small></summary>
+                <div className="stack-sm">
+                  <StandardView standard={a.standard} />
+                  <Text label={`Exception for ${a.name}`} hint="Leave empty when the design follows the standard. Otherwise say what differs and why. It is printed beside the standard in the package." multiline rows={2} value={reason(a.key)} onChange={v => setReason(a.key, v)} />
+                </div>
+              </details>
+            ))}
+          </section>
           <section className="card stack-sm" aria-labelledby="ho-c">
             <h2 className="heading-sm" id="ho-c">What the package contains</h2>
             <ul className="contents">
               {([['route', 'Process impact map', init.tasks.length], ['warn', 'Change impact register', init.impacts.length], ['people', 'Role and task matrix', init.roles.length],
                 ['layers', 'Capability framework (behaviours)', taxonomy.domains.filter(d => !d.retired).length * taxonomy.levels.length], ['grid', 'Capability architecture with gaps', init.targets.length], ['people', 'Adoption support map', init.cohorts.length], ['target', 'Placement rule and pulse survey', adoption.survey.questions.length], ['target', 'Objectives', init.objectives.length],
-                ['layers', 'Learning and assessment modes', init.interventions.length], ['book', 'Activity catalogue', init.activities.length], ...(usesDap(init) ? [['shield', 'Guidance (DAP) readiness register', init.dap.length] as const] : []),
+                ['layers', 'Learning and assessment modes', init.interventions.length], ['book', 'Activity catalogue', init.activities.length], ['check', 'Delivery standards that apply', used.modes.length + used.tracks.length], ...(usesDap(init) ? [['shield', 'Guidance (DAP) readiness register', init.dap.length] as const] : []),
                 ['route', 'Journey manifests', init.journeys.length], ['life', 'Reinforcement plan', init.reinforcement.length], ['shield', 'Readiness evidence design', init.evidenceDesign.length],
                 ['check', 'Decision log', init.decisions.length]] as const).map(([icon, label, n]) => <li key={label}><Icon name={icon} /><span>{label}</span><b>{n}</b></li>)}
             </ul>
@@ -109,7 +129,7 @@ function Handoff() {
             <h2 className="heading-sm" id="ho-j">Journey manifests</h2>
             {init.journeys.length === 0 ? <p className="body-sm faint">No journey has been built.</p> : <ul className="link-list">{init.journeys.map(j => (
               <li key={j.id}><Icon name="route" /><Link to={`/i/${init.id}/journeys/${j.id}/manifest`}>{j.title}</Link>
-                <button className="btn btn-ghost btn-sm icon-btn" type="button" aria-label={`Download the manifest for ${j.title}`} onClick={() => download(`${slug(j.title)}-manifest-v${j.version}.json`, JSON.stringify(journeyManifest(init, j, taxonomy, { solution: view.solution, recordVersion: view.row.version, adoption }), null, 2), 'application/json')}><Icon name="download" /></button></li>))}</ul>}
+                <button className="btn btn-ghost btn-sm icon-btn" type="button" aria-label={`Download the manifest for ${j.title}`} onClick={() => download(`${slug(j.title)}-manifest-v${j.version}.json`, JSON.stringify(journeyManifest(init, j, taxonomy, { solution: view.solution, recordVersion: view.row.version, adoption, standards }), null, 2), 'application/json')}><Icon name="download" /></button></li>))}</ul>}
           </section>
           <section className="card stack-sm" aria-labelledby="ho-p">
             <h2 className="heading-sm" id="ho-p">Packages generated</h2>
@@ -153,8 +173,10 @@ export function DocumentPage() { return <Ready><Doc /></Ready>; }
 function Doc() {
   const { view, init } = useInit();
   const taxonomy = useTaxonomy(init);
-  const { adoption } = useApp();
+  const { adoption, standards } = useApp();
   if (!view || !init) return <Missing />;
+  const used = usedStandards(init);
+  const applies = [...used.modes.map(m => ({ key: modeKey(m), name: MODALITY_NAMES[m], kind: 'Learning mode', standard: standards.modes[m] })), ...used.tracks.map(s => ({ key: trackKey(s), name: adoption.personas[s].name, kind: 'Support track', standard: standards.tracks[s] }))];
   const role = (id: string | null) => init.roles.find(r => r.id === id)?.name ?? 'Not chosen';
   const task = (id: string) => init.tasks.find(t => t.id === id)?.name ?? 'Not chosen';
   const obj = (id: string) => init.objectives.find(o => o.id === id)?.action ?? 'Not chosen';
@@ -257,6 +279,11 @@ function Doc() {
           {init.dap.length === 0 ? none : <table><thead><tr><th>Task</th><th>State</th><th>Delivery-ready</th><th>Reason</th><th>Alternative</th></tr></thead>
             <tbody>{init.dap.map(d => { const r = dapReadiness(d); return <tr key={d.id}><td>{task(d.taskId)}</td><td>{DAP_STATE_NAMES[d.state]}</td><td>{r.deliveryReady ? 'Yes' : 'No'}</td><td>{r.reason}</td><td>{d.fallback}</td></tr>; })}</tbody></table>}
         </section>}
+        <section id="standards"><h2>Delivery standards that apply</h2>
+          <p className="faint">Version {standards.version}. {standards.confirmed ? 'Confirmed by the ministry.' : 'A starter set from common practice, not yet confirmed by the ministry.'} Only the learning modes and support tracks this design uses are listed.</p>
+          {applies.length === 0 ? none : <table><thead><tr><th>Standard</th><th>Develop</th><th>Implement</th><th>Accept</th><th>Exception in this design</th></tr></thead>
+            <tbody>{applies.map(a => <tr key={a.key}><td><b>{a.name}</b><br />{a.kind}</td>{STANDARD_PARTS.map(p => <td key={p}><ul>{a.standard[p].map((l, i) => <li key={i}>{l}</li>)}</ul></td>)}<td>{init.standardExceptions?.find(e => e.key === a.key)?.reason || 'None'}</td></tr>)}</tbody></table>}
+        </section>
         <section><h2>11. Learning journeys</h2>
           {init.journeys.length === 0 ? none : init.journeys.map(j => { const d = journeyDuration(j); return (
             <div key={j.id} className="doc-journey"><h3>{j.title}</h3><p>{role(j.roleId)} · {j.milestones.length} milestones · {j.nodes.length} items · {minutes(d.mandatoryMin)} mandatory, {minutes(d.optionalMin)} optional</p>

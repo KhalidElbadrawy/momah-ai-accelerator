@@ -1,12 +1,14 @@
 // Foundations: the ground a designer needs before designing. The capability framework and its
 // proficiency levels, the user types, the adoption personas, and how the studio works. Read-only;
-// the three lists are edited in Settings.
+// the three lists are edited in Settings. The delivery standards are read here too.
 import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
 import { Icon, type IconName } from '../components/Icon.tsx';
 import { Ready } from '../components/Layout.tsx';
 import { Stairs } from '../components/Architecture.tsx';
 import { useApp } from '../state.tsx';
-import { SEGMENT_IDS } from '../../shared/model.ts';
+import { MODALITIES, SEGMENT_IDS } from '../../shared/model.ts';
+import { MODALITY_NAMES } from '../../shared/names.ts';
+import { StandardView, StandardsStatus } from '../components/Standards.tsx';
 import { Framework } from './Framework.tsx';
 import { Personas } from './Personas.tsx';
 import { HelpPage } from './Help.tsx';
@@ -16,6 +18,7 @@ const TABS: { id: string; label: string; icon: IconName }[] = [
   { id: 'framework', label: 'Capability framework', icon: 'layers' },
   { id: 'user-types', label: 'User types', icon: 'people' },
   { id: 'personas', label: 'Adoption personas', icon: 'life' },
+  { id: 'standards', label: 'Delivery standards', icon: 'book' },
   { id: 'studio', label: 'How the studio works', icon: 'help' }
 ];
 
@@ -39,6 +42,7 @@ export function FoundationsPage() {
       {tab === 'framework' && <Framework />}
       {tab === 'user-types' && <UserTypes />}
       {tab === 'personas' && <Personas />}
+      {tab === 'standards' && <Standards />}
       {tab === 'studio' && <HelpPage />}
     </Ready>
   );
@@ -82,6 +86,7 @@ function Overview() {
           <li><b>The gap shapes the journey.</b> One journey per role, built to close the gap between the current and the target level.</li>
           <li><b>Personas shape the support, never the path.</b> Each persona can get its own support beside the journey. It cannot remove a mandatory item, change an assessment or change a target.</li>
         </ol>
+        <p className="body-sm muted">Once a design chooses its learning modes and support tracks, the <Link to="/foundations/standards">delivery standards</Link> say how each must be built, delivered and accepted.</p>
         <p className="body-sm muted">All three are edited in <Link to="/settings">Settings</Link>. Inside an initiative, each can be opened in a side panel at the step that uses it.</p>
       </section>
     </div>
@@ -121,6 +126,36 @@ function UserTypes() {
           <div className="alert info" role="note"><Icon name="info" /><div><b>A user type proposes, the tasks decide</b>These levels are where a role starts. A solution can adjust them on its own profile. In “Capability architecture” every level arrives to confirm, and the role's own tasks can raise or lower it.</div></div>
         </div>
       )}
+    </div>
+  );
+}
+
+function Standards() {
+  const { standards, adoption } = useApp();
+  const group = (title: string, lead: string, items: { key: string; name: string; standard: Parameters<typeof StandardView>[0]['standard'] }[]) => (
+    <section className="stack" aria-label={title}>
+      <div><h2 className="heading-md">{title}</h2><p className="muted body-sm">{lead}</p></div>
+      {items.map(x => (
+        <details className="card std" key={x.key}>
+          <summary><h3 className="heading-sm">{x.name}</h3><Icon name="chevron" /></summary>
+          <StandardView standard={x.standard} />
+        </details>
+      ))}
+    </section>
+  );
+  return (
+    <div className="wrap page fd">
+      <div className="page-head">
+        <div><h1 className="heading-xl">Delivery standards</h1><p className="muted">How each learning mode and each persona's support must be developed, implemented and accepted. They apply to every initiative. A handoff package carries the ones its design uses.</p></div>
+        <Link className="btn btn-outline" to="/settings#standards"><Icon name="settings" /> Edit in Settings</Link>
+      </div>
+      <div className="stack">
+      <div className="row"><StandardsStatus rec={standards} /></div>
+      {!standards.confirmed && <div className="alert info" role="note"><Icon name="info" /><div><b>A starter set</b>These standards are drawn from common practice in learning design, to give the ministry something to react to. They are not ministry policy until they are confirmed in Settings.</div></div>}
+        {group('Learning modes', 'One standard for each way of learning a design can choose.', MODALITIES.map(m => ({ key: m, name: MODALITY_NAMES[m], standard: standards.modes[m] })))}
+        {group('Support tracks', 'One standard for the support given to each adoption persona.', SEGMENT_IDS.map(x => ({ key: x, name: adoption.personas[x].name, standard: standards.tracks[x] })))}
+      <div className="alert info" role="note"><Icon name="info" /><div><b>When a design cannot follow a standard</b>The initiative records the exception and the reason on its Handoff page, and the package carries it beside the standard.</div></div>
+      </div>
     </div>
   );
 }

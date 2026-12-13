@@ -18,6 +18,7 @@ import { ConflictError, ID_RE, memoryStore, postgresStore, type Collection, type
 import { PERMIT_SOLUTION, permitLicensingInitiative } from '../shared/seed/permitLicensing.ts';
 import { randomUUID } from 'node:crypto';
 import { USER_TYPES_ID, userTypesProblem } from '../shared/userTypes.ts';
+import { STANDARDS_ID, standardsProblem } from '../shared/standards.ts';
 import { ADOPTION_ID, adoptionProblem, currentAdoption, startingAdoption, type AdoptionRecord } from '../shared/adoption.ts';
 import { TAXONOMY_ID, startingRecord, taxonomyAt, taxonomyProblem, type TaxonomyRecord } from '../shared/taxonomy.ts';
 import { SEGMENT_IDS, type Initiative, type Solution } from '../shared/model.ts';
@@ -242,6 +243,7 @@ export function createApp({ store, staticDir = path.resolve('dist'), writeLimit 
         const rest = p.slice('/api/settings'.length);
         if (req.method === 'GET' && rest === '') return await handleCollection(req, res, 'settings', rest, store.settings);
         if (req.method === 'PUT' && rest === `/${USER_TYPES_ID}`) return await handleCollection(req, res, 'settings', rest, store.settings, async data => !userTypesProblem(data));
+        if (req.method === 'PUT' && rest === `/${STANDARDS_ID}`) return await handleCollection(req, res, 'settings', rest, store.settings, async data => !standardsProblem(data));
         if (req.method === 'PUT' && rest === `/${ADOPTION_ID}`) {
           return await handleCollection(req, res, 'settings', rest, store.settings, async data => {
             if (adoptionProblem(data)) return false;

@@ -399,3 +399,16 @@ table.list td a.title:hover { color: var(--text-brand); text-decoration: underli
 .facts dd a:focus-visible { outline: none; }
 .facts > div:has(a:focus-visible) { outline: 3px solid var(--primary-600); outline-offset: -3px; }
 @media (hover: hover) and (pointer: fine) { .facts > div:hover { background: var(--primary-50); } .facts > div:hover b { color: var(--text-brand); } }
+
+/* Delivery standards */
+.std-parts { display: grid; gap: var(--s-4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+.std-parts h4 { display: flex; flex-direction: column; gap: 2px; margin-block-end: var(--s-2); }
+.std-parts h4 small { font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--text-tertiary); }
+.std-parts ul { display: grid; gap: var(--s-2); padding-inline-start: var(--s-5); margin: 0; list-style: disc; }
+.std-parts li { font-size: 14px; line-height: 20px; color: var(--text-secondary); }
+details.std > summary { display: flex; justify-content: space-between; align-items: center; gap: var(--s-3); cursor: pointer; list-style: none; }
+details.std > summary::-webkit-details-marker { display: none; }
+details.std > summary .icon { width: 18px; height: 18px; color: var(--text-tertiary); transition: transform 160ms cubic-bezier(.23, 1, .32, 1); }
+details.std[open] > summary .icon { transform: rotate(90deg); }
+details.std[open] > summary { margin-block-end: var(--s-4); }
+@media (prefers-reduced-motion: reduce) { details.std > summary .icon { transition: none; } }

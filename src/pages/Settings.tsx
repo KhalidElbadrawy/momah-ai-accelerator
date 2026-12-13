@@ -8,6 +8,7 @@ import { Ready } from '../components/Layout.tsx';
 import { Text } from '../components/Form.tsx';
 import { AdoptionSettings } from '../components/AdoptionSettings.tsx';
 import { UserTypeSettings } from '../components/UserTypeSettings.tsx';
+import { StandardsSettings } from '../components/Standards.tsx';
 import { useApp } from '../state.tsx';
 import { formatDate } from '../view.ts';
 import { LEVEL_IDS, type DomainDef, type Indicators, type LevelDef, type LevelId } from '../../shared/model.ts';
@@ -190,6 +191,7 @@ function Settings() {
         </div>
       </div>
       <UserTypeSettings />
+      <StandardsSettings />
       <AdoptionSettings />
     </div>
   );
