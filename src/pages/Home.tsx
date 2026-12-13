@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Icon, type IconName } from '../components/Icon.tsx';
 import { CountUp, spotlight, useTilt } from '../components/Motion.tsx';
 import { useApp } from '../state.tsx';
+import { viewOf } from '../view.ts';
 
 const MILESTONES: [string, string, string?][] = [
   ['Understand', 'AI fundamentals and a responsible use scenario'],
@@ -30,13 +31,6 @@ const FEATURES: { icon: IconName; title: string; text: string; built: boolean }[
   { icon: 'file', title: 'A versioned handoff package', text: 'A journey manifest, the catalogue, matrices and a design document, all from one snapshot.', built: true }
 ];
 
-const FACTS: [number, string, string][] = [
-  [6, 'stages', 'from discovery to handover'],
-  [6, 'groups in one flow', 'each step with a clear gate'],
-  [4, 'proficiency levels', 'Awareness to Advocacy'],
-  [5, 'capability domains', 'editable, versioned']
-];
-
 // The headline arrives word by word. The words stay ordinary text, so it reads the same to
 // assistive technology and to search.
 const HEAD_PLAIN = "From an AI solution's impact on work to";
@@ -52,8 +46,20 @@ function Headline() {
 }
 
 export function Home() {
-  const { initiatives } = useApp();
+  const { initiatives, solutions, taxonomyRecord } = useApp();
   const latest = initiatives[0];
+  // The strip under the hero shows the state of the work, and each figure leads to where it is handled.
+  const views = initiatives.map(r => viewOf(r, solutions, taxonomyRecord));
+  const done = views.filter(v => !v.progress.current).length;
+  const blockers = views.reduce((n, v) => n + v.progress.blockers.length, 0);
+  const packages = initiatives.reduce((n, r) => n + r.data.packages.length, 0);
+  const plural = (n: number, one: string, many = `${one}s`) => n === 1 ? one : many;
+  const FACTS: [number, string, string, string][] = [
+    [solutions.length, plural(solutions.length, 'AI solution'), solutions.length ? 'set up and ready to design for' : 'add the first one to begin', solutions.length ? '/solutions' : '/solutions?add=1'],
+    [initiatives.length, plural(initiatives.length, 'Initiative'), initiatives.length ? `${initiatives.length - done} in progress · ${done} complete` : 'start one from a solution', initiatives.length ? '/dashboard' : '/initiatives/new'],
+    [blockers, plural(blockers, 'Blocker'), blockers ? 'to resolve before handoff' : 'nothing is holding a design back', '/dashboard'],
+    [packages, plural(packages, 'Design package'), packages ? 'generated for handoff' : 'none generated yet', '/packages']
+  ];
   const tilt = useTilt<HTMLDivElement>(4);
   return (
     <>
@@ -96,10 +102,10 @@ export function Home() {
 
       <div className="wrap">
         <dl className="facts" data-reveal>
-          {FACTS.map(([n, label, note]) => (
-            <div key={label}>
+          {FACTS.map(([n, label, note, to]) => (
+            <div key={to + label}>
               <dt><CountUp to={n} /></dt>
-              <dd><b>{label}</b><span>{note}</span></dd>
+              <dd><Link to={to}><b>{label}</b></Link><span>{note}</span></dd>
             </div>
           ))}
         </dl>

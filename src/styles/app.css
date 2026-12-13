@@ -391,3 +391,11 @@ table.list td a.title:hover { color: var(--text-brand); text-decoration: underli
 .more[open] { border-style: solid; }
 .more > summary { cursor: pointer; font-size: 14px; line-height: 20px; color: var(--text-brand); border-radius: 4px; }
 .more[open] > summary { margin-block-end: var(--s-3); }
+
+/* Home: each figure in the strip leads to where that work is handled. */
+.facts > div { position: relative; transition: background-color .2s ease; }
+.facts dd a { color: var(--text-primary); text-decoration: none; }
+.facts dd a::after { content: ""; position: absolute; inset: 0; }
+.facts dd a:focus-visible { outline: none; }
+.facts > div:has(a:focus-visible) { outline: 3px solid var(--primary-600); outline-offset: -3px; }
+@media (hover: hover) and (pointer: fine) { .facts > div:hover { background: var(--primary-50); } .facts > div:hover b { color: var(--text-brand); } }
