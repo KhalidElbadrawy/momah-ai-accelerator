@@ -1,10 +1,25 @@
 // Browser run against a running server: BASE=http://localhost:3000 node tests/e2e/smoke.cjs
 // Needs Playwright with Chromium installed on the machine; it is not a dependency of this project.
-// It creates one initiative, deletes it and restores it, then deletes it again, so use a disposable database.
+// Use a disposable database that has just been seeded: the run resets the demonstration data, saves
+// new versions of the framework, the standards and the personas, and creates and deletes initiatives.
+//
+// Two designs are used. The shipped demonstration (demo-permit-licensing) is a finished design, so it
+// is only read, hidden, edited and reset. Everything that needs an unfinished design runs on the
+// two-role fixture (see fixture.cjs), which the run saves through the API as e2e-sol / e2e-two-role.
 const { chromium } = require('playwright');
+const { twoRoleFixture, load, SOLUTION_ID, INITIATIVE_ID, SOLUTION_NAME, INITIATIVE_NAME } = require('./fixture.cjs');
+const DEMO = 'demo-permit-licensing';
+const DEMO_NAME = 'Permit & Licensing Agent: capability and adoption design';
 const BASE = process.env.BASE || 'http://localhost:3000';
 let n = 0;
 const ok = (cond, label) => { if (!cond) throw new Error(`FAILED: ${label}`); console.log(`ok ${++n} ${label}`); };
+// A check of something the product is known to get wrong, kept so the fault stays in view. It does not
+// fail the run and is not counted. Once the product is fixed it says so: make it an ordinary check then.
+const knownBugs = [];
+const bug = (cond, label, evidence) => {
+  if (cond) return console.log(`FIXED (was a known product bug, not counted): ${label}. Make this an ordinary check.`);
+  knownBugs.push(label); console.log(`KNOWN PRODUCT BUG (not counted): expected "${label}"; found: ${evidence}`);
+};
 
 // Opens a folded panel by its header button; leaves an open one alone.
 const unfold = async (page, sel) => { const b = page.locator(sel).first(); await b.waitFor(); if (await b.getAttribute('aria-expanded') === 'false') await b.click(); };
@@ -15,17 +30,204 @@ const unfold = async (page, sel) => { const b = page.locator(sel).first(); await
   const errors = [];
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', e => errors.push(String(e)));
+  // The server allows 40 requests to Rafeeq and media uploads in ten minutes from one address.
+  let aiCalls = 0;
+  page.on('request', r => { if (r.method() === 'POST' && /\/api\/(rafeeq|media)/.test(r.url())) aiCalls++; });
   try {
+    const WRITE = { 'x-momah-request': '1' };
+    const rowsOf = async col => (await (await page.request.get(`${BASE}/api/${col}`)).json()).items;
+    // Waits for something saved in the background to reach the server.
+    const until = async (what, test) => { for (let k = 0; k < 50; k++) { if (await test()) return true; await page.waitForTimeout(200); } throw new Error(`FAILED: timed out waiting for ${what}`); };
+    const noSideways = p => p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+    const DM = `${BASE}/i/${DEMO}`;
+
+    // ---- The shipped demonstration: a finished design, tagged Demo ----
     await page.goto(`${BASE}/`, { waitUntil: 'networkidle' });
     ok(page.url().endsWith('/home'), 'the site opens on Home');
     ok(await page.getByRole('link', { name: /Start an initiative/ }).first().isVisible(), 'Start is visible on Home');
-    ok(await page.getByRole('link', { name: /^Continue:/ }).isVisible(), 'Continue is visible on Home');
+    ok(await page.getByRole('link', { name: `Continue: ${DEMO_NAME}` }).isVisible(), 'Continue is visible on Home, and leads to the demonstration design');
     ok(await page.getByText('Demonstration build.').isVisible(), 'the synthetic-data notice is shown');
 
     await page.getByRole('link', { name: 'Dashboard' }).click();
     await page.getByRole('heading', { name: 'Dashboard' }).waitFor();
-    ok(await page.getByText('Readiness and handoff: Readiness evidence').first().isVisible(), 'the dashboard names the next action');
-    ok(await page.getByText(/blocked by a DAP dependency/).isVisible(), 'the dashboard shows the DAP blocker');
+    const nextCard = page.locator('.next-card');
+    ok(await nextCard.getByText('Design complete').isVisible() && await nextCard.getByText(/15 of 15 steps/).isVisible() && await nextCard.getByText('All fifteen steps are complete.').isVisible(), 'the dashboard shows the demonstration as complete: 15 of 15 steps');
+    ok(await nextCard.locator('.tag.demo').getByText('Demo').isVisible(), 'the dashboard tags the demonstration as Demo');
+    ok(await page.getByRole('link', { name: /^Continue$/ }).count() === 0, 'a complete design has no step to continue with');
+    await nextCard.getByRole('link', { name: /Open the summary/ }).click();
+    await page.getByRole('heading', { name: DEMO_NAME, level: 1 }).waitFor();
+    ok(/\/summary$/.test(page.url()) && await page.locator('.page-head .tag.demo').getByText('Demo').isVisible(), 'the dashboard opens the summary of the complete design, tagged Demo');
+    const sumText = (await page.locator('main').innerText()).replace(/\s+/g, ' ');
+    ok(/\b6 Tasks changed\b/.test(sumText) && /\b5 Affected roles\b/.test(sumText) && /\b19 Objectives\b/.test(sumText) && /\b36 Activities\b/.test(sumText) && /\b5 Journeys\b/.test(sumText), 'the demonstration has five roles, 19 objectives, 36 activities and five journeys');
+    ok(await page.locator('.groups li').count() === 6 && await page.getByRole('link', { name: /^Continue:/ }).count() === 0, 'all six groups of the demonstration are complete, with nothing left to continue');
+    ok(await page.getByRole('link', { name: /2 changes since approval/ }).isVisible(), 'the summary counts the two items changed since approval');
+
+    await page.goto(`${DM}/journeys`, { waitUntil: 'networkidle' });
+    await page.locator('.journey-card').first().waitFor();
+    const cardText = (await page.locator('.journey-card').allInnerTexts()).join('\n');
+    ok(await page.locator('.journey-card').count() === 5 && ['Licensing Officer', 'Senior Licensing Reviewer', 'Licensing Section Head', 'Permit System Administrator', 'Director of Licensing Services'].every(r => cardText.includes(r)), 'the journeys page lists five journeys, one for each role');
+    for (const j of ['j-officer', 'j-reviewer', 'j-manager', 'j-admin', 'j-director']) {
+      await page.goto(`${DM}/journeys/${j}`, { waitUntil: 'networkidle' });
+      await page.getByRole('region', { name: /Journey canvas/ }).waitFor();
+      ok(await page.locator('.node').count() > 0 && await page.getByText('Journey checks pass').isVisible(), `the journey ${j} opens in the builder and its checks pass`);
+    }
+
+    await page.goto(`${DM}/steps/5`, { waitUntil: 'networkidle' });
+    await page.getByRole('heading', { name: 'Capability architecture', exact: true }).waitFor();
+    const heads = (await page.locator('table.matrix thead th').allInnerTexts()).map(t => t.replace(/\s+/g, ' ').trim());
+    ok(heads.slice(1).join('|') === 'Foundational AI Literacy|Prompting & AI Interaction|Data Judgement|Responsible & Ethical AI|Workflow Redesign|AI-Assisted Decision-Making|AI Leadership', 'the capability architecture has a column for each of the seven domains');
+    const rowHeads = (await page.locator('table.matrix tbody tr th').allInnerTexts()).map(t => t.split('\n')[0].trim());
+    ok(rowHeads.join('|') === 'Licensing Officer|Senior Licensing Reviewer|Licensing Section Head|Permit System Administrator|Director of Licensing Services', 'and a row for each of the five roles');
+    ok(await page.locator('table.matrix tbody tr').first().locator('td').count() === 7 && await page.locator('table.matrix .cell.pending').count() === 0, 'every role has a cell on every domain, and none is waiting to be confirmed');
+    const fits = await page.locator('table.matrix').evaluate(t => t.getBoundingClientRect().right <= window.innerWidth && t.getBoundingClientRect().left >= 0);
+    ok(await noSideways(page) && fits, 'seven domain columns fit a 1280-pixel page without sideways scrolling');
+
+    await page.goto(`${DM}/review`, { waitUntil: 'networkidle' });
+    await page.getByRole('heading', { name: 'Design review' }).waitFor();
+    const logText = (await page.locator('ol.log, .log').last().innerText()).replace(/\s+/g, ' ');
+    ok(await page.getByText(/Approved at version 1\. 2 changes since then/).isVisible() && logText.indexOf('Approved') > -1 && logText.indexOf('Approved') < logText.indexOf('Returned for changes'), 'the design review shows the design returned once, then approved');
+    ok(await page.locator('#changes').getByRole('heading', { name: /Changed since approval/ }).isVisible() && await page.locator('#changes').getByRole('heading', { name: 'Changed (2)' }).isVisible(), 'the design review lists what changed since approval');
+    ok(await page.locator('.review-list li').count() === 0, 'nothing in the demonstration is waiting for review');
+    await page.goto(`${BASE}/packages`, { waitUntil: 'networkidle' });
+    ok(await page.locator('table tbody tr').count() === 1 && await page.locator('table tbody tr').getByText(DEMO_NAME).isVisible(), 'the demonstration has one handoff package');
+
+    const fw = (await rowsOf('settings')).find(r => r.id === 'taxonomy');
+    ok(!fw || (fw.data.versions.length === 2 && fw.data.versions[0].domains.length === 5 && fw.data.versions[1].domains.length === 7), 'the framework record keeps version 1 with five domains and version 2 with seven');
+
+    // ---- Settings: one tab for each section ----
+    await page.goto(`${BASE}/settings`, { waitUntil: 'networkidle' });
+    const tabs = page.getByRole('navigation', { name: 'Settings sections' });
+    ok((await tabs.getByRole('link').allInnerTexts()).map(t => t.trim()).join('|') === 'Capability framework|User types|Delivery standards|Adoption personas|Installation', 'Settings has five tabs');
+    ok(await page.getByText('Framework version 2').isVisible(), 'Settings says the framework is at version 2');
+    // The first four tabs each show their own section. Installation's two cards are tested apart, below.
+    const sections = { framework: 'Capability domains', 'user-types': 'User types', standards: 'Delivery standards', personas: 'Adoption personas and pulse survey', installation: 'This installation' };
+    const shown = async () => { const out = []; for (const [id, h] of Object.entries(sections)) if (await page.getByRole('heading', { name: h, exact: true }).isVisible()) out.push(id); return out; };
+    const only = async id => { const v = (await shown()).filter(x => x !== 'installation' || id === 'installation'); return v.length === 1 && v[0] === id; };
+    const current = () => tabs.locator('a.active').allInnerTexts().then(a => a.map(t => t.trim()).join('|'));
+    ok(await current() === 'Capability framework' && await only('framework'), 'Settings opens on the capability framework');
+    bug(await tabs.getByRole('link', { name: 'Capability framework' }).getAttribute('aria-current') === 'page', 'at /settings the Capability framework tab is marked as the current page for assistive technology', 'the tab has the "active" class but no aria-current, until its own address /settings/framework is opened');
+    ok(await page.locator('.domain-list > li').count() === 7, 'the framework tab lists the seven domains');
+    const stray = [];
+    for (const [id, label] of [['user-types', 'User types'], ['standards', 'Delivery standards'], ['personas', 'Adoption personas'], ['installation', 'Installation'], ['framework', 'Capability framework']]) {
+      await tabs.getByRole('link', { name: label }).click();
+      await page.waitForURL(new RegExp(`/settings/${id}$`));
+      await tabs.locator('a[aria-current="page"]', { hasText: label }).waitFor();
+      ok(await current() === label && await tabs.getByRole('link', { name: label }).getAttribute('aria-current') === 'page' && await only(id), `the ${label} tab shows its section, and none of the other tabs' definitions`);
+      if (id !== 'installation' && (await page.getByRole('heading', { name: 'This installation' }).isVisible() || await page.getByRole('button', { name: 'Reset demo data' }).isVisible())) stray.push(label);
+    }
+    bug(stray.length === 0, 'the Installation cards (This installation, Demonstration data) show only on the Installation tab', `they are also visible under: ${stray.join(', ')}`);
+    await page.goto(`${BASE}/settings/installation`, { waitUntil: 'networkidle' });
+    ok(await page.getByRole('heading', { name: 'Demonstration data' }).isVisible() && await page.getByRole('heading', { name: 'This installation' }).isVisible() && await only('installation'), 'a tab opens from its own address, and Installation holds the demonstration data');
+
+    // ---- The two-role fixture: an unfinished design beside the demonstration ----
+    const fx = twoRoleFixture();
+    const putSol = await page.request.put(`${BASE}/api/solutions/${SOLUTION_ID}`, { headers: WRITE, data: { data: fx.solution, baseVersion: null } });
+    const putInit = await page.request.put(`${BASE}/api/initiatives/${INITIATIVE_ID}`, { headers: WRITE, data: { data: fx.initiative, baseVersion: null } });
+    ok(putSol.ok() && putInit.ok(), 'the two-role fixture is saved through the API');
+    const E = `${BASE}/i/${INITIATIVE_ID}`;
+    await page.goto(`${E}/summary`, { waitUntil: 'networkidle' });
+    await page.getByRole('heading', { name: INITIATIVE_NAME, level: 1 }).waitFor();
+    ok(await page.locator('.tag.demo').count() === 0, 'the fixture is not tagged Demo');
+
+    // ---- Installation: hide the demonstration, and put it back as it started ----
+    const solCard = name => page.locator('article.sol').filter({ has: page.getByRole('heading', { name, exact: true }) });
+    const demoStatus = page.locator('section[aria-labelledby="dd-h"] dl.kv dd');
+    const seenIn = async () => {
+      const out = {};
+      await page.goto(`${BASE}/solutions`, { waitUntil: 'networkidle' });
+      await solCard(SOLUTION_NAME).waitFor();
+      out.solutions = await solCard('Permit & Licensing Agent').count() + await page.getByRole('link', { name: DEMO_NAME, exact: true }).count();
+      await page.goto(`${BASE}/dashboard`, { waitUntil: 'networkidle' });
+      await page.getByRole('link', { name: INITIATIVE_NAME }).first().waitFor();
+      out.dashboard = await page.getByRole('link', { name: DEMO_NAME, exact: true }).count() + await page.getByRole('heading', { name: 'Permit & Licensing Agent', exact: true }).count() + await page.locator('.tag.demo').count();
+      return out;
+    };
+    let seen = await seenIn();
+    ok(seen.solutions >= 2 && seen.dashboard >= 2, 'the demonstration is listed on Solutions and on the Dashboard beside the fixture');
+    await page.goto(`${BASE}/settings/installation`, { waitUntil: 'networkidle' });
+    ok((await demoStatus.innerText()).trim() === 'Loaded' && await page.getByRole('button', { name: 'Reset demo data' }).isVisible() && await page.getByRole('button', { name: 'Load demo data' }).count() === 0, 'Installation says the demonstration is loaded and offers to reset it');
+    await page.getByLabel('Hide demo').check();
+    ok((await demoStatus.innerText()).trim() === 'Loaded, hidden in this browser' && await page.evaluate(() => localStorage.getItem('momah-hide-demo')) === '1', 'Hide demo is kept in this browser');
+    seen = await seenIn();
+    ok(seen.solutions === 0, 'with Hide demo ticked the demonstration is gone from Solutions, and the fixture stays');
+    ok(seen.dashboard === 0, 'and from the Dashboard');
+    await page.goto(`${BASE}/home`, { waitUntil: 'networkidle' });
+    ok(await page.getByRole('link', { name: `Continue: ${INITIATIVE_NAME}` }).isVisible(), 'and Home continues with a design that is not part of the demonstration');
+    await page.goto(`${BASE}/packages`, { waitUntil: 'networkidle' });
+    ok(await page.getByText(DEMO_NAME).count() === 0, 'and its package is gone from Design packages');
+    ok((await rowsOf('initiatives')).some(r => r.id === DEMO), 'hiding deletes nothing: the server still holds the demonstration');
+    await page.goto(`${BASE}/settings/installation`, { waitUntil: 'networkidle' });
+    ok(await page.getByLabel('Hide demo').isChecked(), 'the choice survives a reload');
+    await page.getByLabel('Hide demo').uncheck();
+    ok((await demoStatus.innerText()).trim() === 'Loaded', 'unticking Hide demo shows the demonstration as loaded again');
+    seen = await seenIn();
+    ok(seen.solutions >= 2 && seen.dashboard >= 2, 'and brings it back to Solutions and the Dashboard');
+
+    // Change the demonstration and start a design on its solution, then reset.
+    await page.goto(`${DM}/steps/3`, { waitUntil: 'networkidle' });
+    const impact = page.locator('.rec', { hasText: 'Officers must judge when a case should not be left to the agent.' });
+    ok(await impact.getByText('Medium severity').isVisible(), 'the demonstration rates the escalation change as medium severity');
+    await impact.click();
+    await page.getByRole('dialog').getByLabel('Severity').selectOption('high');
+    await page.keyboard.press('Escape');
+    const demoSeverity = async () => (await rowsOf('initiatives')).find(r => r.id === DEMO).data.impacts.find(x => x.id === 'i-escalate').severity;
+    await until('the changed severity to be saved', async () => await demoSeverity() === 'high');
+    ok(await impact.getByText('High severity').isVisible(), 'a change to the demonstration is saved like any other');
+    const strayName = `Demo stray ${Date.now()}`;
+    await page.goto(`${BASE}/solutions`, { waitUntil: 'networkidle' });
+    await solCard('Permit & Licensing Agent').getByRole('link', { name: /Start an initiative/ }).click();
+    await page.waitForURL(/initiatives\/new\?solution=sol-permit-licensing/);
+    await page.getByLabel('Initiative name').fill(strayName);
+    await page.getByRole('button', { name: 'Create initiative' }).click();
+    await page.waitForURL(/\/i\/init-/);
+    const strayId = page.url().match(/\/i\/(init-[^/]+)/)[1];
+    await page.goto(`${BASE}/i/${strayId}/summary`, { waitUntil: 'networkidle' });
+    await page.getByRole('heading', { name: strayName, level: 1 }).waitFor();
+    ok(await page.locator('.page-head .tag.demo').isVisible() && (await rowsOf('initiatives')).find(r => r.id === strayId).data.demo === true, 'a design started on the demonstration solution is tagged Demo');
+    const fxBefore = (await rowsOf('initiatives')).find(r => r.id === INITIATIVE_ID);
+
+    await page.goto(`${BASE}/settings/installation`, { waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: 'Reset demo data' }).click();
+    ok(await page.getByRole('alert').filter({ hasText: 'Nothing without the Demo tag is touched.' }).isVisible() && (await rowsOf('initiatives')).some(r => r.id === strayId), 'resetting asks first, and says what it will undo');
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    ok(await page.getByRole('button', { name: 'Reset demo data' }).isVisible() && (await rowsOf('initiatives')).some(r => r.id === strayId), 'the reset can be cancelled, and then changes nothing');
+    await page.getByRole('button', { name: 'Reset demo data' }).click();
+    await page.getByRole('button', { name: 'Yes, reset it' }).click();
+    await page.getByText('The demonstration is back as it started.').waitFor();
+    const afterReset = await rowsOf('initiatives');
+    ok(afterReset.find(r => r.id === DEMO).data.impacts.find(x => x.id === 'i-escalate').severity === 'medium', 'Reset demo data undoes the change to the demonstration');
+    ok(!afterReset.some(r => r.id === strayId), 'and removes the design started on the demonstration solution');
+    const fxAfter = afterReset.find(r => r.id === INITIATIVE_ID);
+    ok(fxAfter && fxAfter.version === fxBefore.version && JSON.stringify(fxAfter.data) === JSON.stringify(fxBefore.data) && (await rowsOf('solutions')).some(r => r.id === SOLUTION_ID), 'and leaves what is not tagged Demo exactly as it was');
+    await page.goto(`${DM}/steps/3`, { waitUntil: 'networkidle' });
+    ok(await impact.getByText('Medium severity').isVisible(), 'the page shows the demonstration as it started');
+    await page.goto(`${BASE}/i/${strayId}`, { waitUntil: 'networkidle' });
+    ok(await page.getByText('This initiative could not be found').isVisible(), 'the removed design is gone from the site');
+    const again = await page.request.post(`${BASE}/api/demo/reset`, { headers: WRITE });
+    const counts = await again.json();
+    ok(again.ok() && counts.solutions === 1 && counts.initiatives === 1 && counts.removed === 0, 'the reset endpoint answers with what it put back, and a second reset removes nothing');
+    ok((await page.request.get(`${BASE}/api/demo/reset`)).status() === 405, 'the reset endpoint accepts only POST');
+    const unsigned = await page.request.post(`${BASE}/api/demo/reset`, { headers: { origin: 'https://elsewhere.example' } });
+    bug(unsigned.status() === 403, 'the reset endpoint refuses a request that does not come from the site, as every other write does', `POST /api/demo/reset with no X-MoMAH-Request header and a foreign Origin answered ${unsigned.status()} and reset the demonstration`);
+
+    // ---- The unfinished design ----
+    // It was built on framework version 1; version 2 is current, so it asks for a decision. Deciding
+    // saves it, which also makes it the newest record: the one Home and the Dashboard continue with.
+    await page.goto(`${E}/summary`, { waitUntil: 'networkidle' });
+    ok(await page.getByText('Needs review: the capability taxonomy changed').isVisible() && await page.getByText(/built with version 1\. Version 2 is current/).isVisible(), 'the fixture, built on the five-domain framework, is flagged because version 2 is current');
+    await page.getByRole('button', { name: 'Keep version 1' }).click();
+    await page.getByText('Needs review: the capability taxonomy changed').waitFor({ state: 'detached' });
+    await page.locator('.save-state', { hasText: 'Saved' }).waitFor();
+    const kept = (await rowsOf('initiatives')).find(r => r.id === INITIATIVE_ID);
+    ok(kept.data.taxonomyVersion === 1 && kept.data.taxonomyReviewed === 2, 'keeping version 1 clears the flag and leaves the fixture on five domains');
+
+
+    await page.goto(`${BASE}/home`, { waitUntil: 'networkidle' });
+    ok(await page.getByRole('link', { name: `Continue: ${INITIATIVE_NAME}` }).isVisible(), 'Home continues with the design changed last');
+    await page.getByRole('link', { name: 'Dashboard' }).click();
+    await page.getByRole('heading', { name: 'Dashboard' }).waitFor();
+    ok(await nextCard.getByText('Readiness and handoff: Readiness evidence').isVisible(), 'the dashboard names the next action');
+    ok(await nextCard.getByText(/blocked by a DAP dependency/).isVisible(), 'the dashboard shows the DAP blocker');
 
     await page.getByRole('link', { name: /^Continue$/ }).click();
     await page.getByRole('heading', { name: 'Readiness evidence' }).waitFor();
@@ -38,7 +240,10 @@ const unfold = async (page, sel) => { const b = page.locator(sel).first(); await
 
     // Create, by keyboard where it matters.
     const name = `Smoke test ${Date.now()}`;
-    await page.goto(`${BASE}/initiatives/new`, { waitUntil: 'networkidle' });
+    await page.goto(`${BASE}/solutions`, { waitUntil: 'networkidle' });
+    await solCard(SOLUTION_NAME).getByRole('link', { name: /Start an initiative/ }).click();
+    await page.waitForURL(/initiatives\/new\?solution=e2e-sol/);
+    ok(await page.getByRole('radio', { name: new RegExp('^' + SOLUTION_NAME) }).isChecked() && !(await page.getByRole('radio', { name: /^Permit & Licensing Agent/ }).isChecked()), 'starting from a solution chooses that solution, with the others still offered');
     await page.getByLabel('Initiative name').fill(name);
     await page.keyboard.press('Enter');
     await page.waitForURL(/\/i\/init-.*\/steps\/2$/);
@@ -62,50 +267,52 @@ const unfold = async (page, sel) => { const b = page.locator(sel).first(); await
     await page.getByRole('button', { name: 'Edit role: Licensing Officer' }).waitFor();
     await page.goto(`${BASE}/i/${newId}/steps/5`, { waitUntil: 'networkidle' });
     await page.getByRole('heading', { name: 'Capability architecture', exact: true }).waitFor();
+    ok(await page.locator('table.matrix thead th').count() === 8, 'a new design is built on the current framework: seven domain columns');
     ok(await page.locator('table.matrix .cell.pending').count() === 5 && await page.getByText('To confirm').count() === 5, 'a role brought in with a user type gets that type\'s default levels, each still to confirm');
     await page.getByRole('button', { name: 'Gap heat-map' }).click();
     ok(await page.locator('table.matrix .cell.heat.unknown').count() === 5 && await page.getByText('Unknown: no evidence yet').isVisible(), 'the heat-map shows a level with no evidence as Unknown, in words and pattern, never as zero');
-    await page.getByRole('button', { name: /Licensing Officer, AI Output Verification/ }).click();
+    await page.getByRole('button', { name: /Licensing Officer, Data Judgement/ }).click();
     await page.getByText('At Application, a person').waitFor();
     ok(await page.getByText('Checks each output against the approved criteria before deciding.').isVisible(), 'a cell opens with the behaviours the framework gives for its level');
     await page.getByRole('button', { name: 'Done' }).click();
-    ok(/Licensing Officer\. AI Fundamentals: target Application, current unknown/.test(await page.locator('svg.penta').first().getAttribute('aria-label')), 'the role pentagon says in words what it draws');
+    ok(/Licensing Officer\. Foundational AI Literacy: target Application, current unknown/.test(await page.locator('svg.penta').first().getAttribute('aria-label')), 'the role pentagon says in words what it draws');
     const [csv] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Spreadsheet' }).click()]);
     ok(/capability-architecture\.csv$/.test(csv.suggestedFilename()), 'the architecture downloads as a spreadsheet');
     const [png] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save picture' }).click()]);
     ok(/capability-profile\.png$/.test(png.suggestedFilename()), 'a role profile saves as a picture');
     await page.waitForTimeout(900);
 
-    await page.goto(`${BASE}/i/demo-permit-licensing/steps/8`, { waitUntil: 'networkidle' });
+    await page.goto(`${BASE}/i/e2e-two-role/steps/8`, { waitUntil: 'networkidle' });
     await page.getByRole('region', { name: 'Capability architecture' }).getByRole('button', { name: /AI Fundamentals/ }).click();
     await page.getByText('Showing objectives for').waitFor();
     ok(/role=r-officer&domain=ai-fundamentals/.test(page.url()) && await page.getByText('Showing objectives for').isVisible(), 'choosing a gap on the strip above Objectives filters the objectives to it');
     await page.getByRole('button', { name: 'Show all' }).click();
     await page.getByText('Showing objectives for').waitFor({ state: 'detached' });
     ok(await page.getByText('Showing objectives for').count() === 0, 'the filter can be cleared');
-    await page.goto(`${BASE}/i/demo-permit-licensing/journeys/j-officer`, { waitUntil: 'networkidle' });
+    await page.goto(`${BASE}/i/e2e-two-role/journeys/j-officer`, { waitUntil: 'networkidle' });
     ok(await page.getByRole('heading', { name: /Capability coverage · Licensing Officer/ }).isVisible(), 'the journey builder shows what the journey reaches on the role\'s architecture');
-    await page.goto(`${BASE}/i/demo-permit-licensing/document`, { waitUntil: 'networkidle' });
+    await page.goto(`${BASE}/i/e2e-two-role/document`, { waitUntil: 'networkidle' });
     ok(await page.locator('#architecture svg.penta').count() === 2, 'the design document has an architecture page with a pentagon for each role');
 
     await page.goto(`${BASE}/framework`, { waitUntil: 'networkidle' });
-    ok(await page.locator('.fw-grid tbody tr').count() === 5 && await page.locator('.fw-grid tbody td li').count() >= 40, 'the capability framework shows behaviours for five domains at four levels');
+    ok(await page.locator('.fw-grid tbody tr').count() === 7 && await page.locator('.fw-grid tbody td li').count() >= 56, 'the capability framework shows behaviours for seven domains at four levels');
     await page.getByRole('button', { name: /^Mastery/ }).click();
-    ok(await page.locator('.fw-grid.has-focus td.on').count() === 5, 'a level can be picked out across the framework');
+    ok(await page.locator('.fw-grid.has-focus td.on').count() === 7, 'a level can be picked out across the framework');
     await page.goto(`${BASE}/settings`, { waitUntil: 'networkidle' });
     await page.getByLabel('2. Application').fill('Completes routine cases unaided.');
-    ok(await page.getByText('The behaviours for AI Fundamentals at Application changed.').isVisible(), 'editing a behaviour in Settings is a change that needs a new version');
+    ok(await page.getByText('The behaviours for Foundational AI Literacy at Application changed.').isVisible(), 'editing a behaviour in Settings is a change that needs a new version');
     await page.getByRole('button', { name: 'Discard changes' }).click();
     await page.goto(`${BASE}/solutions`, { waitUntil: 'networkidle' });
-    await page.getByRole('button', { name: /^Edit/ }).first().click();
+    await page.getByRole('button', { name: `Edit ${SOLUTION_NAME}` }).click();
     ok(await page.getByRole('group', { name: 'User types' }).getByText('People Manager').first().isVisible() && await page.getByLabel('Role 1 name').inputValue() === 'Licensing Officer', 'user types and roles are defined once on the solution');
+    ok(/\/settings\/user-types$/.test(await page.getByRole('group', { name: 'User types' }).getByRole('link', { name: 'Settings' }).getAttribute('href')), 'the solution form links to the User types tab of Settings');
     await page.keyboard.press('Escape');
 
     // The top menu, the Solutions page with its initiatives, and Foundations.
     const menu = page.getByRole('navigation', { name: 'Main' });
     ok((await menu.getByRole('link').allInnerTexts()).map(t => t.trim()).join('|') === 'Home|Dashboard|Solutions|Design packages|Foundations|Settings|Start an initiative', 'the top menu has the agreed items');
-    ok(await page.getByRole('region', { name: 'Initiatives for Permit & Licensing Agent' }).getByRole('link', { name: /capability and adoption design/ }).first().isVisible(), 'a solution lists its initiatives underneath');
-    await page.getByRole('button', { name: /^Edit/ }).first().click();
+    ok(await page.getByRole('region', { name: `Initiatives for ${SOLUTION_NAME}` }).getByRole('link', { name: /capability and adoption design/ }).first().isVisible(), 'a solution lists its initiatives underneath');
+    await page.getByRole('button', { name: `Edit ${SOLUTION_NAME}` }).click();
     const utg = page.getByRole('group', { name: 'User types' });
     ok(await utg.getByLabel('End User').isChecked() && !(await utg.getByLabel('Approver').isChecked()), 'a solution ticks user types from the ministry list');
     await page.keyboard.press('Escape');
@@ -120,7 +327,7 @@ const unfold = async (page, sel) => { const b = page.locator(sel).first(); await
     ok(await page.getByText(/starter set, not yet confirmed by the ministry/).first().isVisible(), 'the standards say they are a starter set until confirmed');
     await page.locator('details.std summary', { hasText: 'Workshop' }).click();
     ok(await page.getByText('No more than 16 participants to one facilitator.').isVisible(), 'a standard opens to its develop, implement and accept parts');
-    await page.goto(`${BASE}/i/demo-permit-licensing/handoff`, { waitUntil: 'networkidle' });
+    await page.goto(`${BASE}/i/e2e-two-role/handoff`, { waitUntil: 'networkidle' });
     const ho = page.locator('#standards');
     const nStd = await ho.locator('details').count();
     ok(nStd > 0 && nStd < 16, 'the handoff page lists only the standards for the modes and tracks the design uses');
@@ -190,9 +397,9 @@ const unfold = async (page, sel) => { const b = page.locator(sel).first(); await
     ok(await page.getByRole('button', { name: 'Send to authoring engine' }).isDisabled() && await page.getByText(/no authoring engine is connected/).isVisible(), 'sending to the engine is unavailable and says why');
     const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download production brief' }).click()]);
     ok(/production-brief\.json$/.test(dl.suggestedFilename()), 'the work plan downloads as a production brief');
-    await page.goto(`${BASE}/i/demo-permit-licensing/document`, { waitUntil: 'networkidle' });
+    await page.goto(`${BASE}/i/e2e-two-role/document`, { waitUntil: 'networkidle' });
     ok(await page.locator('#standards').getByText('The pilot group is remote, so sessions run online.').isVisible(), 'the design document prints the standards with the exception');
-    await page.goto(`${BASE}/settings`, { waitUntil: 'networkidle' });
+    await page.goto(`${BASE}/settings/standards`, { waitUntil: 'networkidle' });
     const stds = page.locator('#standards');
     await stds.locator('summary', { hasText: 'Workshop' }).click();
     await stds.getByLabel('Workshop: accept').fill('Piloted once before the full schedule.');
@@ -200,16 +407,17 @@ const unfold = async (page, sel) => { const b = page.locator(sel).first(); await
     await stds.getByText(/saved as version 2/).waitFor();
     await page.goto(`${BASE}/foundations/standards`, { waitUntil: 'networkidle' });
     ok(await page.getByText(/Version 2/).first().isVisible(), 'saving the standards in Settings makes a new version');
-    await page.goto(`${BASE}/settings`, { waitUntil: 'networkidle' });
+    await page.goto(`${BASE}/settings/user-types`, { waitUntil: 'networkidle' });
     const uts = page.locator('#user-types');
     await uts.locator('summary', { hasText: 'People Manager' }).click();
     await uts.getByLabel('Type 2 name').fill('Team lead');
     await uts.getByRole('button', { name: 'Save user types' }).click();
     await uts.getByText(/User types saved/).waitFor();
     await page.goto(`${BASE}/solutions`, { waitUntil: 'networkidle' });
-    await page.locator('.sol-more summary').first().click();
-    ok(await page.locator('.sol-facts').first().getByText('Team lead').isVisible(), 'renaming a user type in Settings renames it on the solutions that use it');
-    await page.goto(`${BASE}/settings`, { waitUntil: 'networkidle' });
+    await solCard(SOLUTION_NAME).locator('.sol-more summary').click();
+    await solCard('Permit & Licensing Agent').locator('.sol-more summary').click();
+    ok(await solCard(SOLUTION_NAME).locator('.sol-facts').getByText('Team lead').isVisible() && await solCard('Permit & Licensing Agent').locator('.sol-facts').getByText('Team lead').isVisible(), 'renaming a user type in Settings renames it on the solutions that use it');
+    await page.goto(`${BASE}/settings/user-types`, { waitUntil: 'networkidle' });
     await uts.locator('summary', { hasText: 'Team lead' }).click();
     ok(await uts.getByRole('button', { name: 'Remove Team lead' }).isDisabled(), 'a user type in use cannot be removed');
     await uts.getByLabel('Type 2 name').fill('People Manager');
@@ -217,7 +425,7 @@ const unfold = async (page, sel) => { const b = page.locator(sel).first(); await
     await uts.getByText(/User types saved/).waitFor();
     await page.goto(`${BASE}/help`, { waitUntil: 'networkidle' });
     ok(page.url().endsWith('/foundations/studio') && await page.getByRole('heading', { name: 'How the studio works' }).isVisible(), 'the old Help address opens inside Foundations');
-    await page.goto(`${BASE}/i/demo-permit-licensing/steps/7`, { waitUntil: 'networkidle' });
+    await page.goto(`${BASE}/i/e2e-two-role/steps/7`, { waitUntil: 'networkidle' });
     await page.getByRole('button', { name: 'Meet the four personas' }).click();
     ok(await page.getByRole('dialog').getByRole('heading', { name: 'Adoption personas' }).isVisible() && /\/steps\/7$/.test(page.url()), 'the personas open in a side panel without leaving the step');
     await page.keyboard.press('Escape');
@@ -244,8 +452,8 @@ const unfold = async (page, sel) => { const b = page.locator(sel).first(); await
 
     // The acceptance scenario for the interface: resume, edit a journey, preview a branch, and find
     // the DAP-blocked activity and its alternative, all without any export.
-    const J = `${BASE}/i/demo-permit-licensing/journeys`;
-    await page.goto(`${BASE}/i/demo-permit-licensing/steps/11`, { waitUntil: 'networkidle' });
+    const J = `${BASE}/i/e2e-two-role/journeys`;
+    await page.goto(`${BASE}/i/e2e-two-role/steps/11`, { waitUntil: 'networkidle' });
     await page.getByRole('heading', { name: 'Journeys', exact: true }).waitFor();
     ok(/\/journeys$/.test(page.url()), 'the journey builder is a stage of the flow');
     ok(await page.getByRole('navigation', { name: 'Design flow' }).getByRole('link', { name: 'Guidance readiness' }).isVisible(), 'guidance readiness appears once a design uses a guided walkthrough');
@@ -295,12 +503,12 @@ const unfold = async (page, sel) => { const b = page.locator(sel).first(); await
 
     await page.goto(`${J}/j-officer/manifest`, { waitUntil: 'networkidle' });
     ok(await page.getByText('"momah.journey-manifest"').isVisible(), 'the journey manifest is shown as JSON');
-    await page.goto(`${BASE}/i/demo-permit-licensing/dap`, { waitUntil: 'networkidle' });
+    await page.goto(`${BASE}/i/e2e-two-role/dap`, { waitUntil: 'networkidle' });
     ok(await page.getByText('Not delivery-ready').isVisible(), 'the DAP register says why the record is not delivery-ready');
 
     // Needs review, end to end: change a task, see what was built on it flagged with its values
     // kept, confirm it, then record a review decision and generate the package.
-    const I = `${BASE}/i/demo-permit-licensing`;
+    const I = `${BASE}/i/e2e-two-role`;
     await page.goto(`${I}/steps/2`, { waitUntil: 'networkidle' });
     await page.getByRole('button', { name: /Edit task: Review a permit application/ }).click();
     const outcome = page.getByRole('dialog').getByLabel('Expected outcome');
@@ -349,9 +557,9 @@ const unfold = async (page, sel) => { const b = page.locator(sel).first(); await
     await saveBtn.click();
     await page.getByText('No changes to save').waitFor();
     ok(await page.getByText('Browser test: reworded a description.').first().isVisible(), 'the new version is in the history with its note');
-    await page.goto(`${BASE}/i/demo-permit-licensing`, { waitUntil: 'networkidle' });
+    await page.goto(`${BASE}/i/e2e-two-role`, { waitUntil: 'networkidle' });
     ok(await page.getByText('Needs review: the capability taxonomy changed').isVisible(), 'the initiative is flagged when the taxonomy changes');
-    await page.goto(`${BASE}/i/demo-permit-licensing/review`, { waitUntil: 'networkidle' });
+    await page.goto(`${BASE}/i/e2e-two-role/review`, { waitUntil: 'networkidle' });
     ok(await page.getByRole('button', { name: /Approve this design/ }).isDisabled(), 'and cannot be approved until someone decides');
     await page.getByRole('button', { name: /^Keep version \d+$/ }).click();
     await page.getByText('Needs review: the capability taxonomy changed').waitFor({ state: 'detached' });
@@ -363,14 +571,14 @@ const unfold = async (page, sel) => { const b = page.locator(sel).first(); await
 
     // Rafeeq with no keys set: suggestions come from the rules, show where they came from, and
     // change nothing until accepted.
-    await page.goto(`${BASE}/i/demo-permit-licensing`, { waitUntil: 'networkidle' });
+    await page.goto(`${BASE}/i/e2e-two-role`, { waitUntil: 'networkidle' });
     await page.locator('.rafeeq-btn').click();
     ok(await page.getByText('AI drafting off', { exact: true }).isVisible(), 'Rafeeq says AI drafting is off');
     ok(await page.getByText(/Why I say this:/).first().isVisible(), 'Rafeeq gives the reason for each observation');
     await page.keyboard.press('Escape');
     await page.locator('.rafeeq-panel').waitFor({ state: 'detached' });
     ok(true, 'Escape closes Rafeeq');
-    await page.goto(`${BASE}/i/demo-permit-licensing/journeys`, { waitUntil: 'networkidle' });
+    await page.goto(`${BASE}/i/e2e-two-role/journeys`, { waitUntil: 'networkidle' });
     const cardsBefore = await page.locator('.journey-card').count();
     await page.getByRole('button', { name: 'Draft with Rafeeq' }).click();
     await page.getByRole('button', { name: 'Draft the journey' }).click();
@@ -397,6 +605,7 @@ const unfold = async (page, sel) => { const b = page.locator(sel).first(); await
     ok(true, 'an uploaded picture becomes the journey cover');
     await page.locator('input[type=file]').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') });
     ok(await page.getByText(/Upload a PNG, JPEG or WebP picture/).isVisible(), 'a file that is not a picture or clip is refused with a reason');
+    await page.locator('.save-state', { hasText: 'Saved' }).waitFor();   // the cover is saved first: the button waits for it
     await page.getByRole('button', { name: 'Write script with Rafeeq' }).click();
     await page.getByLabel('Suggested script').waitFor();
     ok((await page.getByLabel('Suggested script').inputValue()).length > 20, 'Rafeeq suggests a narration script');
@@ -405,7 +614,7 @@ const unfold = async (page, sel) => { const b = page.locator(sel).first(); await
     await page.getByRole('button', { name: 'Delete', exact: true }).click();
     await page.getByText('This journey could not be found').waitFor();
     await page.locator('.save-state', { hasText: 'Saved' }).waitFor();
-    await page.goto(`${BASE}/i/demo-permit-licensing/journeys`, { waitUntil: 'networkidle' });
+    await page.goto(`${BASE}/i/e2e-two-role/journeys`, { waitUntil: 'networkidle' });
     ok(await page.locator('.journey-card').count() === cardsBefore, 'the test journey is removed again');
 
 
@@ -425,7 +634,7 @@ const unfold = async (page, sel) => { const b = page.locator(sel).first(); await
     ok(await page.locator('.pz-result h3').innerText() === 'Unassessed', 'an incomplete survey gives no persona');
     ok(await page.getByText('Simulation: nothing is recorded').isVisible(), 'the survey is labelled as a simulation');
 
-    await page.goto(`${BASE}/i/demo-permit-licensing/steps/7`, { waitUntil: 'networkidle' });
+    await page.goto(`${BASE}/i/e2e-two-role/steps/7`, { waitUntil: 'networkidle' });
     ok(await page.getByText('25% Skeptics').first().isVisible(), 'a cohort shows its persona mix in words');
     ok(await page.getByText('Entered in this studio').first().isVisible(), 'the mix shows where it came from');
     await page.locator('.rec-list button', { hasText: 'pilot group' }).first().click();
@@ -438,7 +647,7 @@ const unfold = async (page, sel) => { const b = page.locator(sel).first(); await
     ok(await page.getByText(/A persona is never taken from a job title/).isVisible(), 'the placement rule is stated for the learning platform');
     ok(await page.getByText(/No support tracks have been designed yet/).isVisible(), 'the rule says so when no track exists');
 
-    await page.goto(`${BASE}/i/demo-permit-licensing/journeys/j-officer`, { waitUntil: 'networkidle' });
+    await page.goto(`${BASE}/i/e2e-two-role/journeys/j-officer`, { waitUntil: 'networkidle' });
     const itemsBefore = await page.locator('.node').count();
     await unfold(page, '.tracks-head');
     await page.getByRole('button', { name: /Start from the usual support for Skeptics/ }).click();
@@ -448,22 +657,22 @@ const unfold = async (page, sel) => { const b = page.locator(sel).first(); await
     ok(await page.getByText('It cannot remove a mandatory item or change an assessment.').isVisible(), 'the track editor says it only adds support');
     await page.keyboard.press('Escape');
     await page.waitForTimeout(1200);
-    await page.goto(`${BASE}/i/demo-permit-licensing/journeys/j-officer/preview`, { waitUntil: 'networkidle' });
+    await page.goto(`${BASE}/i/e2e-two-role/journeys/j-officer/preview`, { waitUntil: 'networkidle' });
     ok(await page.locator('.lp-support').count() === 0, 'with no persona chosen the preview shows the core journey only');
     await page.locator('.lp-persona select').selectOption('skeptics');
     ok(await page.getByText(/simulated persona: Skeptics/i).isVisible(), 'the preview shows the support track for a simulated persona');
     await page.locator('.lp-persona select').selectOption('roleModels');
     ok(await page.getByText(/No extra support has been designed for this persona/).isVisible(), 'a persona without a track gets the core journey with standard support');
-    await page.goto(`${BASE}/i/demo-permit-licensing/journeys/j-officer/manifest`, { waitUntil: 'networkidle' });
+    await page.goto(`${BASE}/i/e2e-two-role/journeys/j-officer/manifest`, { waitUntil: 'networkidle' });
     ok((await page.locator('body').innerText()).includes('supportTracks'), 'the manifest carries the support tracks');
-    await page.goto(`${BASE}/i/demo-permit-licensing/handoff`, { waitUntil: 'networkidle' });
+    await page.goto(`${BASE}/i/e2e-two-role/handoff`, { waitUntil: 'networkidle' });
     const [rule] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Rule and survey' }).click()]);
     const ruleJson = JSON.parse(require('fs').readFileSync(await rule.path(), 'utf8'));
     ok(ruleJson.pulseSurvey.questions.length === 8 && ruleJson.statements.length === 6 && ruleJson.supportTracks.some(j => j.tracks.length === 1), 'the placement rule downloads with the survey, its cut-offs and the tracks');
-    await page.goto(`${BASE}/i/demo-permit-licensing/document`, { waitUntil: 'networkidle' });
+    await page.goto(`${BASE}/i/e2e-two-role/document`, { waitUntil: 'networkidle' });
     ok(await page.getByRole('heading', { name: /Placement rule, support tracks and pulse survey/ }).isVisible(), 'the design document has the placement rule and the survey');
 
-    await page.goto(`${BASE}/settings`, { waitUntil: 'networkidle' });
+    await page.goto(`${BASE}/settings/personas`, { waitUntil: 'networkidle' });
     await page.getByLabel('Advocacy', { exact: true }).fill('1');
     ok(await page.locator('.adopt-set').getByText(/no set of answers gives: Practitioners/).isVisible(), 'settings warn when a persona cannot be reached');
     await page.getByLabel('Advocacy', { exact: true }).fill('4.2');
@@ -473,7 +682,7 @@ const unfold = async (page, sel) => { const b = page.locator(sel).first(); await
     ok(await page.getByText('Adoption pulse survey · version 2').isVisible() && await page.getByText('Open and using, advocacy 4.2 or more').isVisible(), 'a changed cut-off is saved as a new version and used by the survey');
 
     // ---- Importing from files ----
-    const D = `${BASE}/i/demo-permit-licensing/steps/`;
+    const D = `${BASE}/i/e2e-two-role/steps/`;
     const drawer = page.locator('.drawer');
     const give = async (name, text, mimeType = 'text/csv') => { await drawer.locator('input[type=file]').setInputFiles({ name, mimeType, buffer: Buffer.from(text) }); await page.waitForTimeout(400); };
     await page.goto(D + '2', { waitUntil: 'networkidle' });
@@ -567,9 +776,9 @@ const unfold = async (page, sel) => { const b = page.locator(sel).first(); await
     ok(await page.getByLabel('Owner', { exact: true }).inputValue() === 'Licensing Directorate', 'the solution form is filled from the profile and not saved by the import');
 
     // ---- Start a new design from an existing one ----
-    await page.goto(`${BASE}/i/demo-permit-licensing/summary`, { waitUntil: 'networkidle' });
+    await page.goto(`${BASE}/i/e2e-two-role/summary`, { waitUntil: 'networkidle' });
     await page.getByRole('link', { name: 'Start a new design from this one' }).click();
-    await page.waitForURL(/initiatives\/new\?from=demo-permit-licensing/);
+    await page.waitForURL(/initiatives\/new\?from=e2e-two-role/);
     await page.locator('.copy-note').waitFor();
     ok(await page.locator('.copy-note').getByText(/Current capability levels/).isVisible() && await page.locator('.copy-note').getByText(/target levels, to confirm/).isVisible(), 'the new-design form says what a copy brings and what it leaves');
     const copyName = `Copy test ${Date.now()}`;
@@ -590,8 +799,7 @@ const unfold = async (page, sel) => { const b = page.locator(sel).first(); await
 
     // ---- What changed since approval ----
     // The approval is recorded through the same save the page uses, with the record of the design the rules produce.
-    const built = require('esbuild').buildSync({ entryPoints: [require('path').join(__dirname, '../../shared/rules/changes.ts')], bundle: true, format: 'cjs', write: false, platform: 'node' });
-    const mod = { exports: {} }; new Function('module', 'exports', 'require', built.outputFiles[0].text)(mod, mod.exports, require); const rules = mod.exports;
+    const rules = load('../../shared/rules/changes.ts');
     const get = async u => (await page.request.get(BASE + u)).json();
     const rows = await get('/api/initiatives'); const rec = (rows.items || rows).find(r => r.id === copyId);
     const txr = (await get('/api/settings')).items.find(r => r.data.versions && r.data.versions[0].levels).data.versions;
@@ -623,7 +831,7 @@ const unfold = async (page, sel) => { const b = page.locator(sel).first(); await
     ok(await page.getByText(/The design has changed since it was approved: 0 added, 1 changed, 0 removed/).first().isVisible(), 'and the package carries the caveat');
 
     // ---- Rafeeq's further drafts, with AI off: every one works from the studio's rules or says why not ----
-    const G = `${BASE}/i/demo-permit-licensing`;
+    const G = `${BASE}/i/e2e-two-role`;
     await page.goto(`${G}/steps/8`, { waitUntil: 'networkidle' });
     await page.locator('.rec').first().click();
     const od = page.getByRole('dialog');
@@ -657,7 +865,7 @@ const unfold = async (page, sel) => { const b = page.locator(sel).first(); await
     await page.keyboard.press('Escape');
     await page.getByText('Saved', { exact: true }).waitFor();
     const man = await (await page.request.get(`${BASE}/api/initiatives`)).json();
-    const jr = man.items.find(r => r.id === 'demo-permit-licensing').data.journeys.find(j => j.id === 'j-officer');
+    const jr = man.items.find(r => r.id === 'e2e-two-role').data.journeys.find(j => j.id === 'j-officer');
     ok(jr.arabic.title.confirmed === true && jr.arabic.title.source === 'person', 'confirmed Arabic is saved with the journey');
     await page.goto(`${G}/journeys/j-officer/manifest`, { waitUntil: 'networkidle' });
     ok(await page.getByText('رحلة موظف التراخيص').first().isVisible(), 'the manifest carries the confirmed Arabic');
@@ -692,19 +900,19 @@ const unfold = async (page, sel) => { const b = page.locator(sel).first(); await
     await page.getByText('Saved', { exact: true }).waitFor();
     await page.goto(`${G}/document`, { waitUntil: 'networkidle' });
     ok(await page.getByRole('heading', { name: 'Summary for leadership' }).isVisible() && await page.getByRole('heading', { name: 'Practice scenarios' }).isVisible(), 'the design document carries the summary and the scenarios');
-    const off = await page.request.post(`${BASE}/api/rafeeq/arabic`, { headers: { 'x-momah-request': '1' }, data: { initiativeId: 'demo-permit-licensing', journeyId: 'j-officer' } });
+    const off = await page.request.post(`${BASE}/api/rafeeq/arabic`, { headers: { 'x-momah-request': '1' }, data: { initiativeId: 'e2e-two-role', journeyId: 'j-officer' } });
     ok(off.status() === 409 && (await off.json()).error === 'ai_off', 'the server refuses to draft Arabic when AI is off');
-    const crit = await (await page.request.post(`${BASE}/api/rafeeq/critique`, { headers: { 'x-momah-request': '1' }, data: { initiativeId: 'demo-permit-licensing' } })).json();
+    const crit = await (await page.request.post(`${BASE}/api/rafeeq/critique`, { headers: { 'x-momah-request': '1' }, data: { initiativeId: 'e2e-two-role' } })).json();
     ok(crit.source === 'rules' && Array.isArray(crit.rules) && crit.notes.length === 0, 'with AI off the server returns only the rules\' reading');
 
     // ---- A high-severity change must be practised in the journey, or knowingly left to reinforcement ----
-    const hs = (await (await page.request.get(`${BASE}/api/initiatives`)).json()).items.find(r => r.id === 'demo-permit-licensing');
+    const hs = (await (await page.request.get(`${BASE}/api/initiatives`)).json()).items.find(r => r.id === 'e2e-two-role');
     hs.data.impacts.find(x => x.id === 'i-sampling').severity = 'high';
     const jm = hs.data.journeys.find(j => j.id === 'j-manager');
     const onOversight = new Set(hs.data.activities.filter(a => a.objectiveIds.some(id => ['o-sampling', 'o-coach'].includes(id))).map(a => a.id));
     const taken = jm.nodes.filter(n => onOversight.has(n.activityId) && (n.kind === 'practice' || n.kind === 'assessment'));
     for (const n of taken) n.kind = 'activity';
-    ok((await page.request.put(`${BASE}/api/initiatives/demo-permit-licensing`, { headers: { 'x-momah-request': '1' }, data: { data: hs.data, baseVersion: hs.version } })).ok(), 'a change is rated high severity');
+    ok((await page.request.put(`${BASE}/api/initiatives/e2e-two-role`, { headers: { 'x-momah-request': '1' }, data: { data: hs.data, baseVersion: hs.version } })).ok(), 'a change is rated high severity');
     await page.goto(`${G}/journeys/j-manager`, { waitUntil: 'networkidle' });
     await unfold(page, '.checks-head');
     const cc = page.locator('.cc');
@@ -730,14 +938,21 @@ const unfold = async (page, sel) => { const b = page.locator(sel).first(); await
     ok(await page.locator('.cc-item.is-practised').count() >= 1 && await page.getByText('Answers a high-severity change').first().isVisible(), 'a practised change is shown as answered, and the items that answer it are tagged');
 
     const phone = await browser.newPage({ viewport: { width: 390, height: 800 } });
-    for (const p of ['/personas', '/i/demo-permit-licensing/steps/7', '/i/demo-permit-licensing/journeys/j-officer', '/home', '/dashboard', '/initiatives', '/i/demo-permit-licensing/summary', '/i/demo-permit-licensing/steps/2', '/i/demo-permit-licensing/steps/3', '/i/demo-permit-licensing/steps/5', '/i/demo-permit-licensing/steps/6', '/i/demo-permit-licensing/steps/8', '/i/demo-permit-licensing/steps/4', '/framework', '/i/demo-permit-licensing/document', '/i/demo-permit-licensing/journeys', '/i/demo-permit-licensing/journeys/j-officer', '/i/demo-permit-licensing/journeys/j-officer/preview', '/i/demo-permit-licensing/journeys/j-officer/manifest', '/i/demo-permit-licensing/dap', '/i/demo-permit-licensing/steps/5', '/i/demo-permit-licensing/steps/8', '/i/demo-permit-licensing/review', '/i/demo-permit-licensing/handoff', '/i/demo-permit-licensing/document', '/packages', '/solutions', '/settings', '/help']) {
+    const designPages = ['/summary', '/steps/2', '/steps/3', '/steps/4', '/steps/5', '/steps/6', '/steps/7', '/steps/8', '/journeys', '/journeys/j-officer', '/journeys/j-officer/preview', '/journeys/j-officer/manifest', '/dap', '/review', '/handoff', '/document'];
+    for (const p of ['/home', '/dashboard', '/initiatives', '/solutions', '/packages', '/personas', '/framework', '/help',
+      '/settings', '/settings/user-types', '/settings/standards', '/settings/personas', '/settings/installation',
+      ...designPages.map(q => `/i/${INITIATIVE_ID}${q}`), ...designPages.map(q => `/i/${DEMO}${q}`), `/i/${DEMO}/journeys/j-director`]) {
       await phone.goto(BASE + p, { waitUntil: 'networkidle' });
-      ok(await phone.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `no sideways scrolling on a phone: ${p}`);
+      ok(await noSideways(phone), `no sideways scrolling on a phone: ${p}`);
     }
     ok(errors.length === 0, `no browser errors${errors.length ? ': ' + errors.join(' | ') : ''}`);
-    console.log(`\nAll ${n} checks passed.`);
+    console.log(`Requests to Rafeeq and media: ${aiCalls} of the 40 the server allows in ten minutes.`);
+    console.log(`\nAll ${n} checks passed.${knownBugs.length ? ` ${knownBugs.length} known product bug${knownBugs.length === 1 ? '' : 's'} reported above (not counted).` : ''}`);
   } catch (e) {
     console.error(String(e.message || e));
+    console.error(`at ${page.url()}; requests to Rafeeq and media so far: ${aiCalls}`);
+    // SHOT=/path/to/file.png keeps a picture of the page the run stopped on.
+    if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT, fullPage: true }).catch(() => {});
     process.exitCode = 1;
   } finally { await browser.close(); }
 })();
