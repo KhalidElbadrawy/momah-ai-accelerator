@@ -205,3 +205,27 @@ T1 first; T2 and T4 mostly fall out of it. Do T1 before or with the seven-domain
 ## Left alone
 
 Versioning with a required note, the "In use" tags and Retire in place of Delete, the "Working definitions" notice, and keys not being entered or shown here.
+
+# Initiative design steps
+
+Covers the step screens (steps 1 to 10, 12 and 13). The journey builder, learner preview, design review and handoff are separate screens, not yet reviewed.
+
+## Remaining
+
+| # | Change | Why |
+|---|--------|-----|
+| I1 | Shorten the top of every step | Breadcrumb, group bar, step tabs, "Learning design · 3 of 3", title, status tag, "Output:" line and a banner all come before the content. On a phone the first real content is below the first screen. |
+| I2 | Remove the green "This step is complete" banner | It repeats the "Complete" tag two lines above it, and "Its gate passes with the data recorded so far" is internal wording. Keep the tag. |
+| I3 | Make "Still needed" name the items and offer the fix | It says "2 high-priority barriers are not addressed" but not which two, and gives no button. Each line names the barrier and offers "Add an action" or "Record an exception". |
+| I4 | Fix the step counts | Learning journey says "1 of 2" and "2 of 2" while showing three tabs (Journey builder, Adoption reinforcement, Guidance readiness). |
+| I5 | Let item titles wrap, and label the row action | Titles are cut with "…" while half the row is empty. The only cue that a row opens is a small pencil icon. |
+| I6 | Add previous and next arrows inside the edit panel, and say when changes are saved | The panel has only "Done", so going through ten items means close, click, close, click. No "Saved" confirmation was seen in it. |
+| I7 | Bring step 1 in line with the others | "AI solution" is a three-and-a-half-screen form with 34 fields, while every other step is a short list with a side panel. It also edits the shared solution profile from inside one initiative, which the page should say clearly. |
+
+## Order
+
+I3 first: it is the only place where the page says something is wrong without helping to fix it. I1 and I2 together are the biggest visual gain.
+
+## Left alone
+
+The six-group bar with progress and the step tabs under it, the capability architecture grid and the gap summary repeated on later steps, the Back/Next buttons that name their step, the tags on each item, and opening an initiative at its first unfinished step.
