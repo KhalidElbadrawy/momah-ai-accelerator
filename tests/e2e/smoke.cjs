@@ -579,6 +579,36 @@ const ok = (cond, label) => { if (!cond) throw new Error(`FAILED: ${label}`); co
     const crit = await (await page.request.post(`${BASE}/api/rafeeq/critique`, { headers: { 'x-momah-request': '1' }, data: { initiativeId: 'demo-permit-licensing' } })).json();
     ok(crit.source === 'rules' && Array.isArray(crit.rules) && crit.notes.length === 0, 'with AI off the server returns only the rules\' reading');
 
+    // ---- A high-severity change must be practised in the journey, or knowingly left to reinforcement ----
+    const hs = (await (await page.request.get(`${BASE}/api/initiatives`)).json()).items.find(r => r.id === 'demo-permit-licensing');
+    hs.data.impacts.find(x => x.id === 'i-sampling').severity = 'high';
+    const jm = hs.data.journeys.find(j => j.id === 'j-manager');
+    const onOversight = new Set(hs.data.activities.filter(a => a.objectiveIds.some(id => ['o-sampling', 'o-coach'].includes(id))).map(a => a.id));
+    const taken = jm.nodes.filter(n => onOversight.has(n.activityId) && (n.kind === 'practice' || n.kind === 'assessment'));
+    for (const n of taken) n.kind = 'activity';
+    ok((await page.request.put(`${BASE}/api/initiatives/demo-permit-licensing`, { headers: { 'x-momah-request': '1' }, data: { data: hs.data, baseVersion: hs.version } })).ok(), 'a change is rated high severity');
+    await page.goto(`${G}/journeys/j-manager`, { waitUntil: 'networkidle' });
+    const cc = page.locator('.cc');
+    ok(await page.locator('.checks-head').getByText('1 high-severity change not practised').isVisible(), 'the journey checks count a high-severity change that is not practised');
+    ok(await page.locator('.checks-head').getByText(/Journey checks pass|to fix before/).isVisible() && await cc.getByText('does not block approval').isVisible(), 'and say it does not block approval');
+    ok(await cc.locator('.cc-item.is-open .cc-head b').getByText(/Managers take on routine quality sampling/).isVisible(), 'the change is named with its task and barrier');
+    await cc.getByRole('button', { name: /^Reinforcement is enough/ }).click();
+    ok(await cc.getByRole('button', { name: 'Record the reason' }).isDisabled(), 'leaving it to reinforcement needs a reason');
+    await cc.getByLabel('Why reinforcement is enough').fill('Managers are coached on sampling by the quality lead.');
+    await cc.getByRole('button', { name: 'Record the reason' }).click();
+    ok(await cc.locator('.cc-item.is-waived').getByText('Managers are coached on sampling by the quality lead.').isVisible() && await page.locator('.checks-head .tag.warn').count() === 0, 'the reason is kept and the warning clears');
+    await cc.getByRole('button', { name: /^Undo/ }).click();
+    ok(await cc.locator('.cc-item.is-open').count() === 1, 'the decision can be undone');
+    if (await cc.locator('.cc-actions button').count()) {
+      await cc.locator('.cc-actions button').first().click();
+      await page.getByRole('dialog').waitFor();
+      await page.keyboard.press('Escape');
+      ok(await cc.locator('.cc-item.is-practised').count() === 1 && await page.getByText('Answers a high-severity change').first().isVisible(), 'adding a hands-on activity from the catalogue answers the change, and the item says so');
+    } else ok(await cc.getByText(/The catalogue has no hands-on activity on this task/).isVisible(), 'with no hands-on activity in the catalogue the panel says so and points to where to add one');
+    await page.goto(`${G}/journeys/j-officer`, { waitUntil: 'networkidle' });
+    await page.locator('.cc-item').first().waitFor();
+    ok(await page.locator('.cc-item.is-practised').count() >= 1 && await page.getByText('Answers a high-severity change').first().isVisible(), 'a practised change is shown as answered, and the items that answer it are tagged');
+
     const phone = await browser.newPage({ viewport: { width: 390, height: 800 } });
     for (const p of ['/personas', '/i/demo-permit-licensing/steps/7', '/i/demo-permit-licensing/journeys/j-officer', '/home', '/dashboard', '/initiatives', '/i/demo-permit-licensing/summary', '/i/demo-permit-licensing/steps/2', '/i/demo-permit-licensing/steps/3', '/i/demo-permit-licensing/steps/5', '/i/demo-permit-licensing/steps/6', '/i/demo-permit-licensing/steps/8', '/i/demo-permit-licensing/steps/4', '/framework', '/i/demo-permit-licensing/document', '/i/demo-permit-licensing/journeys', '/i/demo-permit-licensing/journeys/j-officer', '/i/demo-permit-licensing/journeys/j-officer/preview', '/i/demo-permit-licensing/journeys/j-officer/manifest', '/i/demo-permit-licensing/dap', '/i/demo-permit-licensing/steps/5', '/i/demo-permit-licensing/steps/8', '/i/demo-permit-licensing/review', '/i/demo-permit-licensing/handoff', '/i/demo-permit-licensing/document', '/packages', '/solutions', '/settings', '/help']) {
       await phone.goto(BASE + p, { waitUntil: 'networkidle' });

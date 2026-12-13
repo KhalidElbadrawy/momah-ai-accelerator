@@ -274,6 +274,9 @@ export interface Journey {
   nodes: JourneyNode[];
   edges: Edge[];
   tracks?: SupportTrack[];
+  // High-severity changes a person decided to answer by reinforcement and not by a practice item:
+  // impact id to the reason given.
+  changeWaivers?: Record<Id, string>;
   // Arabic for the text a learner reads, keyed by where it belongs (see shared/arabic.ts). Each
   // entry keeps the English it was written for, so a later change to the English is noticed.
   arabic?: Record<string, ArabicText>;

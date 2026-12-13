@@ -5,6 +5,7 @@ import type { Initiative, Journey, Solution, Taxonomy } from './model.ts';
 import { dapReadiness, DAP_STATE_NAMES } from './rules/dap.ts';
 import { journeyDuration, validateJourney } from './rules/graph.ts';
 import { arabicCount, confirmedArabic } from './assist.ts';
+import { impactCoverage } from './rules/impacts.ts';
 import { domainName, levelName } from './taxonomy.ts';
 import { architectureData } from './rules/architecture.ts';
 import { DEFAULT_ADOPTION, assignmentStatements, timingName, type AdoptionModel } from './adoption.ts';
@@ -68,6 +69,12 @@ export function journeyManifest(init: Initiative, journey: Journey, taxonomy: Ta
     // Practice scenarios for the objectives this journey serves.
     practiceScenarios: (init.scenarios ?? []).filter(s => { const o = init.objectives.find(x => x.id === s.objectiveId); return o?.roleId === journey.roleId; })
       .map(s => ({ id: s.id, objectiveId: s.objectiveId, title: s.title, situation: s.situation, questions: s.questions.map(q => ({ prompt: q.prompt, lookFor: q.lookFor })) })),
+    // How the journey answers each change the change assessment rates high severity for this role.
+    highSeverityChanges: impactCoverage(init, journey).map(c => ({
+      impactId: c.impact.id, task: c.task?.name ?? null, description: c.impact.description, barrier: c.impact.barrier || null,
+      answer: c.state === 'practised' ? 'practised in the journey' : c.state === 'waived' ? 'left to reinforcement' : 'not answered',
+      practiceItemIds: c.practised.map(n => n.id), reason: c.waiver || null, reinforcement: c.reinforcement.map(r => r.intervention || `Exception: ${r.exception}`)
+    })),
     assignmentRule: assignmentStatements(init, adoption),
     pulseSurvey: { version: adoption.version, questions: adoption.survey.questions, cutoffs: adoption.survey.cutoffs },
     links: journey.edges.map(e => ({ id: e.id, from: e.from, to: e.to, kind: e.kind, condition: e.condition })),

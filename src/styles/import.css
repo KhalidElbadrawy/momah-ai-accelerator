@@ -91,3 +91,19 @@ a.tag:hover { text-decoration: underline; }
 .brief-text p { margin: 0; font-size: 15px; line-height: 24px; }
 .lp-msg { display: block; margin-block-start: 4px; font-size: 14px; line-height: 21px; opacity: .92; }
 .lp-ar { font-family: 'IBM Plex Sans Arabic', 'Noto Sans Arabic', 'Segoe UI', Tahoma, sans-serif; unicode-bidi: isolate; }
+
+/* How a journey answers high-severity changes */
+.cc { padding: var(--s-4); border-block-start: 1px solid var(--border); display: flex; flex-direction: column; gap: var(--s-2); }
+.cc-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s-3); }
+.cc-item { display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-3) var(--s-4); border: 1px solid var(--border); border-inline-start: 3px solid var(--primary-600); border-radius: var(--r-md); background: var(--surface); }
+.cc-item.is-open { border-inline-start-color: var(--warning-600); }
+.cc-item.is-waived { border-inline-start-color: #2e90fa; }
+.cc-item p { margin: 0; }
+.cc-head { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-3); align-items: center; }
+.cc-actions { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.cc-actions .btn { white-space: normal; text-align: start; height: auto; }
+.cc-waive { display: flex; flex-direction: column; gap: var(--s-2); max-width: 640px; }
+.link-btn { background: none; border: 0; padding: 0; font: inherit; color: var(--primary-700); text-decoration: underline; cursor: pointer; }
+.link-btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.checks .cc-list { padding: 0; gap: var(--s-3); display: flex; }
+.checks.good .cc b, .checks.bad .cc b { color: var(--text-primary); }

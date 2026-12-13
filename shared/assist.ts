@@ -15,6 +15,7 @@ import { capabilityGap } from './rules/gap.ts';
 import { journeyDuration } from './rules/graph.ts';
 import { progress } from './rules/gates.ts';
 import { standingApproval } from './rules/changes.ts';
+import { openImpacts } from './rules/impacts.ts';
 
 const text = (s: string | undefined | null) => (s ?? '').trim();
 const str = { type: 'string' } as const;
@@ -88,13 +89,10 @@ export function ruleCritique(init: Initiative): CritiqueNote[] {
   const noExc = init.tasks.filter(t => text(t.aiTouchpoint) && !text(t.exception));
   if (noExc.length) out.push({ step: 2, title: `${n(noExc.length, 'task records', 'tasks record')} no exception`, why: `${names(noExc.map(t => t.name))}: there is no case recorded where the AI output should not be used. Practice then covers only the easy path.`, suggestion: 'Record the most likely exception for each task.' });
 
-  // A high-severity change with nothing in the affected role's journey that works on its task.
-  const taskOfActivity = (activityId: Id | null | undefined) => new Set((init.activities.find(a => a.id === activityId)?.objectiveIds ?? []).map(id => init.objectives.find(o => o.id === id)?.taskId));
-  const uncovered = init.impacts.filter(x => x.severity === 'high').filter(x => {
-    const journeys = init.journeys.filter(j => !x.roleId || j.roleId === x.roleId);
-    return journeys.length > 0 && !journeys.some(j => j.nodes.some(nd => taskOfActivity(nd.activityId).has(x.taskId)));
-  });
-  if (uncovered.length) out.push({ step: 11, title: `${n(uncovered.length, 'high-severity change is', 'high-severity changes are')} not practised in a journey`, why: `${names(uncovered.map(x => x.description))}: the change assessment rates ${uncovered.length === 1 ? 'this' : 'these'} high, and no item in the affected role's journey works on that task.`, suggestion: 'Add an activity on the task to the journey, or record why reinforcement alone is enough.' });
+  // A high-severity change that the affected role's journey explains at most, and never practises.
+  const open = new Map<Id, string>();
+  for (const j of init.journeys) for (const c of openImpacts(init, j)) open.set(c.impact.id, c.impact.description);
+  if (open.size) out.push({ step: 11, title: `${n(open.size, 'high-severity change is', 'high-severity changes are')} not practised in a journey`, why: `${names([...open.values()])}: the change assessment rates ${open.size === 1 ? 'this' : 'these'} high, and no practice or assessment item in the affected role's journey works on that task.`, suggestion: 'Add a practice item on the task to the journey, or record in the journey builder why reinforcement is enough.' });
 
   const noCrit = init.objectives.filter(o => text(o.action) && text(o.criterion).length < 15);
   if (noCrit.length) out.push({ step: 8, title: `${n(noCrit.length, 'objective has', 'objectives have')} a thin criterion`, why: `${names(noCrit.map(o => o.action))}: the “measured by” text is missing or only a few words, so an assessor cannot tell achieved from not achieved.`, suggestion: 'Say what is observed, on what, and how well.' });

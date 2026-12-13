@@ -137,3 +137,63 @@ describe('a summary for leadership', () => {
     expect(p.practiceScenarios).toHaveLength(1);
   });
 });
+
+import { changesAnswered, impactCoverage, openImpacts } from '../shared/rules/impacts.ts';
+import { observations } from '../shared/rafeeq.ts';
+
+describe('how a journey answers a high-severity change', () => {
+  // A design with one high-severity change on a task, for the journey's own role.
+  const setup = () => {
+    const i = fresh(); const j = i.journeys[0];
+    const o = i.objectives.find(x => x.roleId === j.roleId)!;
+    for (const x of i.impacts) x.severity = 'low';
+    const impact = i.impacts[0]; impact.severity = 'high'; impact.taskId = o.taskId; impact.roleId = j.roleId; impact.barrier = 'Low trust';
+    const onTask = new Set(i.objectives.filter(x => x.taskId === o.taskId).map(x => x.id));
+    const acts = i.activities.filter(a => a.objectiveIds.some(id => onTask.has(id)));
+    return { i, j, impact, acts, nodes: () => j.nodes.filter(n => acts.some(a => a.id === n.activityId)) };
+  };
+  it('is open when the task is only explained, and names what explains it', () => {
+    const { i, j, impact, nodes } = setup();
+    for (const n of nodes()) n.kind = 'activity';
+    const [c] = impactCoverage(i, j);
+    expect(c).toMatchObject({ state: 'open', impact: { id: impact.id } });
+    expect(c.explained.length).toBe(nodes().length);
+    expect(openImpacts(i, j)).toHaveLength(1);
+    expect(ruleCritique(i).some(n => /not practised in a journey/.test(n.title))).toBe(true);
+    expect(observations(i, PERMIT_SOLUTION).some(o => /high-severity change is not practised/.test(o.text))).toBe(true);
+    expect(journeyManifest(i, j, DEFAULT_TAXONOMY).highSeverityChanges[0]).toMatchObject({ answer: 'not answered' });
+  });
+  it('is answered by a practice or assessment item on the task, and the item says so', () => {
+    const { i, j, nodes } = setup();
+    for (const n of nodes()) n.kind = 'activity';
+    const n = nodes()[0]; n.kind = 'practice';
+    expect(impactCoverage(i, j)[0]).toMatchObject({ state: 'practised', practised: [{ id: n.id }] });
+    expect(changesAnswered(i, j, n)).toHaveLength(1);
+    expect(changesAnswered(i, j, nodes().find(x => x.kind === 'activity') ?? { ...n, kind: 'activity' })).toHaveLength(0);
+    expect(ruleCritique(i).some(c => /not practised in a journey/.test(c.title))).toBe(false);
+  });
+  it('offers catalogue activities on the task that are not in the journey, hands-on first', () => {
+    const { i, j, acts } = setup();
+    j.nodes = j.nodes.filter(n => !acts.some(a => a.id === n.activityId));
+    acts[0].type = 'video'; if (acts[1]) acts[1].type = 'lab';
+    const c = impactCoverage(i, j)[0];
+    expect(c.state).toBe('open');
+    expect(c.candidates.length).toBeGreaterThan(0);
+    if (acts[1]) expect(c.candidates[0].type).toBe('lab');
+  });
+  it('can be left to reinforcement with a reason, which travels in the manifest', () => {
+    const { i, j, impact, nodes } = setup();
+    for (const n of nodes()) n.kind = 'activity';
+    j.changeWaivers = { [impact.id]: 'Supervisors coach this on the job.' };
+    expect(impactCoverage(i, j)[0].state).toBe('waived');
+    expect(openImpacts(i, j)).toHaveLength(0);
+    expect(journeyManifest(i, j, DEFAULT_TAXONOMY).highSeverityChanges[0]).toMatchObject({ answer: 'left to reinforcement', reason: 'Supervisors coach this on the job.' });
+  });
+  it('ignores a change that belongs to another role, or is not high', () => {
+    const { i, j, impact } = setup();
+    impact.roleId = i.roles.find(r => r.id !== j.roleId)!.id;
+    expect(impactCoverage(i, j)).toHaveLength(0);
+    impact.roleId = j.roleId; impact.severity = 'medium';
+    expect(impactCoverage(i, j)).toHaveLength(0);
+  });
+});

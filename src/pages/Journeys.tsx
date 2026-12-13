@@ -10,6 +10,8 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { DraftJourney, MediaMaker, NarrationTools } from '../components/Rafeeq.tsx';
 import { Reorder, useDragControls } from 'motion/react';
 import { ArabicPanel } from '../components/Assist.tsx';
+import { ChangeCover } from '../components/ChangeCover.tsx';
+import { changesAnswered, impactCoverage } from '../../shared/rules/impacts.ts';
 import { Icon, type IconName } from '../components/Icon.tsx';
 import { Ready } from '../components/Layout.tsx';
 import { Crumbs, FlowFoot, InitTabs, Missing, useInit } from '../components/InitFrame.tsx';
@@ -20,7 +22,7 @@ import { COVERS, audioUrl, imageUrl, isClip, modalityCover } from '../media.ts';
 import { Cover } from '../components/Cover.tsx';
 import { api, errorMessage } from '../api.ts';
 import { AudioPlayer } from '../components/AudioPlayer.tsx';
-import type { Edge, Initiative, Journey, JourneyNode, LevelId, Milestone, NodeKind, Taxonomy } from '../../shared/model.ts';
+import type { Activity, Edge, Initiative, Journey, JourneyNode, LevelId, Milestone, NodeKind, Taxonomy } from '../../shared/model.ts';
 import { DAP_MODALITIES } from '../../shared/model.ts';
 import { dapBlocked, journeyDuration, journeyNodeOrder, validateJourney, type GraphFinding } from '../../shared/rules/graph.ts';
 import { confirmBasis } from '../../shared/rules/review.ts';
@@ -170,6 +172,7 @@ function Builder() {
   const [showChecks, setShowChecks] = useState(true);
   const journey = init?.journeys.find(j => j.id === jid);
   const findings = useMemo(() => journey && init ? validateJourney(journey, init.dap) : [], [journey, init]);
+  const cover = useMemo(() => journey && init ? impactCoverage(init, journey) : [], [journey, init]);
   if (!view || !init) return <Missing />;
   if (!journey) return <div className="wrap page"><div className="state" role="alert"><Icon name="search" /><h1 className="heading-sm">This journey could not be found</h1><Link className="btn btn-primary" to={`/i/${init.id}/journeys`}>All journeys</Link></div></div>;
 
@@ -178,6 +181,20 @@ function Builder() {
   const d = journeyDuration(journey);
   const critical = findings.filter(f => f.severity === 'critical');
   const flagged = new Set(findings.flatMap(f => f.nodeIds));
+  const openCover = cover.filter(c => c.state === 'open').length;
+  // A hands-on catalogue activity goes in as a practice item at the end of the journey, for the designer to place.
+  const addPractice = (a: Activity) => {
+    const id = newId('n');
+    update(dr => {
+      const j = dr.journeys.find(x => x.id === jid); const mod = j && modulesOf(j).at(-1); if (!j || !mod) return;
+      const cov = a.type === 'guidedWalkthrough' || a.type === 'inWorkflowPractice' ? dr.interventions.find(x => x.modality === a.type && a.objectiveIds.includes(x.objectiveId))?.dapCoverageId ?? null : null;
+      j.nodes.push({ id, kind: 'practice', title: a.title, activityId: a.id, mandatory: true, durationMin: a.durationMin, assessment: null, dapCoverageId: cov, fallbackNodeId: null, evidence: '' });
+      mod.nodeIds.push(id);
+      confirmBasis(dr, new Set([`node:${id}`]));
+    });
+    setSaid(`${a.title} added as a practice item at the end of the journey.`);
+    setSel({ type: 'node', id });
+  };
   const move = (id: string, dir: -1 | 1) => {
     let where = '';
     change(j => { where = moveNode(j, id, dir); });
@@ -220,12 +237,14 @@ function Builder() {
           <button className="checks-head" type="button" aria-expanded={showChecks} onClick={() => setShowChecks(s => !s)}>
             <Icon name={critical.length ? 'warn' : 'check'} />
             <b id="checks-h">{critical.length ? `${critical.length} problem${critical.length === 1 ? '' : 's'} to fix before this journey can be approved` : 'Journey checks pass'}</b>
+            {openCover > 0 && <span className="tag warn"><Icon name="flag" /> {openCover} high-severity change{openCover === 1 ? '' : 's'} not practised</span>}
             <span className="body-sm muted">{critical.length ? '' : 'No loops, no broken links, every mandatory item can be reached, every assessment has a rubric.'}</span>
             <Icon name="chevron" />
           </button>
           {showChecks && findings.length > 0 && (
             <ul>{findings.map((f, i) => <li key={i}><Finding f={f} onOpen={id => setSel({ type: 'node', id })} /></li>)}</ul>
           )}
+          {showChecks && <ChangeCover init={init} journey={journey} cover={cover} change={fn => change(j => fn(j))} onOpen={id => setSel({ type: 'node', id })} onAdd={addPractice} />}
         </section>
         <Coverage init={init} journey={journey} taxonomy={taxonomy} />
         <Tracks init={init} journey={journey} model={adoption} share={s => roleMix(init, journey.roleId)?.[s] ?? null} change={fn => change(j => fn(j))} />
@@ -332,6 +351,7 @@ function NodeCard({ node, init, journey, flagged, selected, onOpen, onMove }: { 
   const controls = useDragControls();
   const a = init.activities.find(x => x.id === node.activityId);
   const blocked = dapBlocked(node, init.dap);
+  const answers = changesAnswered(init, journey, node);
   const fallback = node.fallbackNodeId ? journey.nodes.find(n => n.id === node.fallbackNodeId) : undefined;
   const after = journey.edges.filter(e => e.to === node.id && e.kind === 'prerequisite').map(e => journey.nodes.find(n => n.id === e.from)?.title).filter(Boolean);
   const branch = journey.edges.find(e => e.to === node.id && e.kind === 'branch');
@@ -349,6 +369,7 @@ function NodeCard({ node, init, journey, flagged, selected, onOpen, onMove }: { 
             {node.assessment && <span className="tag info"><Icon name="target" /> Rubric</span>}
             {branch && <span className="tag info"><Icon name="branch" /> Fast track</span>}
             {flagged && !blocked && <span className="tag warn"><Icon name="warn" /> Needs fixing</span>}
+            {answers.length > 0 && <span className="tag neutral" title={answers.map(x => x.description).join(' · ')}><Icon name="flag" /> Answers a high-severity change</span>}
           </span>
           {blocked && (
             <span className="node-blocked"><Icon name="lock" /><span><b>Blocked by DAP.</b> {blocked.reason} {fallback ? <>Alternative: <b>{fallback.title}</b>.</> : <b>No alternative set.</b>}</span></span>

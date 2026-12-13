@@ -2,6 +2,7 @@
 // and narration used when AI is off, the checks applied to any draft before it becomes a journey
 // (whoever wrote it), and what Rafeeq points out on a screen. An AI draft is only ever a
 // suggestion; these rules decide what is allowed into the design.
+import { openImpacts } from './rules/impacts.ts';
 import { DAP_MODALITIES, type Activity, type Edge, type Initiative, type Journey, type JourneyNode, type Milestone, type Modality, type NodeKind, type Solution, type Taxonomy } from './model.ts';
 import { MODALITY_NAMES } from './names.ts';
 import { domainName, levelName } from './taxonomy.ts';
@@ -157,6 +158,10 @@ export function observations(init: Initiative, solution: Solution | undefined): 
   if (unknown) out.push({ tone: 'info', text: `The current level is unknown for ${unknown} capabilit${unknown === 1 ? 'y' : 'ies'}. A diagnostic is recommended before assigning learning.`, why: 'Unknown is never treated as Awareness.', to: `${base}/steps/6`, action: 'Open current capability' });
   const noJourney = init.roles.filter(r => !init.journeys.some(j => j.roleId === r.id) && init.activities.some(a => a.roleIds.includes(r.id)));
   for (const r of noJourney) out.push({ tone: 'info', text: `${r.name} has activities in the catalogue but no journey yet. I can draft one.`, why: 'A role with catalogue activities and no journey.', to: `${base}/journeys?draft=${r.id}`, action: 'Draft a journey' });
+  for (const j of init.journeys) {
+    const open = openImpacts(init, j);
+    if (open.length) out.push({ tone: 'warn', text: `${open.length} high-severity change${open.length === 1 ? ' is' : 's are'} not practised in “${j.title}”.`, why: 'The change assessment rates it high, and no practice or assessment item in the journey works on that task.', to: `${base}/journeys/${j.id}`, action: 'Open the journey' });
+  }
   if (!out.length) out.push({ tone: 'ok', text: 'Nothing needs attention on this initiative.', why: 'All fifteen step gates pass and nothing is waiting for review.', to: base, action: 'Open the overview' });
   return out;
 }

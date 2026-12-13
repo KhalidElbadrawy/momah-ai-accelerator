@@ -34,6 +34,7 @@ any other tool. All content in it is synthetic demonstration data, not approved 
 | Arabic beside the English for learner-facing text: drafted by Rafeeq or typed, confirmed line by line. Only confirmed lines reach the manifest and the learner preview; a line is flagged and withdrawn when its English changes | Built |
 | Support wording per persona, drafted only for a persona recorded in the role's cohort mix; never names the persona to the learner | Built |
 | A one-page summary for leadership from the facts of the design; a draft until a person confirms it | Built |
+| High-severity changes in the journey builder: each change rated high for the journey's role is shown as practised, left to reinforcement (with the reason), or not practised, with hands-on catalogue activities to add. A warning only. Carried in the manifest, the second reading and Rafeeq's attention list | Built |
 | Settings: versioned capability taxonomy. Help | Built |
 | Accessibility: an automated WCAG 2.1 A/AA scan (axe) of every screen at desktop and phone width reports no violations; keyboard use, visible focus and reduced motion are covered by the browser suite. A manual screen-reader pass has not been done |  Checked |
 | Sign-in and roles | Deferred by decision |
@@ -67,6 +68,7 @@ keep real personal or sensitive data out until hosting, privacy and AI-model con
 | `shared/rules/copy.ts` | What a new initiative takes from an existing one, and what it leaves |
 | `shared/rules/changes.ts` | The record kept with an approval and the comparison with the design as it is now |
 | `shared/assist.ts` | Rule-based versions of the five further drafts (scenarios, second reading, Arabic slots, support wording, leadership summary) and the facts Rafeeq is given for each |
+| `shared/rules/impacts.ts` | How a journey answers the changes the change assessment rates high severity |
 | `shared/files.ts` | Reading Excel, Word and PowerPoint files, file-kind checks and size limits |
 | `shared/rafeeq.ts` | Rafeeq's rule-based drafts and the checks applied to every draft |
 | `server/rafeeq.ts` | Calls to Claude and ElevenLabs |
