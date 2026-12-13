@@ -11,12 +11,12 @@ function stable(v: unknown): string {
   return JSON.stringify(v) ?? 'null';
 }
 // FNV-1a over the item's content, ignoring its own basis and where it was imported from.
-export function fingerprint(item: object): string {
-  const s = stable(item);
+function hash(s: string): string {
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
   return (h >>> 0).toString(36);
 }
+export function fingerprint(item: object): string { return hash(stable(item)); }
 
 export type Kind = 'task' | 'impact' | 'role' | 'target' | 'evidence' | 'cohort' | 'objective' | 'intervention'
   | 'activity' | 'dap' | 'node' | 'reinforcement' | 'evidenceDesign';
@@ -54,6 +54,42 @@ export function entries(init: Initiative): Map<string, Entry> {
   return m;
 }
 
+// ---- What an upstream item looked like when it was confirmed ----
+// Beside each fingerprint the basis keeps a short reading of the upstream item, field by field,
+// under the same key with this prefix. It is what lets "Needs review" say what changed, from what
+// to what. A basis recorded before this was kept has fingerprints only.
+const SEEN = '~';
+const CLIP = 70, CUT = '\u241f';
+const OWN = new Set(['id', 'basis', 'origin', 'provenance']);
+const FIELD_NAMES: Record<string, string> = {
+  mix: 'Persona mix', segment: 'Main persona', taskLinks: 'Tasks', durationMin: 'Duration in minutes', aiTouchpoint: 'Where the AI comes in',
+  currentState: 'Today', futureState: 'With the AI solution', humanCheckpoint: 'Human checkpoint', exception: 'Exceptions', supportNeed: 'Support needed',
+  mixSource: 'Source of the mix', assessedOn: 'Assessed on', sourceVersion: 'Version of the source', evidenceDate: 'Date of the evidence'
+};
+// "supportNeed" reads "Support need"; "roleId" reads "Role".
+export function fieldName(f: string): string {
+  if (FIELD_NAMES[f]) return FIELD_NAMES[f];
+  const w = f.replace(/Ids?$/, '').replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase();
+  return w ? w[0].toUpperCase() + w.slice(1) : f;
+}
+function read(v: unknown, field: string, names: Map<string, string>): string {
+  if (v === null || v === undefined || v === '') return '';
+  if (typeof v === 'boolean') return v ? 'Yes' : 'No';
+  if (typeof v === 'string') return /Ids?$/.test(field) ? names.get(v) ?? v : v;
+  if (typeof v !== 'object') return String(v);
+  if (Array.isArray(v)) return v.map(x => read(x, field, names)).filter(Boolean).join('; ');
+  return Object.entries(v).filter(([k]) => !OWN.has(k)).map(([k, x]) => { const t = read(x, k, names); return t && (/Ids?$/.test(k) ? t : `${fieldName(k).toLowerCase()} ${t}`); }).filter(Boolean).join(', ');
+}
+// A long value is cut for reading and carries a mark of the whole, so a change past the cut still shows.
+const clip = (s: string) => s.length <= CLIP ? s : `${s.slice(0, CLIP).trimEnd()}…${CUT}${hash(s)}`;
+const shown = (s: string | undefined) => (s ?? '').split(CUT)[0];
+function seen(e: Entry, all: Map<string, Entry>): Record<string, string> {
+  const names = new Map([...all.values()].map(x => [x.item.id, x.label]));
+  const out: Record<string, string> = { [SEEN]: clip(e.label) };
+  for (const [k, v] of Object.entries(e.item)) if (!OWN.has(k)) { const t = read(v, k, names); if (t) out[k] = clip(t); }
+  return out;
+}
+
 // Records the current state of every upstream item on each item: "confirmed against what exists now".
 // Pass ids to confirm only those items.
 export function confirmBasis(init: Initiative, only?: Set<string>): void {
@@ -61,7 +97,7 @@ export function confirmBasis(init: Initiative, only?: Set<string>): void {
   for (const [k, e] of all) {
     if (only && !only.has(k)) continue;
     const basis: Record<string, string> = {};
-    for (const u of e.upstream) { const up = all.get(u); if (up) basis[u] = fingerprint(up.item); }
+    for (const u of e.upstream) { const up = all.get(u); if (up) { basis[u] = fingerprint(up.item); basis[SEEN + u] = JSON.stringify(seen(up, all)); } }
     e.item.basis = basis;
   }
 }
@@ -79,7 +115,7 @@ export function needsReview(init: Initiative): ReviewFlag[] {
   const direct = new Map<string, string[]>();
   for (const [k, e] of all) {
     if (!e.item.basis) continue;                      // never confirmed: a draft, not a stale item
-    const changed = Object.entries(e.item.basis).filter(([u, fp]) => { const up = all.get(u); return !up || fingerprint(up.item) !== fp; }).map(([u]) => u);
+    const changed = Object.entries(e.item.basis).filter(([u]) => !u.startsWith(SEEN)).filter(([u, fp]) => { const up = all.get(u); return !up || fingerprint(up.item) !== fp; }).map(([u]) => u);
     if (changed.length) direct.set(k, changed);
   }
   const flags = new Map<string, ReviewFlag>();
@@ -97,4 +133,33 @@ export function needsReview(init: Initiative): ReviewFlag[] {
   };
   for (const k of all.keys()) visit(k, new Set());
   return [...flags.values()];
+}
+
+// What changed in each item a flag names, from what to what. `fields` is empty when the item was
+// removed, and `known` is false when the basis was recorded before earlier values were kept.
+export interface FieldChange { field: string; name: string; was: string; now: string }
+export interface ReviewCause { key: string; kind: Kind; id: string; label: string; removed: boolean; inherited: boolean; known: boolean; fields: FieldChange[] }
+export function reviewCauses(init: Initiative, flag: ReviewFlag): ReviewCause[] {
+  const all = entries(init);
+  const basis = all.get(flag.key)?.item.basis ?? {};
+  return flag.because.map(u => {
+    const i = u.indexOf(':'), kind = u.slice(0, i) as Kind, id = u.slice(i + 1);
+    const up = all.get(u);
+    let was: Record<string, string> | null = null;
+    try { was = basis[SEEN + u] ? JSON.parse(basis[SEEN + u]) : null; } catch { was = null; }
+    const label = up?.label || shown(was?.[SEEN]) || 'A removed item';
+    if (!up || flag.reason === 'inherited' || !was) return { key: u, kind, id, label, removed: !up, inherited: !!up && flag.reason === 'inherited', known: !!was || flag.reason === 'inherited', fields: [] };
+    const now = seen(up, all);
+    const fields = [...new Set([...Object.keys(was), ...Object.keys(now)])].filter(f => f !== SEEN && was![f] !== now[f])
+      .map(f => ({ field: f, name: fieldName(f), was: shown(was![f]), now: shown(now[f]) }));
+    return { key: u, kind, id, label, removed: false, inherited: false, known: true, fields };
+  });
+}
+// One sentence per cause, in plain words: "Persona mix: was …, now …".
+export function causeWords(c: ReviewCause): string {
+  if (c.removed) return `${KIND_NAMES[c.kind]} “${c.label}” was removed.`;
+  if (c.inherited) return `${KIND_NAMES[c.kind]} “${c.label}” is itself waiting for review.`;
+  if (!c.known) return `${KIND_NAMES[c.kind]} “${c.label}” was edited. Its earlier values were not kept, so open it to check.`;
+  if (!c.fields.length) return `${KIND_NAMES[c.kind]} “${c.label}” changed in its source or validation only.`;
+  return `${KIND_NAMES[c.kind]} “${c.label}” changed. ${c.fields.map(f => `${f.name}: was ${f.was ? `“${f.was}”` : 'empty'}, now ${f.now ? `“${f.now}”` : 'empty'}.`).join(' ')}`;
 }

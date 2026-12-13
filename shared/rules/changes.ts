@@ -66,7 +66,7 @@ export function standingApproval(init: Initiative) {
 }
 // Where an item is edited.
 const STEP: Partial<Record<ChangeKind, number>> = { task: 2, impact: 3, role: 4, target: 5, evidence: 6, cohort: 7, placement: 7, objective: 8, intervention: 9, activity: 10, reinforcement: 12, evidenceDesign: 13 };
-export function changePath(init: Initiative, c: Change): string {
+export function changePath(init: Initiative, c: Pick<Change, 'kind' | 'id'>): string {
   const base = `/i/${init.id}`;
   if (c.kind === 'dap') return `${base}/dap`;
   if (c.kind === 'journey') return init.journeys.some(j => j.id === c.id) ? `${base}/journeys/${c.id}` : `${base}/journeys`;

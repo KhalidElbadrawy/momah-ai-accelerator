@@ -157,7 +157,6 @@ details.ut > div { padding: 0 var(--s-4) var(--s-4); }
 .doc-pentas { display: grid; gap: var(--s-4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); margin-block: var(--s-4); }
 .doc-pentas figure { margin: 0; text-align: center; } .doc-pentas figcaption { font-size: 13px; line-height: 19px; color: var(--text-secondary); }
 @media print {
-  .doc-arch { break-before: page; break-after: page; }
   .doc-pentas { grid-template-columns: 1fr 1fr; } .doc-pentas figure { break-inside: avoid; }
   .penta .penta-shape { animation: none !important; }
 }

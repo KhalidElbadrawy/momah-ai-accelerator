@@ -37,6 +37,12 @@ export function packageCaveats(init: Initiative, solution: Solution | undefined,
   return out;
 }
 
+// A package generated before the design was approved is a draft. The record keeps the caveats
+// worked out at that moment, so the stamp stays true when the file is downloaded again later.
+export const isDraftPackage = (record: Pick<PackageRecord, 'caveats'>): boolean => (record.caveats ?? []).some(c => c.startsWith('Draft:'));
+export const packageFileName = (slug: string, record: Pick<PackageRecord, 'caveats' | 'snapshotVersion'>): string =>
+  `${slug}-package-v${record.snapshotVersion}${isDraftPackage(record) ? '-draft' : ''}.json`;
+
 export function handoffPackage(init: Initiative, taxonomy: Taxonomy, record: PackageRecord, opts: { solution?: Solution; now?: Date; adoption?: AdoptionModel; standards?: StandardsRecord } = {}) {
   const adoption = opts.adoption ?? DEFAULT_ADOPTION;
   const standards = opts.standards ?? startingStandards();
@@ -47,6 +53,8 @@ export function handoffPackage(init: Initiative, taxonomy: Taxonomy, record: Pac
     id: record.id,
     generatedAt: record.at,
     snapshotVersion: record.snapshotVersion,
+    // 'draft' until a design review has approved the design. A draft is for discussion only.
+    status: isDraftPackage(record) ? 'draft' as const : 'approved' as const,
     recipient: record.recipient,
     synthetic: init.synthetic,
     notice: 'Design only. This package defines the capability and adoption design and how readiness would be assessed. It holds no learner data and no results, and it does not report that readiness has been achieved.',
