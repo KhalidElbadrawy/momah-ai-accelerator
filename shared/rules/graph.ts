@@ -1,7 +1,7 @@
 // Journey graph checks. A journey is a structured pathway: milestones hold modules, modules hold
 // items, and edges add prerequisites and branches. A journey cannot be approved while it has a
 // cycle, a link to a missing item, or a mandatory item that can never be reached.
-import type { DapCoverage, Journey, JourneyNode } from '../model.ts';
+import type { DapCoverage, Edge, Journey, JourneyNode, Milestone } from '../model.ts';
 import { dapReadiness } from './dap.ts';
 
 export interface GraphFinding {
@@ -86,4 +86,39 @@ export function journeyDuration(j: Journey): { mandatoryMin: number; optionalMin
   let mandatoryMin = 0, optionalMin = 0;
   for (const n of j.nodes) { if (!placed.has(n.id)) continue; if (n.mandatory) mandatoryMin += n.durationMin; else optionalMin += n.durationMin; }
   return { mandatoryMin, optionalMin };
+}
+
+// The links of one item: what it waits for, and what waits for it. Links to removed items are left out.
+export function itemLinks(j: Journey, id: string): { opensAfter: Edge[]; unlocks: Edge[] } {
+  const has = new Set(j.nodes.map(n => n.id));
+  const live = j.edges.filter(e => has.has(e.from) && has.has(e.to) && e.from !== e.to);
+  return { opensAfter: live.filter(e => e.to === id), unlocks: live.filter(e => e.from === id) };
+}
+
+// Time in one milestone, mandatory and optional apart, with the number of items placed in it.
+export function milestoneDuration(j: Journey, ms: Milestone): { mandatoryMin: number; optionalMin: number; items: number } {
+  const byId = new Map(j.nodes.map(n => [n.id, n]));
+  let mandatoryMin = 0, optionalMin = 0, items = 0;
+  for (const id of ms.modules.flatMap(m => m.nodeIds)) {
+    const n = byId.get(id); if (!n) continue;
+    items++;
+    if (n.mandatory) mandatoryMin += n.durationMin; else optionalMin += n.durationMin;
+  }
+  return { mandatoryMin, optionalMin, items };
+}
+
+// Puts an item at a position in a module, taking it out of wherever it was. The position counts
+// the module's other items only. Returns false, changing nothing, when the item is already there
+// or the item or module does not exist.
+export function placeNode(j: Journey, nodeId: string, moduleId: string, index: number): boolean {
+  const mods = j.milestones.flatMap(m => m.modules);
+  const dest = mods.find(m => m.id === moduleId), src = mods.find(m => m.nodeIds.includes(nodeId));
+  if (!dest || !src) return false;
+  const rest = dest.nodeIds.filter(x => x !== nodeId);
+  const at = Math.max(0, Math.min(rest.length, Math.round(index)));
+  if (src === dest && dest.nodeIds.indexOf(nodeId) === at) return false;
+  for (const m of mods) if (m !== dest) m.nodeIds = m.nodeIds.filter(x => x !== nodeId);
+  rest.splice(at, 0, nodeId);
+  dest.nodeIds = rest;
+  return true;
 }

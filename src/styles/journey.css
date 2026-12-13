@@ -381,18 +381,20 @@ table.matrix tbody tr:hover td { background: none; }
 }
 
 /* ---------- Rafeeq ---------- */
-.rafeeq { position: fixed; inset-block-end: 20px; inset-inline-end: 20px; z-index: 200; }
+/* Small and close to the corner: from 1360 px wide it sits in the page margin, beside the content
+   rather than on it. The journey builder keeps its canvas clear of this strip. */
+.rafeeq { position: fixed; inset-block-end: 20px; inset-inline-end: 8px; z-index: 200; }
 .rafeeq-anchor { position: relative; touch-action: none; }
-.rafeeq-btn { position: relative; display: block; width: 64px; height: 64px; padding: 0; border-radius: 50%; border: 2px solid #fff; background: linear-gradient(150deg, var(--teal-950), var(--primary-900)); cursor: grab; box-shadow: 0 10px 28px -8px #09291e99, 0 0 0 1px #026b6833; transition: transform .16s var(--ease-out); }
+.rafeeq-btn { position: relative; display: block; width: 48px; height: 48px; padding: 0; border-radius: 50%; border: 2px solid #fff; background: linear-gradient(150deg, var(--teal-950), var(--primary-900)); cursor: grab; box-shadow: 0 10px 28px -8px #09291e99, 0 0 0 1px #026b6833; transition: transform .16s var(--ease-out); }
 .rafeeq-btn:active { cursor: grabbing; transform: scale(.97); }
 .rafeeq-btn::before { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 2px solid var(--momah-green); opacity: 0; animation: rafeeq-ring 3.2s var(--ease-out) infinite; pointer-events: none; }
 @keyframes rafeeq-ring { from { transform: scale(.92); opacity: .7; } 60%, to { transform: scale(1.25); opacity: 0; } }
 .rafeeq-btn img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; pointer-events: none; }
 .rafeeq-btn:focus-visible { outline: 3px solid var(--primary-600); outline-offset: 3px; }
 .rafeeq-count { position: absolute; inset-block-start: -4px; inset-inline-end: -4px; min-width: 22px; height: 22px; padding-inline: 5px; border-radius: 11px; background: var(--warning-600); color: #fff; font: 600 12px/22px var(--font); text-align: center; border: 2px solid #fff; }
-.rafeeq-panel { position: absolute; inset-block-end: 76px; inset-inline-end: 0; width: min(380px, calc(100vw - 32px)); max-height: min(560px, calc(100vh - 140px)); display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--shadow-lg); transform-origin: 100% 100%; overflow: hidden; cursor: auto; }
+.rafeeq-panel { position: absolute; inset-block-end: 60px; inset-inline-end: 0; width: min(380px, calc(100vw - 32px)); max-height: min(560px, calc(100vh - 140px)); display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--shadow-lg); transform-origin: 100% 100%; overflow: hidden; cursor: auto; }
 .rafeeq-panel.left { inset-inline-end: auto; inset-inline-start: 0; transform-origin: 0 100%; }
-.rafeeq-panel.below { inset-block-end: auto; inset-block-start: 76px; transform-origin: 100% 0; }
+.rafeeq-panel.below { inset-block-end: auto; inset-block-start: 60px; transform-origin: 100% 0; }
 .rafeeq-panel.left.below { transform-origin: 0 0; }
 .rafeeq-panel > header { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-4); background: linear-gradient(140deg, var(--teal-950), var(--primary-900)); color: #fff; }
 .rafeeq-panel > header img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; border: 1px solid #ffffff55; }
@@ -441,7 +443,7 @@ table.matrix tbody tr:hover td { background: none; }
 .sg-actions { position: sticky; bottom: calc(-1 * var(--s-6)); z-index: 1; margin-inline: calc(-1 * var(--s-2)); padding: var(--s-3) var(--s-2); background: var(--surface); border-block-start: 1px solid var(--border); flex-wrap: nowrap; }
 .sg-actions .btn { white-space: nowrap; }
 .narr { gap: var(--s-2); }
-@media (max-width: 700px) { .rafeeq { inset-block-end: 12px; inset-inline-end: 12px; } .rafeeq-btn { width: 56px; height: 56px; } .rafeeq-panel { inset-block-end: 66px; } .sg-why dl div { grid-template-columns: 1fr; gap: 0; } }
+@media (max-width: 700px) { .rafeeq { inset-block-end: 12px; inset-inline-end: 8px; } .rafeeq-btn { width: 44px; height: 44px; } .rafeeq-panel { inset-block-end: 54px; } .sg-why dl div { grid-template-columns: 1fr; gap: 0; } }
 @media (prefers-reduced-motion: reduce) { .rafeeq-btn::before, .sg-dots i, .rafeeq-obs li, .sg-path > li, .sg-card { animation: none; } }
 
 /* ---------- Settings and Help ---------- */

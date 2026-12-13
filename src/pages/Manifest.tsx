@@ -7,7 +7,7 @@ import { Ready } from '../components/Layout.tsx';
 import { Crumbs, Missing, useInit } from '../components/InitFrame.tsx';
 import { useApp, useTaxonomy } from '../state.tsx';
 import { journeyManifest } from '../../shared/manifest.ts';
-import { minutes } from '../../shared/names.ts';
+import { JOURNEY_STATUS_NAMES, minutes } from '../../shared/names.ts';
 
 export function download(name: string, text: string, type = 'application/json') {
   const url = URL.createObjectURL(new Blob([text], { type }));
@@ -44,13 +44,22 @@ function Manifest() {
     <div className="wrap page">
       <Crumbs init={init} trail={[{ label: 'Journeys', to: `/i/${init.id}/journeys` }, { label: journey.title, to: `/i/${init.id}/journeys/${journey.id}` }, { label: 'Manifest' }]} />
       <div className="page-head">
-        <div><h1 className="heading-xl">Journey manifest</h1><p className="muted">One versioned document that describes this journey completely: its structure, links, assessments and how each item traces back to an objective.</p></div>
+        <div>
+          <span className="caption faint">Technical view · {journey.title}</span>
+          <h1 className="heading-xl">Journey manifest</h1>
+          <div className="row" style={{ marginBlockStart: 8 }}>
+            <span className={journey.status === 'approved' ? 'tag' : 'tag warn'}><Icon name={journey.status === 'approved' ? 'check' : 'edit'} /> {JOURNEY_STATUS_NAMES[journey.status]} · v{journey.version}</span>
+            {journey.status !== 'approved' && <span className="body-sm muted">This journey is not approved yet, so the file may still change.</span>}
+          </div>
+          <p className="muted">The file that carries this journey out of the studio, for a delivery or platform team. It describes the journey completely: its structure, links, assessments and how each item traces back to an objective.</p>
+        </div>
         <div className="row">
+          <Link className="btn btn-outline" to={`/i/${init.id}/journeys/${journey.id}`}><Icon name="back" flip /> Back to the builder</Link>
           <button className="btn btn-outline" type="button" onClick={copy}><Icon name={copied === 'yes' ? 'check' : 'copy'} /> {copied === 'yes' ? 'Copied' : copied === 'failed' ? 'Copy was blocked by the browser' : 'Copy'}</button>
           <button className="btn btn-primary" type="button" onClick={() => download(file, text)}><Icon name="download" /> Download JSON</button>
         </div>
       </div>
-      <div className="alert info" role="note" style={{ marginBlockEnd: 24 }}><Icon name="info" /><div><b>Design only</b>{manifest.notice}</div></div>
+      <div className="alert info" role="note" style={{ marginBlockEnd: 24 }}><Icon name="info" /><div><b>Design only</b>{manifest.notice.replace(/^Design only[.:]?\s*/i, '').replace(/^./, c => c.toUpperCase())}</div></div>
       <dl className="facts" style={{ marginBlock: '0 24px' }}>
         <div><dt>v{manifest.manifestVersion}</dt><dd><b>manifest format</b><span>journey v{journey.version}, record v{view.row.version}</span></dd></div>
         <div><dt>{items.length}</dt><dd><b>items</b><span>in {manifest.milestones.length} milestones</span></dd></div>

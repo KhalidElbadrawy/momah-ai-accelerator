@@ -170,7 +170,7 @@ export function NarrationTools({ initiativeId, journeyId, milestoneId, script: _
 const POS_KEY = 'momah.rafeeq.pos';
 const readPos = () => { try { const p = JSON.parse(localStorage.getItem(POS_KEY) || ''); if (Number.isFinite(p.x) && Number.isFinite(p.y)) return p as { x: number; y: number }; } catch { /* first visit */ } return { x: 0, y: 0 }; };
 // Keeps the robot on screen. x and y are offsets from its home in the bottom corner.
-const clamp = (p: { x: number; y: number }) => ({ x: Math.max(-(window.innerWidth - 96), Math.min(0, p.x)), y: Math.max(-(window.innerHeight - 96), Math.min(0, p.y)) });
+const clamp = (p: { x: number; y: number }) => ({ x: Math.max(-(window.innerWidth - 64), Math.min(0, p.x)), y: Math.max(-(window.innerHeight - 80), Math.min(0, p.y)) });
 
 export function RafeeqRobot() {
   const { status, initiatives, solutions, loading, taxonomy } = useApp();
