@@ -94,3 +94,51 @@ table.pc-roles tbody th { background: transparent; color: var(--text-primary); w
   .pc-empty p { position: sticky; inset-inline-start: 144px; width: calc(100vw - 198px); min-width: 180px; }
 }
 .pc-table tbody th { padding-block: var(--s-3); }
+
+/* ---- Work in progress: the four counts, the filter line, and what each row carries ---- */
+.dash-counts { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-4); }
+.dash-count { position: relative; display: grid; gap: 2px; width: 100%; height: 100%; align-content: start; padding: var(--s-4) var(--s-5); text-align: start; font-family: var(--font); color: var(--text-primary); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--shadow-sm); cursor: pointer; transition: box-shadow .16s ease, border-color .16s ease, transform .16s var(--ease-out); }
+.dash-count-top { display: flex; align-items: center; gap: var(--s-2); font: 500 14px/20px var(--font); color: var(--text-secondary); }
+.dash-count-top .icon { flex: none; width: 18px; height: 18px; color: var(--momah-teal); }
+.dash-count b { font: 600 32px/40px var(--font); font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.dash-count.zero b { color: var(--text-tertiary); }
+.dash-count-sub { font-size: 13px; line-height: 18px; color: var(--text-secondary); }
+.dash-count-state { display: inline-flex; align-items: center; gap: 4px; margin-block-start: var(--s-2); font: 500 12px/18px var(--font); color: var(--text-tertiary); }
+.dash-count-state .icon { width: 14px; height: 14px; }
+.dash-count:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.dash-count:active { transform: scale(.98); }
+/* Selected: a ring, a tinted ground, and the words "Filter on" with a tick. */
+.dash-count.on { border-color: var(--momah-teal); background: var(--primary-50); box-shadow: 0 0 0 2px var(--momah-teal); }
+.dash-count.on .dash-count-state { color: var(--primary-700); }
+@media (hover: hover) and (pointer: fine) { .dash-count:not(.on):hover { border-color: var(--text-tertiary); box-shadow: var(--shadow-md); } }
+@media (prefers-reduced-motion: reduce) { .dash-count { transition: none; } .dash-count:active { transform: none; } }
+
+.dash-list-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-4); margin-block-end: var(--s-4); min-height: 36px; }
+.dash-list-head p { margin: 0; }
+
+
+.dash-marks { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-2); margin-block-start: var(--s-2); }
+.dash-marks a.tag { text-decoration: none; }
+.dash-marks a.tag:hover { text-decoration: underline; }
+.dash-short { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-4); margin-block-start: var(--s-2); font-size: 13px; line-height: 20px; }
+.dash-short a { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; font-weight: 500; white-space: nowrap; }
+.dash-short .icon { width: 14px; height: 14px; }
+.dash-table td:nth-child(1) { width: 22%; }
+.dash-table td:nth-child(2) { width: 17%; }
+.dash-table td:nth-child(4) { width: 25%; }
+.dash-table td:last-child { white-space: nowrap; color: var(--text-secondary); }
+.dash-table .blockers { margin: var(--s-2) 0 0; padding: 0; list-style: none; }
+.dash-table .blockers li { font-size: 13px; line-height: 18px; }
+.dash-table .blockers .icon { flex: none; width: 14px; height: 14px; margin-block-start: 2px; }
+.blockers li.more { padding-inline-start: 22px; }
+.next-card .blockers a { color: var(--text-secondary); }
+.next-card .blockers a:hover { color: var(--primary-700); }
+
+@media (max-width: 1100px) { .dash-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 720px) {
+  .dash-counts { gap: var(--s-3); }
+  .dash-count { padding: var(--s-3) var(--s-4); }
+  .dash-count b { font-size: 26px; line-height: 32px; }
+  .dash-table td:nth-child(n) { width: auto; }
+
+}
