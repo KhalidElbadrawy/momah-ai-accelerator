@@ -1,10 +1,11 @@
 // Dashboard: active initiatives, their stage, the next action and any blockers.
 // What the user needs to do comes first; counts come last.
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/Icon.tsx';
 import { Blockers, StageBar } from '../components/Progress.tsx';
 import { Ready } from '../components/Layout.tsx';
 import { Ring } from '../components/Motion.tsx';
+import { PortfolioCapability } from '../components/PortfolioCapability.tsx';
 import { useApp } from '../state.tsx';
 import { viewOf, type InitiativeView } from '../view.ts';
 import { stepPath } from '../../shared/model.ts';
@@ -47,6 +48,14 @@ function NextCard({ v }: { v: InitiativeView }) {
 export function Dashboard() {
   const { initiatives, solutions, taxonomyRecord } = useApp();
   const views = initiatives.map(r => viewOf(r, solutions, taxonomyRecord));
+  // The view is in the address (/dashboard?view=capability) so it can be linked to directly.
+  const [params, setParams] = useSearchParams();
+  const capability = params.get('view') === 'capability';
+  const show = (view: 'work' | 'capability') => setParams(prev => {
+    const next = new URLSearchParams(prev);
+    if (view === 'capability') next.set('view', 'capability'); else next.delete('view');
+    return next;
+  }, { replace: true });
   return (
     <Ready>
       <div className="wrap page">
@@ -58,7 +67,16 @@ export function Dashboard() {
           <Link className="btn btn-primary" to="/initiatives/new"><Icon name="plus" /> Start an initiative</Link>
         </div>
 
-        {views.length === 0 ? (
+        <div className="seg dash-switch" role="group" aria-label="Dashboard view" id="dash-view">
+          <button type="button" id="dash-view-work" aria-pressed={!capability} onClick={() => show('work')}>
+            <Icon name={!capability ? 'check' : 'route'} /> Work in progress
+          </button>
+          <button type="button" id="dash-view-capability" aria-pressed={capability} onClick={() => show('capability')}>
+            <Icon name={capability ? 'check' : 'grid'} /> Capability across solutions
+          </button>
+        </div>
+
+        {capability ? <PortfolioCapability /> : views.length === 0 ? (
           <div className="state">
             <Icon name="route" />
             <h2 className="heading-sm">No initiatives yet</h2>
