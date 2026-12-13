@@ -21,6 +21,8 @@ import {
   arabicCount, arabicSlots, arabicState, messageBlocked, pruneArabic, ruleBrief, ruleCritique, ruleMessage, ruleScenario,
   type ArabicSlot, type ArabicState, type Critique, type CritiqueNote, type ScenarioDraft
 } from '../../shared/assist.ts';
+import { briefParts, designMark, summaryOutOfDate } from '../../shared/rules/summary.ts';
+import { shortDate } from '../../shared/lists.ts';
 
 type Answer<T> = Suggestion<T> & { note?: string };
 type Update = (fn: (d: Initiative) => void) => void;
@@ -279,12 +281,14 @@ export function MessageTool({ init, journey, segment, support, model, onAccept }
 }
 
 // ---------- 5. A one-page summary for leadership ----------
-export function BriefCard({ init, update, solution }: { init: Initiative; update: Update; solution?: Solution }) {
+// `savedAt` is when the initiative was last saved; it dates a summary drafted before design marks were kept.
+export function BriefCard({ init, update, solution, savedAt }: { init: Initiative; update: Update; solution?: Solution; savedAt?: string }) {
   const d = useDraft();
   const [s, setS] = useState<Answer<string> | null>(null);
   const [text, setText] = useState('');
   const [editing, setEditing] = useState(false);
   const b = init.brief;
+  const stale = !!b && summaryOutOfDate(b, init, savedAt);
   const ask = () => d.run(async () => {
     setS(null);
     const local = (): Answer<string> => ({ source: 'rules', value: ruleBrief(init, solution), rationale: 'A standard summary assembled from the counts and names in the design.', assumptions: [], basedOn: ['The solution, roles, tasks and change impacts', 'Capability targets and current levels', 'Objectives, journeys, reinforcement and readiness evidence', 'Step progress and the approval'] });
@@ -296,14 +300,18 @@ export function BriefCard({ init, update, solution }: { init: Initiative; update
     <section className="card stack-sm brief" aria-labelledby="brief-h">
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <h2 className="heading-sm" id="brief-h">Summary for leadership</h2>
-        {b && <span className={b.confirmed ? 'tag' : 'tag warn'}><Icon name={b.confirmed ? 'check' : 'edit'} /> {b.confirmed ? 'Confirmed by a person' : 'Draft, not confirmed'}</span>}
+        {b && <span className="row brief-tags">
+          {stale && <span className="tag warn"><Icon name="warn" /> Out of date</span>}
+          <span className={b.confirmed ? 'tag' : 'tag warn'}><Icon name={b.confirmed ? 'check' : 'edit'} /> {b.confirmed ? 'Confirmed by a person' : 'Draft, not confirmed'}</span>
+        </span>}
       </div>
+      {b && stale && <div className="alert warn" role="note"><Icon name="warn" /><div><b>The design has changed since this summary was {b.confirmed ? 'confirmed' : 'drafted'}</b>It may no longer describe the design. Draft it again, or read it and confirm it still holds.</div></div>}
       {!b && !s && <p className="body-sm muted">One page in plain language: what the programme prepares people for, what changes, where capability stands, what is planned and what is still open. It uses only what is in the design and never reports results.</p>}
-      {b && !editing && <div className="brief-text">{b.text.split(/\n{2,}/).map((p, i) => <p key={i}>{p}</p>)}</div>}
+      {b && !editing && <div className="brief-text">{briefParts(b.text).map((p, i) => <p key={i} className={p.lead ? 'has-lead' : undefined}>{p.lead && <b>{p.lead}. </b>}<span>{p.text}</span></p>)}</div>}
       {b && editing && <Text label="Summary" multiline rows={14} value={b.text} onChange={v => update(x => { if (x.brief) { x.brief.text = v; x.brief.confirmed = false; } })} hint={`${words(b.text)} words. Editing returns it to a draft.`} />}
-      {b && <p className="caption faint">{b.source === 'ai' ? 'Drafted by AI' : 'Drafted from the studio\'s rules'} on {b.at.slice(0, 10)}, from the design as it was then. If the design has changed, draft it again.</p>}
+      {b && <p className="caption faint">{b.source === 'ai' ? 'Drafted by AI' : 'Drafted from the studio\'s rules'} (<time dateTime={b.at}>{shortDate(b.at)}</time>), from the design as it was then.{stale ? '' : ' The design has not changed since it was last drafted or confirmed.'}</p>}
       <div className="row">
-        {b && !b.confirmed && <button className="btn btn-primary btn-sm" type="button" disabled={!b.text.trim()} onClick={() => { update(x => { if (x.brief) x.brief.confirmed = true; }); setEditing(false); }}><Icon name="check" /> Confirm the summary</button>}
+        {b && (!b.confirmed || stale) && <button className="btn btn-primary btn-sm" type="button" disabled={!b.text.trim()} onClick={() => { update(x => { if (x.brief) { x.brief.confirmed = true; x.brief.design = designMark(x); } }); setEditing(false); }}><Icon name="check" /> {b.confirmed ? 'Confirm it still holds' : 'Confirm the summary'}</button>}
         {b && <button className="btn btn-outline btn-sm" type="button" aria-expanded={editing} onClick={() => setEditing(e => !e)}><Icon name="edit" /> {editing ? 'Done editing' : 'Edit'}</button>}
         <button className="btn btn-outline btn-sm" type="button" onClick={ask} disabled={d.busy || d.saving} title={d.saving ? 'Wait until the changes are saved' : undefined}><Icon name="sparkle" /> {b ? 'Draft it again' : 'Draft the summary with Rafeeq'}</button>
         {b && <button className="btn btn-ghost btn-sm" type="button" onClick={() => download(`${init.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40) || 'design'}-summary.txt`, `${init.name}\nSummary for leadership${b.confirmed ? '' : ' (draft, not confirmed)'}\n\n${b.text}\n`, 'text/plain')}><Icon name="download" /> Download</button>}
@@ -317,7 +325,7 @@ export function BriefCard({ init, update, solution }: { init: Initiative; update
           <Provenance s={s} />
           <Text label="Suggested summary" multiline rows={14} value={text} onChange={setText} hint={`${words(text)} words. Edit it here, then accept. ${b ? 'Accepting replaces the current summary.' : ''}`} />
           <div className="row">
-            <button className="btn btn-primary btn-sm" type="button" disabled={!text.trim()} onClick={() => { update(x => { x.brief = { text: text.trim(), source: s.source, at: new Date().toISOString(), confirmed: false }; }); setS(null); setEditing(false); }}><Icon name="check" /> Accept as a draft</button>
+            <button className="btn btn-primary btn-sm" type="button" disabled={!text.trim()} onClick={() => { update(x => { x.brief = { text: text.trim(), source: s.source, at: new Date().toISOString(), confirmed: false, design: designMark(x) }; }); setS(null); setEditing(false); }}><Icon name="check" /> Accept as a draft</button>
             <button className="btn btn-ghost btn-sm" type="button" onClick={() => setS(null)}>Dismiss</button>
           </div>
         </div>
