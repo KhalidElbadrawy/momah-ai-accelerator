@@ -182,3 +182,26 @@ The four levels (Awareness, Application, Mastery, Advocacy) stay.
 ## Open
 
 Is the list the ministry's or a proposal? If it is the ministry's, the page names it as the source instead of calling the domain names proposed wording.
+
+# Settings page
+
+The page is one scroll of about eight and a half screens with 141 fields.
+
+## Remaining
+
+| # | Change | Why |
+|---|--------|-----|
+| T1 | Split the page into tabs that mirror Foundations | Foundations shows the same five topics as tabs; Settings stacks them all. Use Framework, User types, Delivery standards, Adoption personas and Installation, so "Edit in Settings" lands on the matching tab. |
+| T2 | Keep the unsaved-changes bar in view | A level is edited near the top and the save bar is about two and a half screens further down. It sticks to the bottom of the window while there are changes, and the page warns before leaving with unsaved work. |
+| T3 | Make saving work the same way in every section | There are four separate save buttons. The framework and personas save a new version with a note; user types and delivery standards just save, with no version or history. |
+| T4 | Move "This installation" out of the middle | Storage, AI drafting and sign-in status sit between the framework and user types. It gets its own tab. |
+| T5 | Use one word: "framework", not "taxonomy" | Settings says "Taxonomy version 2" and "Initiatives and the taxonomy". The rest of the tool says "Capability framework". |
+| T6 | Rewrite the page description and add a link back to Foundations | The description mentions only the framework and the installation, though the page also edits user types, standards and personas. Each tab links to how it reads in Foundations. |
+
+## Order
+
+T1 first; T2 and T4 mostly fall out of it. Do T1 before or with the seven-domain change (C1–C6), which makes this page longer.
+
+## Left alone
+
+Versioning with a required note, the "In use" tags and Retire in place of Delete, the "Working definitions" notice, and keys not being entered or shown here.
