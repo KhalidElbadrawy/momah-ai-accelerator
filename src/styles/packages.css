@@ -1,0 +1,56 @@
+/* Design packages: the register of every package, grouped by initiative. */
+.pkg .pkg-sum { margin-block-end: var(--s-3); }
+.pkg-table td { min-width: 0; }
+.pkg-init { min-width: 200px; max-width: 300px; }
+.pkg-init .title { display: block; overflow-wrap: anywhere; }
+.pkg-init .caption { display: block; margin-block-start: 2px; }
+.pkg-state { min-width: 240px; max-width: 340px; }
+.pkg-state .row { gap: var(--s-2); }
+.pkg-state .caption { display: block; margin-block-start: var(--s-2); }
+.pkg-date { white-space: nowrap; }
+.pkg-table td[data-label="Recipient"] { min-width: 130px; }
+.pkg-cav { max-width: 360px; min-width: 200px; display: grid; gap: var(--s-1); }
+.pkg-cav p { overflow-wrap: anywhere; }
+.pkg-cav summary { cursor: pointer; color: var(--text-brand); font-size: 13px; width: fit-content; padding-block: 2px; border-radius: var(--r-sm); }
+.pkg-cav ul { display: grid; gap: var(--s-2); margin-block-start: var(--s-2); padding-inline-start: var(--s-4); list-style: disc; color: var(--text-secondary); }
+.pkg-cav li { overflow-wrap: anywhere; }
+.pkg-act { white-space: nowrap; }
+.pkg-act .btn { display: flex; width: fit-content; }
+.pkg-act .btn + .btn { margin-block-start: var(--s-2); }
+/* One tbody for each initiative: the last row of every group keeps its rule, except the last group. */
+table.pkg-table tbody tr:last-child td { border-block-end: 1px solid var(--border); }
+table.pkg-table tbody:last-child tr:last-child td { border-block-end: 0; }
+table.pkg-table tr.pkg-older { animation: none; }
+table.pkg-table tr.pkg-older td { padding-block: var(--s-2) var(--s-3); background: var(--surface-muted); }
+.pkg-older summary { cursor: pointer; color: var(--text-brand); font-size: 14px; width: fit-content; padding: var(--s-1); border-radius: var(--r-sm); }
+.pkg-older ul { display: grid; margin-block: var(--s-2); }
+.pkg-older li { display: grid; grid-template-columns: minmax(220px, 1.1fr) minmax(160px, 1fr) minmax(200px, 1.4fr) auto; gap: var(--s-2) var(--s-4); align-items: start; padding-block: var(--s-3); border-block-start: 1px solid var(--border); }
+.pkg-older li .row { gap: var(--s-2); }
+.pkg-foot { margin-block-start: var(--s-3); max-width: 90ch; }
+.pkg-without { margin-block-start: var(--s-10); }
+.pkg-card { padding-block: var(--s-2); }
+.pkg-todo { display: grid; }
+.pkg-todo li { display: grid; grid-template-columns: minmax(0, 1.2fr) 160px minmax(0, 1.6fr) auto; gap: var(--s-2) var(--s-4); align-items: center; padding-block: var(--s-3); border-block-end: 1px solid var(--border); }
+.pkg-todo li:last-child { border: 0; }
+.pkg-todo li > div { display: grid; gap: 2px; min-width: 0; }
+.pkg-todo .title { font-weight: 600; color: var(--text-primary); text-decoration: none; overflow-wrap: anywhere; }
+.pkg-todo .title:hover { color: var(--text-brand); text-decoration: underline; }
+.pkg-todo .tag { justify-self: start; }
+.pkg-todo .btn { justify-self: end; }
+.pkg .state + .pkg-card { margin-block-start: var(--s-3); }
+@media (max-width: 900px) {
+  .pkg-todo li { grid-template-columns: minmax(0, 1fr) auto; }
+  .pkg-todo li > p { grid-column: 1 / -1; }
+  .pkg-todo .btn { grid-column: 1 / -1; justify-self: start; }
+  .pkg-older li { grid-template-columns: minmax(0, 1fr); }
+  .pkg-older li .btn { justify-self: start; }
+}
+@media (max-width: 720px) {
+  .pkg-init, .pkg-state, .pkg-cav { max-width: none; min-width: 0; }
+  table.pkg-table tr.pkg-older { padding-block: var(--s-2); background: var(--surface-muted); }
+  table.pkg-table tr.pkg-older td { background: none; padding-block: 0; }
+  .pkg-act { white-space: normal; display: flex; flex-wrap: wrap; gap: var(--s-2); }
+  .pkg-act .btn { display: inline-flex; }
+  .pkg-act .btn + .btn { margin-block-start: 0; }
+  .pkg-todo li { grid-template-columns: minmax(0, 1fr); }
+}
