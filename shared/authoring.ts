@@ -1,0 +1,151 @@
+// The authoring engine, as a concept: a team of agents that would build the learning assets from a
+// design package. Nothing here runs an agent or produces an asset. What is real is the work plan:
+// every asset the design calls for, who in the team would build it, and the delivery standard it
+// would have to meet, all worked out from the design by rule.
+import type { Initiative, Journey, Modality, SegmentId } from './model.ts';
+import { MODALITY_NAMES, NODE_KIND_NAMES } from './names.ts';
+import { dapBlocked } from './rules/graph.ts';
+import { modeKey, trackKey, type StandardsRecord } from './standards.ts';
+import { timingName, type AdoptionModel } from './adoption.ts';
+
+export const CONCEPT_NOTE = 'Conceptual, not functional. The authoring engine does not exist yet: no agent runs, nothing is generated and nothing is sent. The work plan is real and is worked out from this design.';
+
+export const AGENT_IDS = ['producer', 'writer', 'assessor', 'media', 'localiser', 'reviewer'] as const;
+export type AgentId = (typeof AGENT_IDS)[number];
+export const AGENTS: Record<AgentId, { name: string; does: string; receives: string; produces: string }> = {
+  producer: { name: 'Producer', does: 'Plans the work and keeps it moving.', receives: 'The whole design package.', produces: 'The work plan: every asset, its owner, its order and its standard.' },
+  writer: { name: 'Learning writer', does: 'Writes what the learner reads, does and is told.', receives: 'Objectives, tasks, the activity catalogue and narration scripts.', produces: 'Storyboards, lesson text, job aids, facilitator and coach guides, support messages.' },
+  assessor: { name: 'Assessment designer', does: 'Builds the practice and the tests of capability.', receives: 'Objectives, practice scenarios, rubrics and pass thresholds.', produces: 'Simulations, scenario assessments, questions and scoring guides.' },
+  media: { name: 'Media producer', does: 'Makes what is seen and heard.', receives: 'Storyboards, narration scripts and cover references.', produces: 'Video, visuals, short clips and recorded narration.' },
+  localiser: { name: 'Arabic localiser', does: 'Makes every asset work in Arabic.', receives: 'Each finished English asset and the Arabic a person has already confirmed.', produces: 'The Arabic version, for a fluent person to confirm.' },
+  reviewer: { name: 'Quality reviewer', does: 'Checks each asset before a person sees it.', receives: 'Each asset and the “Accept” part of its delivery standard.', produces: 'A pass, or a list of what does not meet the standard.' }
+};
+// What stays with people, whatever the engine does.
+export const HUMAN_CHECKS = [
+  { who: 'Subject expert', what: 'Confirms each asset is accurate against the current version of the solution.' },
+  { who: 'Fluent Arabic reviewer', what: 'Confirms the Arabic of every asset.' },
+  { who: 'Capability owner', what: 'Approves every rubric and pass threshold, and signs off the finished set.' }
+];
+export const ENGINE_FLOW = [
+  { title: 'Receive', text: 'The engine takes the design package as it was approved.' },
+  { title: 'Plan', text: 'The Producer turns the design into a list of assets, each with an owner and a standard.' },
+  { title: 'Build', text: 'The writer, assessment designer and media producer build each asset.' },
+  { title: 'Localise', text: 'Every asset is made in Arabic.' },
+  { title: 'Check', text: 'The Quality reviewer checks each asset against its delivery standard.' },
+  { title: 'People decide', text: 'Subject experts and the capability owner review and sign off. Only then is anything handed to the learning platform.' }
+];
+
+const OWNER: Record<Modality, AgentId> = {
+  elearning: 'writer', microlearning: 'writer', video: 'media', workshop: 'writer', lab: 'writer', simulation: 'assessor',
+  scenarioAssessment: 'assessor', coaching: 'writer', peerLearning: 'writer', jobAid: 'writer', guidedWalkthrough: 'writer', inWorkflowPractice: 'writer'
+};
+const WITH: Partial<Record<Modality, AgentId[]>> = { elearning: ['media'], microlearning: ['media'], video: ['writer'], simulation: ['writer'], lab: ['assessor'] };
+const DELIVERABLE: Record<Modality, string> = {
+  elearning: 'Storyboard, built module and its package for the learning platform',
+  microlearning: 'One short lesson with its visual',
+  video: 'Script, recorded video, captions and transcript',
+  workshop: 'Facilitator guide, slides and participant materials',
+  lab: 'Practice tasks with expected results, and the synthetic cases',
+  simulation: 'Branching scenario with feedback at every decision',
+  scenarioAssessment: 'Scenarios, scoring rubric and assessor guide',
+  coaching: 'Coach guide and conversation record sheet',
+  peerLearning: 'Session format and convenor notes',
+  jobAid: 'One-page job aid',
+  guidedWalkthrough: 'Step-by-step guidance text for the on-screen overlay',
+  inWorkflowPractice: 'Practice brief and reviewer checklist'
+};
+
+export interface PlanAsset {
+  id: string;
+  kind: 'journey item' | 'narration' | 'support';
+  title: string;
+  journeyId: string; journey: string;
+  where: string;
+  mode: Modality | null; modeName: string;
+  deliverable: string;
+  owner: AgentId; withAgents: AgentId[];
+  learnerMinutes: number;
+  mandatory: boolean;
+  // The delivery standard it must meet: its key, how many acceptance checks, and this design's exception if any.
+  standard: { key: string; name: string; acceptChecks: number; exception: string | null } | null;
+  notes: string[];
+}
+export interface WorkPlan {
+  assets: PlanAsset[];
+  byAgent: Record<AgentId, { owns: number; helps: number }>;
+  byMode: { name: string; count: number }[];
+  learnerMinutes: number;
+  // What the engine would have to ask about before it could start.
+  openPoints: string[];
+}
+
+const milestoneOf = (j: Journey, nodeId: string) => j.milestones.find(m => m.modules.some(x => x.nodeIds.includes(nodeId)))?.title ?? 'Not placed in a milestone';
+
+export function workPlan(init: Initiative, standards: StandardsRecord, adoption: AdoptionModel): WorkPlan {
+  const why = (key: string) => init.standardExceptions?.find(e => e.key === key)?.reason?.trim() || null;
+  const assets: PlanAsset[] = [];
+  const open: string[] = [];
+  for (const j of init.journeys) {
+    const narr = (id: string, title: string, where: string) => assets.push({
+      id, kind: 'narration', title, journeyId: j.id, journey: j.title, where, mode: null, modeName: 'Narration', deliverable: 'Recorded narration in both languages, from the written script',
+      owner: 'media', withAgents: ['localiser', 'reviewer'], learnerMinutes: 0, mandatory: false, standard: null, notes: []
+    });
+    if (j.welcome?.trim()) narr(`${j.id}:welcome`, 'Welcome narration', 'Journey opening');
+    for (const m of j.milestones) if (m.narration?.trim()) narr(`${j.id}:${m.id}:narration`, `Narration: ${m.title}`, m.title);
+    for (const n of j.nodes) {
+      const act = init.activities.find(a => a.id === n.activityId);
+      const mode: Modality | null = act?.type ?? (n.kind === 'assessment' ? 'scenarioAssessment' : null);
+      const notes: string[] = [];
+      if (!mode) { notes.push('No learning mode is set, so no standard applies and no owner can be chosen.'); open.push(`“${n.title}” in ${j.title} has no learning mode.`); }
+      if (n.kind === 'assessment' && !(n.assessment?.rubric.trim() && n.assessment.passThreshold.trim())) { notes.push('Needs a rubric and a pass threshold before it can be built.'); open.push(`The assessment “${n.title}” in ${j.title} has no rubric or pass threshold.`); }
+      if (dapBlocked(n, init.dap)) { const fb = j.nodes.find(x => x.id === n.fallbackNodeId); notes.push(`Its on-screen guidance is not delivery-ready. ${fb ? `“${fb.title}” is delivered instead until it is.` : 'No alternative is set.'}`); if (!fb) open.push(`“${n.title}” in ${j.title} depends on on-screen guidance that is not ready, and has no alternative.`); }
+      const ex = mode ? why(modeKey(mode)) : null;
+      if (ex) notes.push(`This design departs from the standard: ${ex}`);
+      assets.push({
+        id: `${j.id}:${n.id}`, kind: 'journey item', title: n.title, journeyId: j.id, journey: j.title, where: milestoneOf(j, n.id),
+        mode, modeName: mode ? MODALITY_NAMES[mode] : NODE_KIND_NAMES[n.kind], deliverable: mode ? DELIVERABLE[mode] : 'To be decided once a learning mode is set',
+        owner: mode ? (n.kind === 'assessment' ? 'assessor' : OWNER[mode]) : 'producer',
+        withAgents: [...new Set<AgentId>([...(mode ? WITH[mode] ?? [] : []), 'localiser', 'reviewer'])],
+        learnerMinutes: n.durationMin, mandatory: n.mandatory,
+        standard: mode ? { key: modeKey(mode), name: MODALITY_NAMES[mode], acceptChecks: standards.modes[mode].accept.length, exception: ex } : null, notes
+      });
+    }
+    for (const t of j.tracks ?? []) for (const sp of t.supports) {
+      const seg: SegmentId = t.segment, ex = why(trackKey(seg)), name = adoption.personas[seg].name;
+      assets.push({
+        id: `${j.id}:${seg}:${sp.id}`, kind: 'support', title: sp.title || 'Untitled support', journeyId: j.id, journey: j.title, where: `Support track · ${name} · ${timingName(j, sp.timing)}`,
+        mode: null, modeName: sp.format || 'Support', deliverable: sp.message?.trim() ? 'The support itself, using the wording already written' : 'The support itself and the wording the learner receives',
+        owner: 'writer', withAgents: ['localiser', 'reviewer'], learnerMinutes: 0, mandatory: false,
+        standard: { key: trackKey(seg), name: `${name} support track`, acceptChecks: standards.tracks[seg].accept.length, exception: ex },
+        notes: ex ? [`This design departs from the standard: ${ex}`] : []
+      });
+    }
+  }
+  if (init.journeys.length === 0) open.push('No journey has been built, so there is nothing to produce yet.');
+  if (!standards.confirmed) open.push('The delivery standards are a starter set that the ministry has not confirmed.');
+  const last = init.decisions.filter(d => d.kind !== 'exception').at(-1);
+  if (last?.kind !== 'approved') open.push('The design has not been approved in a design review.');
+  const byAgent = Object.fromEntries(AGENT_IDS.map(a => [a, { owns: assets.filter(x => x.owner === a).length, helps: assets.filter(x => x.withAgents.includes(a)).length }])) as WorkPlan['byAgent'];
+  const modes = new Map<string, number>();
+  for (const a of assets) modes.set(a.modeName, (modes.get(a.modeName) ?? 0) + 1);
+  return { assets, byAgent, byMode: [...modes].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)), learnerMinutes: assets.reduce((s, a) => s + a.learnerMinutes, 0), openPoints: [...new Set(open)] };
+}
+
+// The work plan as a file a production team could use today, with or without an engine.
+export function productionBrief(init: Initiative, standards: StandardsRecord, adoption: AdoptionModel, now = new Date()) {
+  const plan = workPlan(init, standards, adoption);
+  return {
+    kind: 'momah.production-brief',
+    briefVersion: 1,
+    generatedAt: now.toISOString(),
+    synthetic: init.synthetic,
+    notice: CONCEPT_NOTE,
+    initiative: { id: init.id, name: init.name },
+    deliveryStandards: { version: standards.version, confirmed: standards.confirmed },
+    team: AGENT_IDS.map(a => ({ id: a, ...AGENTS[a], ...plan.byAgent[a] })),
+    peopleDecide: HUMAN_CHECKS,
+    openPoints: plan.openPoints,
+    totals: { assets: plan.assets.length, learnerMinutes: plan.learnerMinutes, byMode: plan.byMode },
+    assets: plan.assets.map(a => ({ ...a, owner: AGENTS[a.owner].name, withAgents: a.withAgents.map(x => AGENTS[x].name) }))
+  };
+}

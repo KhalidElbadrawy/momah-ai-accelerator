@@ -128,6 +128,18 @@ const unfold = async (page, sel) => { const b = page.locator(sel).first(); await
     await ho.locator('details').first().getByRole('textbox').fill('The pilot group is remote, so sessions run online.');
     await page.locator('.save-state', { hasText: 'Saved' }).waitFor();
     ok(await ho.locator('summary').first().getByText(/exception recorded/).isVisible(), 'an exception to a standard is recorded with its reason');
+    // The authoring engine: a concept, with a real work plan.
+    await page.getByRole('link', { name: 'Open the concept and work plan' }).click();
+    await page.getByRole('heading', { name: 'Authoring engine', level: 1 }).waitFor();
+    ok(await page.getByText('Conceptual, not functional', { exact: true }).isVisible() && await page.locator('.ae-agent').count() === 6, 'the authoring engine page says it is conceptual and shows a team of six agents');
+    const aeRows = await page.locator('.ae-table tbody tr').count();
+    ok(aeRows > 5 && await page.locator('.ae-table').getByText(/exception recorded/).first().isVisible(), 'the work plan lists the assets of the design with the standard each must meet');
+    await page.getByLabel('Show the work of').selectOption('assessor');
+    const fewer = await page.locator('.ae-table tbody tr').count();
+    ok(fewer > 0 && fewer < aeRows, 'the work plan can be narrowed to one agent');
+    ok(await page.getByRole('button', { name: 'Send to authoring engine' }).isDisabled() && await page.getByText(/no authoring engine is connected/).isVisible(), 'sending to the engine is unavailable and says why');
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download production brief' }).click()]);
+    ok(/production-brief\.json$/.test(dl.suggestedFilename()), 'the work plan downloads as a production brief');
     await page.goto(`${BASE}/i/demo-permit-licensing/document`, { waitUntil: 'networkidle' });
     ok(await page.locator('#standards').getByText('The pilot group is remote, so sessions run online.').isVisible(), 'the design document prints the standards with the exception');
     await page.goto(`${BASE}/settings`, { waitUntil: 'networkidle' });

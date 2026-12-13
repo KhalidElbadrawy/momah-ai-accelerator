@@ -125,6 +125,12 @@ function Handoff() {
               <Link className="btn btn-ghost btn-sm" to={`/i/${init.id}/steps/7`}><Icon name="edit" /> Edit</Link>
             </div>
           </section>
+          <section className="card stack-sm" aria-labelledby="ho-e">
+            <h2 className="heading-sm" id="ho-e">Authoring engine</h2>
+            <div className="row"><span className="tag warn"><Icon name="info" /> Concept preview · not functional</span></div>
+            <p className="body-sm muted">See how a team of agents would build this design's learning assets, and the work plan worked out from it: every asset, who would build it and the standard it must meet.</p>
+            <div className="row"><Link className="btn btn-outline btn-sm" to={`/i/${init.id}/authoring`}><Icon name="sparkle" /> Open the concept and work plan</Link></div>
+          </section>
           <section className="card stack-sm" aria-labelledby="ho-j">
             <h2 className="heading-sm" id="ho-j">Journey manifests</h2>
             {init.journeys.length === 0 ? <p className="body-sm faint">No journey has been built.</p> : <ul className="link-list">{init.journeys.map(j => (

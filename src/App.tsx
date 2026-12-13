@@ -1,3 +1,4 @@
+import { AuthoringPage } from './pages/Authoring.tsx';
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout.tsx';
 import { Icon } from './components/Icon.tsx';
@@ -51,6 +52,7 @@ export function App() {
             <Route path="/i/:id/dap" element={<DapPage />} />
             <Route path="/i/:id/review" element={<ReviewPage />} />
             <Route path="/i/:id/handoff" element={<HandoffPage />} />
+            <Route path="/i/:id/authoring" element={<AuthoringPage />} />
             <Route path="/i/:id/document" element={<DocumentPage />} />
             <Route path="/packages" element={<PackagesPage />} />
             <Route path="/foundations" element={<FoundationsPage />} />
