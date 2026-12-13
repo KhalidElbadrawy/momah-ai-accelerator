@@ -384,3 +384,37 @@ U2 first: small, and it makes the page useful straight away. U1 and U3 together 
 ## Left alone
 
 "Continue: …" as the main button, "Start a new design from this one", the "Confirmed by a person" tag and the line saying how the summary was drafted, Edit, Draft it again, Download and Remove on the summary, and the closing sentence that the design does not report that anyone is ready.
+
+# Start an initiative page
+
+The owner has said that more AI solutions will be added later. The items below assume a growing list of solutions.
+
+## Remaining
+
+| # | Change | Why |
+|---|--------|-----|
+| N1 | Merge "Start from" and the capability architecture tick box into one choice | The list says "An empty design", but the box below it is ticked by default and copies roles and target levels, so "empty" is not empty. Offer three options: empty, the solution's approved architecture, or a copy of an existing design. |
+| N2 | Let the designer see and choose where the architecture comes from | The box copies from one initiative the tool picked, and calls it "approved". Locally it picked a leftover test initiative that was never approved. Show the source's status and let the designer change it. |
+| N3 | Add "My solution is not listed" | The page lists existing solutions only, with no link to add one. With solutions added regularly, a missing one is normal. |
+| N4 | Stop two initiatives getting the same name | The suggested name equals the existing initiative's name. Add a suffix only when the solution already has an initiative. |
+| N5 | Ask for the owner here | The owner is asked later, inside step 1. The dashboard and solutions page want to show it first. |
+| N6 | Say what a copy brings, and what happens next | Show a short list of what is copied and what starts empty, and one line on what comes next: the steps, starting at "Business process and value". |
+| N7 | Make the solution chooser scale | Every solution is a full-width radio card in one list. Add a search box, group by sector, show a status tag on each, hide archived ones (S4), and preselect the solution when arriving from its own "Start an initiative" button. |
+
+## Order
+
+N1 and N2 first: they are where a designer could start from the wrong base without noticing.
+
+## Effects of a growing list of solutions elsewhere
+
+- Solutions page: search and sorting were folded in as minor; treat them as real items. Archiving (S4) becomes necessary.
+- Dashboard: the grouped list gets long, so the "needs attention" row (D1) carries the page.
+- Menu (M1): look again at renaming "Solutions" to "Initiatives". If the list of solutions becomes something people browse, "Solutions" may be the better name.
+
+## Open
+
+How many solutions are expected: a handful (grouping by sector is enough) or dozens (search and filters become the main way in)?
+
+## Left alone
+
+The short single-column form, the sentence that nothing is assumed about people, leaving the name empty to accept the suggestion, and landing on the first step that needs work after creating.
