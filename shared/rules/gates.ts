@@ -84,7 +84,7 @@ function gate(n: number, i: Initiative, solution: Solution | undefined, domainId
       const priority = i.objectives.filter(o => o.priority !== 'standard');
       need(i.interventions.length > 0, 'Choose learning and assessment modes for the objectives.');
       need(priority.every(o => i.interventions.some(x => x.objectiveId === o.id && text(x.assessment))), 'Every priority objective needs a learning mode and an assessment.', 'modes', priority.filter(o => !i.interventions.some(x => x.objectiveId === o.id && text(x.assessment))).map(objItem));
-      need(i.interventions.every(x => !x.dapCoverageId || x.fallbackModality), 'A mode that depends on a DAP overlay needs an alternative.', 'alternative', i.interventions.filter(x => x.dapCoverageId && !x.fallbackModality).map(x => ({ kind: 'intervention', id: x.id, label: or(i.objectives.find(o => o.id === x.objectiveId)?.action, 'Unwritten objective') })));
+      need(i.interventions.every(x => !x.dapCoverageId || x.fallbackModality), 'A mode that depends on on-screen guidance needs an alternative.', 'alternative', i.interventions.filter(x => x.dapCoverageId && !x.fallbackModality).map(x => ({ kind: 'intervention', id: x.id, label: or(i.objectives.find(o => o.id === x.objectiveId)?.action, 'Unwritten objective') })));
       return { started: i.interventions.length > 0, missing: miss, needs };
     }
     case 10: {
@@ -102,6 +102,7 @@ function gate(n: number, i: Initiative, solution: Solution | undefined, domainId
     }
     case 12: {
       const high = i.impacts.filter(x => x.severity === 'high' && text(x.barrier));
+      need(i.impacts.length > 0, 'Reinforcement is planned against the change impacts. Record them in step 3 first.');
       const open = high.filter(x => !i.reinforcement.some(r => r.impactId === x.id && (text(r.intervention) || text(r.exception))));
       need(open.length === 0, `${open.length} high-priority barrier${open.length === 1 ? ' is' : 's are'} not addressed and ha${open.length === 1 ? 's' : 've'} no recorded exception.`, 'barriers', open.map(x => ({ kind: 'impact', id: x.id, label: x.barrier.trim() })));
       need(i.reinforcement.length > 0 || high.length === 0, 'Plan reinforcement for the barriers.');
