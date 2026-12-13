@@ -71,22 +71,12 @@ export function Home() {
             </div>
           </div>
           <div className="pathway-stage">
-            <div className="pathway city" ref={tilt} role="img" aria-label="Illustration: a city district of buildings, parks and roads. An AI layer scans the plan, links buildings across the district and outlines a proposed building on an empty plot.">
-              <span className="cap" aria-hidden="true">Illustration · a city plan, read with AI</span>
+            <div className="pathway city" ref={tilt} role="img" aria-label="Illustration of what the studio does, set in a city district. An AI solution arrives, the roles it touches are identified, a learning journey with stops to learn, practise and get support on the job is drawn for each role, and the journeys end at a checkpoint where the evidence of readiness is defined.">
+              <span className="cap" aria-hidden="true">Illustration · from an AI solution to each role’s journey</span>
               <HeroCity />
-              <p className="city-status" aria-hidden="true">
-                <span className="pulse" />
-                <span className="city-lines">
-                  <span>Reading land use across the district</span>
-                  <span>Checking a proposed building against the plan</span>
-                  <span>Linking permits, services and inspections</span>
-                </span>
-              </p>
             </div>
-            <span className="float-chip a" aria-hidden="true"><Icon name="grid" /> Urban planning</span>
-            <span className="float-chip b" aria-hidden="true"><Icon name="file" /> Building permits</span>
-            <span className="float-chip c" aria-hidden="true"><Icon name="people" /> Municipal services</span>
-            <span className="float-chip d" aria-hidden="true"><Icon name="layers" /> Housing</span>
+            <span className="float-chip a" aria-hidden="true"><Icon name="route" /> Fast-track branch when the target is already met</span>
+            <span className="float-chip b" aria-hidden="true"><Icon name="check" /> Assessed against a rubric</span>
           </div>
         </div>
       </div>

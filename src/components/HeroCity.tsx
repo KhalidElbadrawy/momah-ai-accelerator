@@ -1,6 +1,8 @@
-import type { CSSProperties } from 'react';
+import { memo, useEffect, useState, type CSSProperties } from 'react';
 
-/* A city district drawn at an angle, read by an AI layer. Decorative: the card that holds it carries the text alternative. */
+/* A city district drawn at an angle. On top of it the studio's own story plays in four beats: an AI solution arrives,
+   the roles it touches light up, a learning journey is drawn for each role, and the journeys end at an evidence checkpoint.
+   Decorative: the card that holds it carries the text alternative. */
 
 const TW = 32;
 const TH = 16;
@@ -18,17 +20,15 @@ const sy = (x: number, y: number, z = 0) => OY + (x + y) * TH - z;
 const P = ([x, y, z = 0]: Pt) => `${sx(x, y).toFixed(1)},${sy(x, y, z).toFixed(1)}`;
 const poly = (pts: Pt[]) => pts.map(P).join(' ');
 
-type Cell = number | 'p' | 'o';
+type Cell = number | 'p';
 const MAP: Cell[][] = [
   [70, 96, 54, 112, 62, 40],
   [48, 'p', 82, 66, 'p', 52],
   [60, 44, 'p', 50, 72, 30],
-  [34, 58, 40, 'o', 46, 'p'],
+  [34, 58, 40, 64, 46, 'p'],
   ['p', 30, 52, 36, 26, 34],
   [24, 'p', 28, 22, 'p', 18],
 ];
-const PLOT: [number, number] = [3, 3];
-const PLOT_H = 84;
 
 const TONES = [
   { top: '#f3fbf9', left: '#c3e6e0', right: '#8fcac2', line: '#012b2a2e' },
@@ -108,34 +108,19 @@ function tile(cx: number, cy: number, inset = 0.02): string {
 
 function roof(cx: number, cy: number): [number, number] {
   const c = MAP[cy][cx];
-  const h = c === 'o' ? PLOT_H : typeof c === 'number' ? c + (c > 60 ? 16 : 0) : 0;
+  const h = typeof c === 'number' ? c + (c > 60 ? 16 : 0) : 0;
   return [sx(G[cx] + 0.5, G[cy] + 0.5), sy(G[cx] + 0.5, G[cy] + 0.5, h)];
 }
 
-const CORE: [number, number] = [280, 26];
-const LINKS: [number, number][] = [[0, 2], [2, 1], [4, 2], [5, 0], [1, 3], PLOT, [2, 4]];
+const ORDER: { cx: number; cy: number; c: Cell }[] = [];
+MAP.forEach((row, cy) => row.forEach((c, cx) => ORDER.push({ cx, cy, c })));
+ORDER.sort((a, b) => a.cx + a.cy - (b.cx + b.cy) || a.cx - b.cx);
 
-export function HeroCity() {
-  const order: { cx: number; cy: number; c: Cell }[] = [];
-  MAP.forEach((row, cy) => row.forEach((c, cx) => order.push({ cx, cy, c })));
-  order.sort((a, b) => a.cx + a.cy - (b.cx + b.cy) || a.cx - b.cx);
-
-  const pi = 0.12;
-  const px0 = G[PLOT[0]] + pi, py0 = G[PLOT[1]] + pi, px1 = G[PLOT[0]] + 1 - pi, py1 = G[PLOT[1]] + 1 - pi;
-  const prop = box(px0, py0, px1, py1, 0, PLOT_H);
-  const edges =
-    `M${P([px0, py1])}L${P([px0, py1, PLOT_H])}M${P([px1, py1])}L${P([px1, py1, PLOT_H])}M${P([px1, py0])}L${P([px1, py0, PLOT_H])}` +
-    `M${P([px0, py1])}L${P([px1, py1])}L${P([px1, py0])}` +
-    `M${P([px0, py0, PLOT_H])}L${P([px1, py0, PLOT_H])}L${P([px1, py1, PLOT_H])}L${P([px0, py1, PLOT_H])}Z`;
-  const [bx, by] = roof(PLOT[0], PLOT[1]);
-
+/** The city itself. It never changes, so it is drawn once. */
+const District = memo(function District() {
   return (
-    <svg className="city-svg" viewBox="0 0 560 418" aria-hidden="true" focusable="false">
+    <>
       <defs>
-        <linearGradient id="city-scan" gradientUnits="userSpaceOnUse" x1={sx(AVE, LO)} y1={sy(AVE, LO)} x2={sx(AVE, LO + 0.9)} y2={sy(AVE, LO + 0.9)}>
-          <stop offset="0" stopColor="#b7e05a" stopOpacity="0" />
-          <stop offset="1" stopColor="#b7e05a" stopOpacity=".55" />
-        </linearGradient>
         <radialGradient id="city-core" cx=".35" cy=".35" r=".8">
           <stop offset="0" stopColor="#f4ffd6" />
           <stop offset=".55" stopColor="#b7e05a" />
@@ -145,68 +130,153 @@ export function HeroCity() {
           <polygon points={poly([[LO, LO], [HI, LO], [HI, HI], [LO, HI]])} />
         </clipPath>
       </defs>
-
-      {/* The ground: a slab with a visible edge, the streets, then the base of every block. */}
       <polygon points={poly([[LO, HI], [HI, HI], [HI, HI, -8], [LO, HI, -8]])} fill="#052f2c" />
       <polygon points={poly([[HI, LO], [HI, HI], [HI, HI, -8], [HI, LO, -8]])} fill="#03211f" />
       <polygon points={poly([[LO, LO], [HI, LO], [HI, HI], [LO, HI]])} fill="#0b4a45" stroke="#ffffff24" strokeWidth="1" />
       <path className="city-lane" d={`M${P([LO, AVE])}L${P([HI, AVE])}M${P([AVE, LO])}L${P([AVE, HI])}`} />
-      {order.map(({ cx, cy, c }) => (
-        <polygon key={`t${cx}-${cy}`} points={tile(cx, cy)} fill={c === 'p' ? '#3f8f3a' : c === 'o' ? '#0e5650' : '#12625b'} stroke="#ffffff1c" strokeWidth=".8" />
+      {ORDER.map(({ cx, cy, c }) => (
+        <polygon key={`t${cx}-${cy}`} points={tile(cx, cy)} fill={c === 'p' ? '#3f8f3a' : '#12625b'} stroke="#ffffff1c" strokeWidth=".8" />
       ))}
-
       <g clipPath="url(#city-ground)">
-        <g className="city-scan">
-          <polygon points={poly([[LO, LO], [HI, LO], [HI, LO + 0.9], [LO, LO + 0.9]])} fill="url(#city-scan)" />
-          <path d={`M${P([LO, LO + 0.9])}L${P([HI, LO + 0.9])}`} stroke="#e6ffb0" strokeWidth="1.6" />
-        </g>
         <circle className="city-car x1" cx={sx(LO, AVE - 0.1)} cy={sy(LO, AVE - 0.1)} r="2.6" />
         <circle className="city-car x2" cx={sx(LO, AVE + 0.1)} cy={sy(LO, AVE + 0.1)} r="2.6" />
         <circle className="city-car y1" cx={sx(AVE - 0.1, LO)} cy={sy(AVE - 0.1, LO)} r="2.6" />
         <circle className="city-car y2" cx={sx(AVE + 0.1, LO)} cy={sy(AVE + 0.1, LO)} r="2.6" />
       </g>
+      {ORDER.map(({ cx, cy, c }, n) => c === 'p'
+        ? <Park key={`b${cx}-${cy}`} cx={cx} cy={cy} />
+        : <Building key={`b${cx}-${cy}`} cx={cx} cy={cy} h={c} n={n} />)}
+    </>
+  );
+});
 
-      {order.map(({ cx, cy, c }, n) => {
-        if (c === 'p') return <Park key={`b${cx}-${cy}`} cx={cx} cy={cy} />;
-        if (c === 'o') {
-          return (
-            <g key="plot" className="city-prop">
-              <polygon className="plot-mark" points={tile(cx, cy, 0.08)} />
-              <polygon className="pf" points={prop.left} fill="#b7e05a" fillOpacity=".5" />
-              <polygon className="pf" points={prop.right} fill="#88b925" fillOpacity=".55" />
-              <polygon className="pf" points={prop.top} fill="#e6ffb0" fillOpacity=".8" />
-              <path className="pe" d={edges} pathLength={1} />
-              <g className="pb">
-                <circle cx={bx} cy={by - 16} r="9" fill="#fff" />
-                <path d={`M${bx - 4} ${by - 16}l3 3l5.5 -6`} fill="none" stroke="#0a6b62" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+/* The story. Blocks are named by column and row; every marker sits on a roof. */
+const VB_W = 560;
+const VB_H = 418;
+const SOLUTION: [number, number] = [3, 3];
+const SOLUTIONS = ['Inspection assistant', 'Service request assistant', 'Permit review assistant'];
+const FLAG: [number, number] = [3, 4];
+/** Each role, the block it works from, and the stops of its journey: [column, row, stop number]. */
+const ROLES: { name: string; at: [number, number]; stops: [number, number, number][] }[] = [
+  { name: 'Urban planner', at: [0, 2], stops: [[0, 3, 1], [1, 4, 2], [2, 4, 3]] },
+  { name: 'Inspector', at: [3, 0], stops: [[5, 0, 1], [4, 3, 2]] },
+  { name: 'Service agent', at: [5, 2], stops: [[4, 4, 2]] },
+];
+const BEATS = [
+  'An AI solution changes the work',
+  'See which roles it touches',
+  'Design each role’s learning journey',
+  'Define the evidence of readiness',
+];
+const STEP_MS = 400;
+const LOOP = 50;
+const END = 47;
+
+const arc = (a: [number, number], b: [number, number], lift = 24) =>
+  `M${a[0].toFixed(1)} ${a[1].toFixed(1)}Q${((a[0] + b[0]) / 2).toFixed(1)} ${(Math.min(a[1], b[1]) - lift).toFixed(1)} ${b[0].toFixed(1)} ${b[1].toFixed(1)}`;
+const pct = (x: number, y: number): CSSProperties => ({ left: `${(x / VB_W) * 100}%`, top: `${(y / VB_H) * 100}%` });
+
+export function HeroCity() {
+  const still = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const [tick, setTick] = useState(still ? END - 1 : 0);
+  useEffect(() => {
+    if (still) return;
+    const id = window.setInterval(() => setTick(t => t + 1), STEP_MS);
+    return () => window.clearInterval(id);
+  }, [still]);
+
+  const step = still ? END - 1 : tick % LOOP;
+  const loop = Math.floor(tick / LOOP);
+  const on = (from: number) => (step >= from && step < END ? ' on' : '');
+  const beat = step < 11 ? 0 : step < 20 ? 1 : step < 30 ? 2 : 3;
+
+  const [ox, oy] = roof(SOLUTION[0], SOLUTION[1]);
+  const orb: [number, number] = [ox, oy - 22];
+  const [fx, fy] = roof(FLAG[0], FLAG[1]);
+
+  return (
+    <>
+      <div className="city-stage">
+        <svg className="city-svg" viewBox={`0 0 ${VB_W} ${VB_H}`} aria-hidden="true" focusable="false">
+          <District />
+
+          {/* Beat 2: the solution reaches the roles it touches. */}
+          {ROLES.map((r, k) => {
+            const [x, y] = roof(r.at[0], r.at[1]);
+            return <path key={r.name} className={`st-line link${on(11 + k)}`} d={arc(orb, [x, y - 12], 30)} pathLength={1} />;
+          })}
+
+          {/* Beat 3: a journey for each role, hopping from stop to stop. */}
+          {ROLES.map((r, k) => {
+            const pts: [number, number][] = [roof(r.at[0], r.at[1]), ...r.stops.map(([cx, cy]) => roof(cx, cy)), [fx, fy]];
+            return (
+              <g key={r.name}>
+                {pts.slice(0, -1).map((a, j) => (
+                  <path key={j} className={`st-line hop${on(20 + j * 2 + k)}`} d={arc(a, pts[j + 1])} pathLength={1} />
+                ))}
+                {r.stops.map(([cx, cy, n], j) => {
+                  const [x, y] = roof(cx, cy);
+                  return (
+                    <g key={j} className={`st${on(22 + j * 2 + k)}`}>
+                      <circle cx={x} cy={y - 2} r="8.5" fill="#fff" stroke="#88b925" strokeWidth="2" />
+                      <text x={x} y={y + 1.6} className="st-num">{n}</text>
+                    </g>
+                  );
+                })}
               </g>
-            </g>
-          );
-        }
-        return <Building key={`b${cx}-${cy}`} cx={cx} cy={cy} h={c} n={n} />;
-      })}
+            );
+          })}
 
-      {/* The AI layer: a core above the district, linked to roofs across it. */}
-      <g className="city-ai">
-        {LINKS.map(([cx, cy], k) => {
-          const [x, y] = roof(cx, cy);
-          const mx = (CORE[0] + x) / 2 + (x - CORE[0]) * 0.25;
-          const my = CORE[1] + (y - CORE[1]) * 0.18;
-          return (
-            <g key={k} style={{ '--k': k } as CSSProperties}>
-              <path className="city-link" d={`M${CORE[0]} ${CORE[1]}Q${mx.toFixed(1)} ${my.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}`} />
-              {!(cx === PLOT[0] && cy === PLOT[1]) && <>
-                <circle className="city-ping" cx={x} cy={y} r="7" />
-                <circle cx={x} cy={y} r="2.8" fill="#e6ffb0" />
-              </>}
-            </g>
-          );
+          {/* Beat 4: the checkpoint where the journeys meet. */}
+          <g className={`st${on(30)}`}>
+            <circle className="city-ring" cx={fx} cy={fy} r="9" />
+            <path d={`M${fx} ${fy}v-36`} stroke="#fff" strokeWidth="2.4" strokeLinecap="round" />
+            <path className="st-flag" d={`M${fx + 1} ${fy - 36}l24 8l-24 8z`} fill="#b7e05a" stroke="#0a4d47" strokeWidth="1.2" strokeLinejoin="round" />
+            <circle cx={fx} cy={fy} r="3.2" fill="#fff" />
+          </g>
+
+          {/* Beat 2: the people. */}
+          {ROLES.map((r, k) => {
+            const [x, y] = roof(r.at[0], r.at[1]);
+            return (
+              <g key={r.name} className={`st${on(12 + k)}`}>
+                <path d={`M${x} ${y}v-6`} stroke="#fff" strokeWidth="2" />
+                <circle cx={x} cy={y - 15} r="10" fill="#fff" stroke="#88b925" strokeWidth="2" />
+                <circle cx={x} cy={y - 18} r="3.1" fill="#0a6b62" />
+                <path d={`M${x - 5.6} ${y - 9.6}a5.6 5 0 0 1 11.2 0z`} fill="#0a6b62" />
+              </g>
+            );
+          })}
+
+          {/* Beat 1: the AI solution lands. */}
+          <g className={`st st-orb${on(1)}`}>
+            <circle className="city-ring" cx={orb[0]} cy={orb[1]} r="13" />
+            <circle className="city-ring late" cx={orb[0]} cy={orb[1]} r="13" />
+            <path d={`M${ox} ${oy}v-10`} stroke="#e6ffb0" strokeWidth="1.5" strokeDasharray="2 3" />
+            <circle cx={orb[0]} cy={orb[1]} r="13" fill="url(#city-core)" />
+            <path className="city-spark" d={`M${orb[0]} ${orb[1] - 8}q1.2 6.8 8 8q-6.8 1.2 -8 8q-1.2 -6.8 -8 -8q6.8 -1.2 8 -8z`} fill="#0a4d47" />
+          </g>
+        </svg>
+
+        <span className={`city-tag sol${on(3)}`} style={pct(orb[0], orb[1] - 18)} aria-hidden="true">
+          AI solution: {SOLUTIONS[loop % SOLUTIONS.length]}
+        </span>
+        {ROLES.map((r, k) => {
+          const [x, y] = roof(r.at[0], r.at[1]);
+          return <span key={r.name} className={`city-tag${on(12 + k)}`} style={pct(x, y - 29)} aria-hidden="true">{r.name}</span>;
         })}
-        <circle className="city-ring" cx={CORE[0]} cy={CORE[1]} r="15" />
-        <circle className="city-ring late" cx={CORE[0]} cy={CORE[1]} r="15" />
-        <circle cx={CORE[0]} cy={CORE[1]} r="15" fill="url(#city-core)" />
-        <path className="city-spark" d={`M${CORE[0]} ${CORE[1] - 9}q1.4 7.6 9 9q-7.6 1.4 -9 9q-1.4 -7.6 -9 -9q7.6 -1.4 9 -9z`} fill="#0a4d47" />
-      </g>
-    </svg>
+      </div>
+
+      <p className="city-legend" aria-hidden="true">
+        <span><i>1</i> Learn</span>
+        <span><i>2</i> Practise</span>
+        <span><i>3</i> Support on the job</span>
+        <span><i className="f" /> Evidence of readiness</span>
+      </p>
+      <p className="city-status" aria-hidden="true">
+        <span className="city-beats">{BEATS.map((_, i) => <i key={i} className={i <= beat ? 'on' : ''} />)}</span>
+        <span key={beat} className="city-beat">{BEATS[beat]}</span>
+      </p>
+    </>
   );
 }

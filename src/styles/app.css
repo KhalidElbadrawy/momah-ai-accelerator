@@ -226,10 +226,11 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
   .float-chip.a { inset-block-end: -18px; inset-inline-start: -44px; animation: chip-in .6s var(--ease-out) 1.2s both, bob 6s ease-in-out 1.8s infinite alternate; }
   .float-chip.b { inset-block-start: -16px; inset-inline-end: 56px; animation: chip-in .6s var(--ease-out) 1.4s both, bob 7s ease-in-out 2s infinite alternate-reverse; }
 }
-/* The hero city: a district drawn at an angle and read by an AI layer. */
+/* The hero city: a district drawn at an angle, with the studio's story played on top in four beats. */
 .pathway.city { padding: var(--s-5) var(--s-4) var(--s-4); }
 .pathway.city .cap { margin-block-end: 0; }
-.city-svg { display: block; width: 100%; height: auto; margin-block: calc(var(--s-2) * -1) var(--s-1); overflow: visible; }
+.city-stage { position: relative; margin-block: calc(var(--s-2) * -1) var(--s-1); }
+.city-svg { display: block; width: 100%; height: auto; overflow: visible; }
 .city-lane { fill: none; stroke: #b7e05a; stroke-opacity: .55; stroke-width: 1.2; stroke-dasharray: 5 6; animation: lane 1.6s linear infinite; }
 @keyframes lane { to { stroke-dashoffset: -22; } }
 .cb { transform-box: fill-box; transform-origin: 50% 100%; animation: city-rise .9s var(--ease-out) both; animation-delay: calc(var(--d) * 55ms + .35s); }
@@ -238,8 +239,6 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 @keyframes win { 0%, 55%, 100% { opacity: .12; } 65%, 90% { opacity: 1; } }
 .ctree { transform-box: fill-box; transform-origin: 50% 100%; animation: tree 4s ease-in-out infinite alternate; }
 @keyframes tree { from { transform: rotate(-2.5deg); } to { transform: rotate(2.5deg); } }
-.city-scan { animation: scan 7s linear 1.2s infinite both; }
-@keyframes scan { 0% { transform: translate(0, 0); opacity: 0; } 8%, 88% { opacity: 1; } 100% { transform: translate(-217.6px, 108.8px); opacity: 0; } }
 .city-car { fill: #fff; filter: drop-shadow(0 0 3px #e6ffb0); animation: 9s linear infinite both; }
 .city-car.x1 { animation-name: car-x; }
 .city-car.x2 { animation-name: car-x; animation-direction: reverse; animation-delay: -3s; fill: #e6ffb0; }
@@ -247,42 +246,38 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .city-car.y2 { animation-name: car-y; animation-direction: reverse; animation-delay: -1.5s; }
 @keyframes car-x { to { transform: translate(246.4px, 123.2px); } }
 @keyframes car-y { to { transform: translate(-246.4px, 123.2px); } }
-.plot-mark { fill: #b7e05a1f; stroke: #b7e05a; stroke-width: 1.4; stroke-dasharray: 4 4; animation: lane 1.2s linear infinite; }
-.city-prop .pe { fill: none; stroke: #e6ffb0; stroke-width: 1.5; stroke-linejoin: round; stroke-dasharray: 1; animation: prop-draw 11s var(--ease-in-out) 1.6s infinite both; }
-.city-prop .pf { animation: prop-fill 11s ease 1.6s infinite both; }
-.city-prop .pb { transform-box: fill-box; transform-origin: center; animation: prop-badge 11s var(--ease-out) 1.6s infinite both; }
-@keyframes prop-draw { 0%, 6% { stroke-dashoffset: 1; opacity: 1; } 30%, 90% { stroke-dashoffset: 0; opacity: 1; } 98%, 100% { stroke-dashoffset: 0; opacity: 0; } }
-@keyframes prop-fill { 0%, 30% { opacity: 0; } 42%, 90% { opacity: 1; } 98%, 100% { opacity: 0; } }
-@keyframes prop-badge { 0%, 44% { opacity: 0; transform: scale(.6); } 50%, 90% { opacity: 1; transform: scale(1); } 98%, 100% { opacity: 0; transform: scale(1); } }
-.city-ai { animation: ai-in .8s var(--ease-out) 1.5s both; }
-@keyframes ai-in { from { opacity: 0; } }
-.city-link { fill: none; stroke: #e6ffb0; stroke-opacity: .8; stroke-width: 1.2; stroke-dasharray: 3 7; animation: link 1.4s linear infinite; }
-@keyframes link { to { stroke-dashoffset: -20; } }
-.city-ping { fill: none; stroke: #e6ffb0; stroke-width: 1.2; transform-box: fill-box; transform-origin: center; animation: ping 2.8s var(--ease-out) infinite; animation-delay: calc(var(--k) * .4s); }
 .city-ring { fill: none; stroke: #b7e05a; stroke-width: 1.4; transform-box: fill-box; transform-origin: center; animation: ring 3s var(--ease-out) infinite; }
 .city-ring.late { animation-delay: 1.5s; }
-@keyframes ping { 0% { transform: scale(.4); opacity: 1; } 70%, 100% { transform: scale(1.5); opacity: 0; } }
 @keyframes ring { 0% { transform: scale(1); opacity: .9; } 100% { transform: scale(2.4); opacity: 0; } }
 .city-spark { transform-box: fill-box; transform-origin: center; animation: spark 6s linear infinite; }
 @keyframes spark { to { transform: rotate(360deg); } }
+/* Story markers: hidden until their step, then they pop in. */
+.st { opacity: 0; transform: scale(.6); transform-box: fill-box; transform-origin: 50% 100%; transition: opacity .3s ease, transform .5s var(--ease-out); filter: drop-shadow(0 3px 4px #012b2a66); }
+.st.on { opacity: 1; transform: none; }
+.st.st-orb { transform: translateY(-46px); transition: opacity .4s ease, transform .9s var(--ease-out); }
+.st.st-orb.on { transform: none; }
+.st-num { font: 700 10px/1 var(--font); fill: #0a4d47; text-anchor: middle; }
+.st-flag { transform-box: fill-box; transform-origin: 0 50%; animation: flag 1.8s ease-in-out infinite alternate; }
+@keyframes flag { from { transform: skewY(-5deg); } to { transform: skewY(5deg); } }
+.st-line { fill: none; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; transition: stroke-dashoffset .8s var(--ease-in-out), opacity .3s ease; }
+.st-line.on { stroke-dashoffset: 0; opacity: 1; }
+.st-line.link { stroke: #e6ffb0; stroke-width: 1.3; stroke-opacity: .75; }
+.st-line.hop { stroke: #b7e05a; stroke-width: 2.4; filter: drop-shadow(0 0 4px #b7e05a); }
+.city-tag { position: absolute; font: 600 11px/16px var(--font); color: var(--gray-800); background: #fff; border-radius: var(--r-full); padding: 2px var(--s-2); white-space: nowrap; box-shadow: 0 4px 12px -4px #00000073; opacity: 0; transform: translate(-50%, calc(-100% + 6px)); transition: opacity .3s ease, transform .4s var(--ease-out); pointer-events: none; z-index: 2; }
+.city-tag.on { opacity: 1; transform: translate(-50%, -100%); }
+.city-tag.sol { background: #e6ffb0; color: #0a4d47; }
+@media (max-width: 600px) { .city-tag { font-size: 10px; line-height: 14px; padding: 1px 6px; } }
+.city-legend { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-4); margin: 0 0 var(--s-2); padding-inline: var(--s-1); font-size: 12px; line-height: 18px; color: #ffffffd9; }
+.city-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.city-legend i { width: 16px; height: 16px; border-radius: 50%; background: #fff; color: #0a4d47; font: 700 10px/16px var(--font); text-align: center; }
+.city-legend i.f { width: 12px; height: 10px; border-radius: 0; background: #b7e05a; clip-path: polygon(0 0, 100% 50%, 0 100%); }
 .city-status { display: flex; align-items: center; gap: var(--s-3); margin: 0; background: #00000047; border: 1px solid #ffffff24; border-radius: var(--r-md); padding: var(--s-2) var(--s-3); font-size: 14px; line-height: 20px; color: #fff; }
-.city-status .pulse { flex: none; }
-.city-lines { display: grid; flex: 1; min-width: 0; }
-.city-lines span { grid-area: 1 / 1; opacity: 0; animation: line-swap 12s ease infinite; }
-.city-lines span:nth-child(2) { animation-delay: 4s; }
-.city-lines span:nth-child(3) { animation-delay: 8s; }
-@keyframes line-swap { 0% { opacity: 0; transform: translateY(6px); } 4%, 30% { opacity: 1; transform: none; } 34%, 100% { opacity: 0; transform: translateY(-6px); } }
-@media (min-width: 1100px) {
-  .float-chip.c { inset-block-start: 38%; inset-inline-end: -34px; animation: chip-in .6s var(--ease-out) 1.6s both, bob 6.5s ease-in-out 2.2s infinite alternate; }
-  .float-chip.d { inset-block-start: 22%; inset-inline-start: -30px; animation: chip-in .6s var(--ease-out) 1.8s both, bob 7.5s ease-in-out 2.4s infinite alternate-reverse; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .city-scan, .city-car, .city-ring, .city-ping { display: none; }
-  .city-prop .pe, .city-prop .pf, .city-prop .pb, .cwin, .city-lane, .plot-mark, .city-link, .city-spark, .ctree { animation: none; }
-  .city-prop .pe { stroke-dashoffset: 0; }
-  .city-lines span { animation: none; }
-  .city-lines span:first-child { opacity: 1; }
-}
+.city-beats { display: inline-flex; gap: 4px; flex: none; }
+.city-beats i { width: 14px; height: 4px; border-radius: 2px; background: #ffffff38; transition: background-color .3s ease; }
+.city-beats i.on { background: #b7e05a; }
+.city-beat { animation: beat-in .45s var(--ease-out) both; }
+@keyframes beat-in { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .city-car, .city-ring { display: none; } }
 @keyframes chip-in { from { opacity: 0; transform: translateY(10px) scale(.95); } }
 @keyframes bob { from { transform: translateY(-5px); } to { transform: translateY(5px); } }
 
