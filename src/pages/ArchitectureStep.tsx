@@ -10,7 +10,7 @@ import { Check, Drawer, Select, Text } from '../components/Form.tsx';
 import { Pentagon, Stairs, savePng } from '../components/Architecture.tsx';
 import { newId } from '../view.ts';
 import { download } from './Manifest.tsx';
-import { editItem, ReviewNote, type Ctx, type Opt } from './StepEditors.tsx';
+import { editItem, ReviewNote, SaveNote, type Ctx, type NeedsApi, type Opt } from './StepEditors.tsx';
 import type { CapabilityEvidence, CapabilityTarget, LevelId } from '../../shared/model.ts';
 import { behaviours, domainName, levelName } from '../../shared/taxonomy.ts';
 import { architecture, architectureCsv, gapWords, rank, roleSeries, type ArchCell } from '../../shared/rules/architecture.ts';
@@ -18,7 +18,7 @@ import { confirmBasis } from '../../shared/rules/review.ts';
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) || 'architecture';
 
-export function ArchitectureStep({ ctx, mode }: { ctx: Ctx; mode: 'target' | 'current' }) {
+export function ArchitectureStep({ ctx, mode, needs }: { ctx: Ctx; mode: 'target' | 'current'; needs?: (api: NeedsApi) => ReactNode }) {
   const { init, taxonomy, view: iv } = ctx;
   const a = architecture(init, taxonomy);
   const [view, setView] = useState<'levels' | 'gaps'>(mode === 'current' ? 'gaps' : 'levels');
@@ -28,7 +28,7 @@ export function ArchitectureStep({ ctx, mode }: { ctx: Ctx; mode: 'target' | 'cu
   const levels: Opt[] = taxonomy.levels.map(l => [l.id, l.name]);
 
   if (init.roles.length === 0) {
-    return <div className="state"><Icon name="people" /><h2 className="heading-sm">No roles yet</h2><p>The architecture has one row for each affected role. Add roles in “Affected roles” first.</p><Link className="btn btn-primary" to={`/i/${init.id}/steps/4`}>Go to Affected roles</Link></div>;
+    return <div className="stack">{needs?.({})}<div className="state"><Icon name="people" /><h2 className="heading-sm">No roles yet</h2><p>The architecture has one row for each affected role. Add roles in “Affected roles” first.</p><Link className="btn btn-primary" to={`/i/${init.id}/steps/4`}>Go to Affected roles</Link></div></div>;
   }
 
   const row = cell && a.rows.find(r => r.role.id === cell.roleId);
@@ -90,10 +90,14 @@ export function ArchitectureStep({ ctx, mode }: { ctx: Ctx; mode: 'target' | 'cu
   });
   const totals = a.rows.reduce((s, r) => ({ gaps: s.gaps + r.gaps, unknown: s.unknown + r.unknown, unset: s.unset + r.unset }), { gaps: 0, unknown: 0, unset: 0 });
   const chartId = `penta-${init.id}`;
+  // Previous and next in the panel walk the cells that can be edited, row by row.
+  const walk = a.rows.flatMap(r => r.cells.filter(c => !(mode === 'current' && (!c.target || c.target.level === 'excluded'))).map(c => ({ roleId: r.role.id, domainId: c.domain.id })));
+  const at = cell ? walk.findIndex(c => c.roleId === cell.roleId && c.domainId === cell.domainId) : -1;
 
   return (
     <div className="stack arch">
       <p className="sr-only" role="status">{said}</p>
+      {needs?.({ openCell: (roleId, domainId) => setCell({ roleId, domainId }) })}
       <div className="arch-bar">
         <div className="seg" role="group" aria-label="How to read the matrix">
           <button type="button" aria-pressed={view === 'levels'} onClick={() => setView('levels')}><Icon name="layers" /> Levels</button>
@@ -187,6 +191,8 @@ export function ArchitectureStep({ ctx, mode }: { ctx: Ctx; mode: 'target' | 'cu
       </section>
 
       <Drawer open={!!cur} kicker={row ? row.role.name : undefined} title={cell ? domainName(taxonomy, cell.domainId) : ''} onClose={() => setCell(null)}
+        nav={at >= 0 ? { index: at, total: walk.length, noun: 'cell', onPrev: at > 0 ? () => setCell(walk[at - 1]) : undefined, onNext: at < walk.length - 1 ? () => setCell(walk[at + 1]) : undefined } : undefined}
+        status={<SaveNote on={!!cur} />}
         footer={<button className="btn btn-primary" type="button" onClick={() => setCell(null)}>Done</button>}>
         {cell && cur && row && <>
           {flag && <ReviewNote ctx={ctx} flag={flag} />}

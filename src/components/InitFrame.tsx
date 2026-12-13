@@ -1,6 +1,6 @@
 // Shared frame for every screen inside one initiative: finding it, the breadcrumb and the flow bar.
 import { useCallback, useEffect, useRef } from 'react';
-import { Link, NavLink, useParams } from 'react-router-dom';
+import { Link, NavLink, useLocation, useParams } from 'react-router-dom';
 import { Icon } from './Icon.tsx';
 import { useApp } from '../state.tsx';
 import { viewOf, type InitiativeView } from '../view.ts';
@@ -72,9 +72,16 @@ export function InitTabs({ view, at }: { view: InitiativeView; at?: number }) {
   const open = view.stages.findIndex(g => g.steps.some(s => s.step.n === here));
   const group = view.stages[open];
   const guidance = usesDap(init) && group?.name === 'Learning journey';
+  // The guidance register sits in the Learning journey group but is not one of its steps. On it,
+  // no step is the current one, so only the register is shown as selected.
+  const onRegister = useLocation().pathname.replace(/\/$/, '').endsWith('/dap');
+  const active = (n: number) => n === at && !onRegister;
   // On a narrow screen the groups scroll sideways; keep the open one in view.
   const bar = useRef<HTMLOListElement>(null);
   useEffect(() => { const el = bar.current?.children[open] as HTMLElement | undefined, box = bar.current; if (el && box && box.scrollWidth > box.clientWidth) box.scrollLeft = el.offsetLeft - (box.clientWidth - el.offsetWidth) / 2; }, [open]);
+  // The same for the step tabs, which scroll sideways beside the Summary link.
+  const tabs = useRef<HTMLUListElement>(null);
+  useEffect(() => { const box = tabs.current, el = box?.querySelector<HTMLElement>('a.active')?.parentElement; if (el && box && box.scrollWidth > box.clientWidth) box.scrollLeft = el.offsetLeft - box.offsetLeft - 8; }, [here, onRegister]);
   return (<>
     <TaxonomyNotice view={view} />
     <nav className="flow" aria-label="Design flow">
@@ -96,10 +103,10 @@ export function InitTabs({ view, at }: { view: InitiativeView; at?: number }) {
         })}
       </ol>
       <div className="flow-steps">
-        <ul>
+        <ul ref={tabs}>
           {group?.steps.map(s => (
             <li key={s.step.n}>
-              <NavLink to={stepPath(id, s.step.n)} className={() => s.step.n === at ? 'active' : ''} aria-current={s.step.n === at ? 'step' : undefined}>
+              <NavLink to={stepPath(id, s.step.n)} className={() => active(s.step.n) ? 'active' : ''} aria-current={active(s.step.n) ? 'step' : undefined}>
                 <Icon name={s.state === 'complete' ? 'check' : s.state === 'draft' ? 'progress' : 'circle'} />
                 <span>{s.step.title}<span className="sr-only">, {s.state === 'complete' ? 'complete' : s.state === 'draft' ? 'in progress' : 'not started'}</span></span>
                 {s.step.n === cur && s.step.n !== at && <span className="tag info">Next</span>}
@@ -108,7 +115,7 @@ export function InitTabs({ view, at }: { view: InitiativeView; at?: number }) {
             </li>
           ))}
           {guidance && (
-            <li><NavLink to={`/i/${id}/dap`} className={({ isActive }) => isActive ? 'active' : ''}><Icon name="shield" /><span>Guidance readiness</span></NavLink></li>
+            <li className="flow-extra"><NavLink to={`/i/${id}/dap`} title="A register that goes with this group. It is not one of its steps." className={({ isActive }) => isActive ? 'active' : ''}><Icon name="shield" /><span>Guidance readiness<span className="sr-only">, a register, not a step</span></span></NavLink></li>
           )}
         </ul>
         <NavLink to={`/i/${id}/summary`} className={({ isActive }) => isActive ? 'flow-summary active' : 'flow-summary'}><Icon name="grid" /> Summary</NavLink>
