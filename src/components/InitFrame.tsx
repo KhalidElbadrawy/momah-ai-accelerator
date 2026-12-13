@@ -22,8 +22,8 @@ export function Missing() {
       <div className="state" role="alert">
         <Icon name="search" />
         <h1 className="heading-sm">This initiative could not be found</h1>
-        <p>It may have been deleted. Deleted initiatives can be restored from the Initiatives screen for 90 days.</p>
-        <Link className="btn btn-primary" to="/initiatives">Go to Initiatives</Link>
+        <p>It may have been deleted. Deleted initiatives can be restored from the Solutions screen for 90 days.</p>
+        <Link className="btn btn-primary" to="/solutions">Go to Solutions</Link>
       </div>
     </div>
   );
@@ -32,7 +32,7 @@ export function Missing() {
 export function Crumbs({ init, trail }: { init: Initiative; trail: { label: string; to?: string }[] }) {
   return (
     <nav className="crumbs" aria-label="Breadcrumb">
-      <Link to="/initiatives">Initiatives</Link><span aria-hidden="true">/</span>
+      <Link to="/solutions">Solutions</Link><span aria-hidden="true">/</span>
       {trail.length ? <Link to={`/i/${init.id}`}>{init.name}</Link> : <span>{init.name}</span>}
       {trail.map(t => <span key={t.label} style={{ display: 'contents' }}><span aria-hidden="true">/</span>{t.to ? <Link to={t.to}>{t.label}</Link> : <span>{t.label}</span>}</span>)}
     </nav>

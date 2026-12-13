@@ -114,13 +114,18 @@ details.ut > div { padding: 0 var(--s-4) var(--s-4); }
 @media (min-width: 560px) { .sol-role { grid-template-columns: 1.3fr 1fr 1fr 40px; border: 0; padding: 0; } }
 
 /* ---- Coverage in the journey builder ---- */
-.coverage { display: grid; grid-template-columns: 128px 1fr; gap: var(--s-5); align-items: center; padding: var(--s-4) var(--s-5); margin-block-start: var(--s-4); border-radius: var(--r-lg); border: 1px solid var(--border); background: var(--surface); box-shadow: var(--shadow-sm); }
-.coverage > div { display: grid; gap: var(--s-2); min-width: 0; }
+.coverage-body { display: grid; grid-template-columns: 128px 1fr; gap: var(--s-5); align-items: center; padding-block-start: var(--s-3); }
+.coverage-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); }
+.coverage-head .icon { width: 18px; height: 18px; color: var(--text-brand); }
+.coverage-head h2 { margin: 0; }
+.coverage-head .link-btn { margin-inline-start: auto; }
+.coverage { display: block; padding: var(--s-3) var(--s-5); margin-block-start: var(--s-4); border-radius: var(--r-lg); border: 1px solid var(--border); background: var(--surface); box-shadow: var(--shadow-sm); }
+.coverage-body > div { display: grid; gap: var(--s-2); min-width: 0; }
 .coverage ul { display: flex; flex-wrap: wrap; gap: 6px var(--s-4); }
 .coverage li { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; line-height: 20px; color: var(--text-secondary); }
 .coverage li .icon { width: 15px; height: 15px; color: var(--text-tertiary); } .coverage li.ok .icon { color: var(--success-600); }
 .coverage li small { color: var(--text-tertiary); }
-@media (max-width: 560px) { .coverage { grid-template-columns: 1fr; justify-items: start; } }
+@media (max-width: 560px) { .coverage-body { grid-template-columns: 1fr; justify-items: start; } }
 
 /* ---- The framework page ---- */
 .framework { display: grid; gap: var(--s-6); }
@@ -159,3 +164,8 @@ details.ut > div { padding: 0 var(--s-4) var(--s-4); }
 /* On a phone the matrix stacks, so each cell carries its domain name above it. */
 table.matrix td[data-label]::before { display: block; margin-block-end: 4px; font: 600 12px/16px var(--font); color: var(--text-secondary); content: attr(data-label); }
 @media (min-width: 721px) { table.matrix td[data-label]::before { content: none; } }
+
+/* User types on a solution: tick a ministry-wide type, then tune its levels here. */
+.ut-pick { border: 1px solid var(--border); border-radius: 12px; padding: var(--s-3) var(--s-4); display: flex; flex-direction: column; gap: var(--s-2); }
+.ut-pick.on { border-color: var(--primary-600); background: var(--primary-50); }
+.ut-pick .ut { background: #fff; }

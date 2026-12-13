@@ -14,15 +14,17 @@ any other tool. All content in it is synthetic demonstration data, not approved 
 | Server, storage with version-checked saves, history, soft delete and restore | Built |
 | Rules: capability gap, DAP readiness, journey validation, "Needs review", step gates | Built, unit tested |
 | Synthetic Permit & Licensing Agent scenario | Built |
-| Home, Dashboard, Solutions library, Initiatives, Initiative overview | Built |
+| Top menu: Home, Dashboard, Solutions, Design packages, Foundations, Settings and a Start an initiative button on every screen | Built |
+| Home, Dashboard grouped by solution, Solutions with each solution's initiatives underneath (open, delete, restore), Initiative overview | Built |
+| Foundations: overview, capability framework, user types, adoption personas and how the studio works, read-only in one place; each opens in a side panel inside an initiative at the step that uses it | Built |
 | The flow: fifteen steps in six groups, each with an editor | Built |
 | Journey Builder, Learner Preview (simulated progress), journey manifest, DAP register | Built |
 | Design review with decision log, handoff package, printable design document | Built |
 | Rafeeq: observations, journey drafts, narration scripts and voice recording | Built; AI and voice are optional |
-| Capability framework: observable behaviours for every domain at every level, versioned with the taxonomy; read on the Framework page, edited in Settings | Built, unit tested |
+| Capability framework: observable behaviours for every domain at every level, versioned with the taxonomy; read in Foundations, edited in Settings | Built, unit tested |
 | Adoption personas page with a scene per persona, compare view and a ready-made pulse survey with scoring rubric ("Try it" is a labelled simulation); wording, statements and cut-offs versioned in Settings | Built, unit tested |
 | Persona mix per cohort with evidence, source and date; support tracks per persona inside each journey (never changing the core path or an assessment); placement rule for the learning platform in the handoff package and every manifest | Built, unit tested |
-| User types and roles defined once on the AI solution; a role's type supplies default levels and a journey outline, to confirm | Built, unit tested |
+| User types as one ministry-wide list kept in Settings (name and meaning defined once); each solution ticks the types that apply and sets its own levels and journey outline. Renaming a type renames it on every solution that uses it; a type in use cannot be removed. Roles are defined once on the solution | Built, unit tested |
 | Capability architecture: every role on every domain, gap heat-map, role pentagons, coverage in the journey builder, spreadsheet, picture, data and PDF page | Built, unit tested |
 | Import from files on steps 1, 2, 3, 4, 6, 7 and 10: CSV and Excel are read in the browser (works with AI off); PDF, Word, PowerPoint and pictures are read by Rafeeq (up to 10 MB, 50 PDF pages; needs `ANTHROPIC_API_KEY`). One rule set places every row; the person accepts, edits or dismisses each item; rows that do not fit are listed with the reason; each item shows its source | Built, unit tested. Reading documents with a live AI key is not yet tested |
 | Change Management Studio assessment as a file with a fixed shape, version and date: a snapshot, not a live connection. A newer file updates matching items and marks what was built on them Needs review | Built, unit tested |
@@ -35,7 +37,8 @@ any other tool. All content in it is synthetic demonstration data, not approved 
 | Support wording per persona, drafted only for a persona recorded in the role's cohort mix; never names the persona to the learner | Built |
 | A one-page summary for leadership from the facts of the design; a draft until a person confirms it | Built |
 | High-severity changes in the journey builder: each change rated high for the journey's role is shown as practised, left to reinforcement (with the reason), or not practised, with hands-on catalogue activities to add. A warning only. Carried in the manifest, the second reading and Rafeeq's attention list | Built |
-| Settings: versioned capability taxonomy. Help | Built |
+| Settings: versioned capability taxonomy, user types, adoption personas | Built |
+| Simpler screens: optional fields under “More detail” on the task and solution forms; journey checks, coverage and support tracks folded above the canvas until needed; a task with no name does not complete its step | Built |
 | Accessibility: an automated WCAG 2.1 A/AA scan (axe) of every screen at desktop and phone width reports no violations; keyboard use, visible focus and reduced motion are covered by the browser suite. A manual screen-reader pass has not been done |  Checked |
 | Sign-in and roles | Deferred by decision |
 | Publishing to a learning platform, enrolment, real tracking, DAP launch | Out of scope: this is a design studio |

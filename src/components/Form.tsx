@@ -1,6 +1,6 @@
 // Form controls and the side panel used by every editor. Labels are always visible and tied to
 // their control; hints and errors are announced with it.
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { createPortal } from 'react-dom';
 import { Icon } from './Icon.tsx';
@@ -86,7 +86,7 @@ export function Multi({ label, hint, values, onChange, options }: Base & { value
 
 // A panel that slides in from the side for editing one thing. Escape closes it, focus moves into
 // it when it opens and back to where it came from when it closes.
-export function Drawer({ open, title, kicker, onClose, children, footer }: { open: boolean; title: string; kicker?: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
+export function Drawer({ open, title, kicker, onClose, children, footer, wide = false }: { open: boolean; title: string; kicker?: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
   const reduce = useReducedMotion();
   const panel = useRef<HTMLDivElement>(null);
   const id = useId();
@@ -105,7 +105,7 @@ export function Drawer({ open, title, kicker, onClose, children, footer }: { ope
       {open && (
         <>
           <motion.div className="drawer-scrim" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} />
-          <motion.div className="drawer" role="dialog" aria-modal="false" aria-labelledby={id} tabIndex={-1} ref={panel}
+          <motion.div className={wide ? 'drawer wide' : 'drawer'} role="dialog" aria-modal="false" aria-labelledby={id} tabIndex={-1} ref={panel}
             initial={reduce ? { opacity: 0 } : { opacity: 0, transform: 'translateX(40px)' }}
             animate={{ opacity: 1, transform: 'translateX(0px)' }}
             exit={reduce ? { opacity: 0 } : { opacity: 0, transform: 'translateX(40px)' }}
@@ -137,6 +137,17 @@ export function ConfirmDelete({ label, what, onConfirm }: { label: string; what:
           <button className="btn btn-outline btn-sm" type="button" onClick={() => ref.current?.removeAttribute('open')}>Keep it</button>
         </div>
       </div>
+    </details>
+  );
+}
+
+// Optional fields kept out of the way. Opens by itself when one of them already holds something.
+export function More({ label = 'More detail', note = 'optional', open = false, children }: { label?: string; note?: string; open?: boolean; children: ReactNode }) {
+  const [on, setOn] = useState(open);
+  return (
+    <details className="more" open={on} onToggle={e => setOn((e.currentTarget as HTMLDetailsElement).open)}>
+      <summary><b>{label}</b> <span className="faint">({note})</span></summary>
+      <div className="stack-sm">{children}</div>
     </details>
   );
 }

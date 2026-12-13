@@ -51,7 +51,7 @@ function Curve({ model, active, progress, onPick, compact = false }: { model: Ad
 }
 
 export function PersonasPage() { return <Ready><Personas /></Ready>; }
-function Personas() {
+export function Personas() {
   const { adoption } = useApp();
   const root = useRef<HTMLDivElement>(null);
   const story = useRef<HTMLDivElement>(null);
@@ -158,7 +158,7 @@ function Scene({ id, n, model }: { id: SegmentId; n: number; model: AdoptionMode
   );
 }
 
-function Compare({ model }: { model: AdoptionModel }) {
+export function Compare({ model }: { model: AdoptionModel }) {
   const rows: [string, (s: SegmentId) => React.ReactNode][] = [
     ['Who they are', s => model.personas[s].who],
     ['What they say', s => <ul>{model.personas[s].says.map(x => <li key={x}>{x}</li>)}</ul>],

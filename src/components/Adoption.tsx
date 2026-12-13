@@ -1,6 +1,6 @@
 // Shared pieces for adoption personas: the mix bar, the mix editor and the persona pictures.
 // A mix is the change team's finding about a group. It never places an individual.
-import { Link } from 'react-router-dom';
+import { RefButton } from './Reference.tsx';
 import { Icon } from './Icon.tsx';
 import { Num, Select, Text } from './Form.tsx';
 import { imageUrl } from '../media.ts';
@@ -44,7 +44,7 @@ export function MixEditor({ cohort, set, model }: { cohort: AdoptionCohort; set:
   return (
     <fieldset className="field mix-edit">
       <legend>Persona mix</legend>
-      <span className="hint">The share of this cohort in each adoption persona, from the change team's assessment. Leave it empty when the cohort has not been assessed. <Link to="/personas">What each persona means, and the pulse survey</Link>.</span>
+      <span className="hint">The share of this cohort in each adoption persona, from the change team's assessment. Leave it empty when the cohort has not been assessed. <RefButton kind="personas">What each persona means</RefButton></span>
       {!hasMix(cohort) && cohort.segment !== 'unassessed' && <div className="alert info" role="note"><Icon name="info" /><div>Recorded earlier as one segment: <b style={{ display: 'inline' }}>{model.personas[cohort.segment].name}</b>. Enter the mix when the assessment gives one.</div></div>}
       <div className="mix-inputs">
         {SEGMENT_IDS.map(s => <Num key={s} label={model.personas[s].name} value={cohort.mix?.[s] ?? 0} min={0} max={100} suffix="%" onChange={v => put(s, v)} />)}

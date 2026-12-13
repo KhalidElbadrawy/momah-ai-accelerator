@@ -5,7 +5,7 @@ import { Tracks } from '../components/Tracks.tsx';
 import { roleMix } from '../../shared/adoption.ts';
 import { Pentagon } from '../components/Architecture.tsx';
 import { architecture, journeyCoverage, rank, roleSeries } from '../../shared/rules/architecture.ts';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { DraftJourney, MediaMaker, NarrationTools } from '../components/Rafeeq.tsx';
 import { Reorder, useDragControls } from 'motion/react';
@@ -138,17 +138,24 @@ type Sel = { type: 'node' | 'milestone' | 'module' | 'journey' | 'add'; id: stri
 // What the journey reaches on its role's capability architecture, as designed so far. The shape
 // fills as activities that serve the role's objectives are placed in the journey.
 function Coverage({ init, journey, taxonomy }: { init: Initiative; journey: Journey; taxonomy: Taxonomy }) {
+  const [open, setOpen] = useState(false);
   const a = architecture(init, taxonomy), row = a.rows.find(r => r.role.id === journey.roleId);
   if (!row || !row.cells.some(c => c.target && c.target.level !== 'excluded')) return null;
   const cov = journeyCoverage(init, journey);
   const need = row.cells.filter(c => c.target && c.target.level !== 'excluded');
   const reached = need.filter(c => { const l = cov.get(c.domain.id); return l && rank(l) >= rank(c.target!.level as LevelId); }).length;
   return (
-    <section className="coverage" aria-labelledby="cov-h">
+    <section className={open ? 'coverage open' : 'coverage'} aria-labelledby="cov-h">
+      <div className="coverage-head">
+        <Icon name="target" />
+        <h2 className="label" id="cov-h">Capability coverage · {row.role.name}</h2>
+        <span className="body-sm muted">{reached} of {need.length} required domains reached at their target level</span>
+        <button className="link-btn" type="button" aria-expanded={open} aria-controls="cov-body" onClick={() => setOpen(o => !o)}>{open ? 'Hide' : 'Show'} the detail</button>
+      </div>
+      {open && <div className="coverage-body" id="cov-body">
       <Pentagon taxonomy={taxonomy} domains={a.domains} series={[roleSeries(row)]} coverage={a.domains.map(d => { const l = cov.get(d.id); return l ? rank(l) : null; })} size={128} compact />
       <div>
-        <h2 className="label" id="cov-h">Capability coverage · {row.role.name}</h2>
-        <p className="body-sm muted">{reached} of {need.length} required domains are reached at their target level by the activities placed so far. This is the design, not a learner's progress.</p>
+        <p className="body-sm muted">Reached by the activities placed so far. This is the design, not a learner's progress.</p>
         <ul>
           {need.map(c => {
             const l = cov.get(c.domain.id), ok = !!l && rank(l) >= rank(c.target!.level as LevelId);
@@ -156,6 +163,7 @@ function Coverage({ init, journey, taxonomy }: { init: Initiative; journey: Jour
           })}
         </ul>
       </div>
+      </div>}
     </section>
   );
 }
@@ -169,10 +177,14 @@ function Builder() {
   const { adoption } = useApp();
   const [sel, setSel] = useState<Sel>(null);
   const [said, setSaid] = useState('');
-  const [showChecks, setShowChecks] = useState(true);
+  // Folded while everything passes, so the canvas comes first; open when something needs attention.
+  const [showChecksSet, setShowChecks] = useState<boolean | null>(null);
   const journey = init?.journeys.find(j => j.id === jid);
   const findings = useMemo(() => journey && init ? validateJourney(journey, init.dap) : [], [journey, init]);
   const cover = useMemo(() => journey && init ? impactCoverage(init, journey) : [], [journey, init]);
+  const needsLook = findings.some(f => f.severity === 'critical') || cover.some(c => c.state === 'open');
+  // Once open it stays open, so answering the last point does not fold the panel under the cursor.
+  useEffect(() => { if (showChecksSet === null && needsLook) setShowChecks(true); }, [needsLook, showChecksSet]);
   if (!view || !init) return <Missing />;
   if (!journey) return <div className="wrap page"><div className="state" role="alert"><Icon name="search" /><h1 className="heading-sm">This journey could not be found</h1><Link className="btn btn-primary" to={`/i/${init.id}/journeys`}>All journeys</Link></div></div>;
 
@@ -182,6 +194,7 @@ function Builder() {
   const critical = findings.filter(f => f.severity === 'critical');
   const flagged = new Set(findings.flatMap(f => f.nodeIds));
   const openCover = cover.filter(c => c.state === 'open').length;
+  const showChecks = showChecksSet ?? needsLook;
   // A hands-on catalogue activity goes in as a practice item at the end of the journey, for the designer to place.
   const addPractice = (a: Activity) => {
     const id = newId('n');
@@ -234,7 +247,7 @@ function Builder() {
         </div>
 
         <section className={`checks ${critical.length ? 'bad' : 'good'}`} aria-labelledby="checks-h">
-          <button className="checks-head" type="button" aria-expanded={showChecks} onClick={() => setShowChecks(s => !s)}>
+          <button className="checks-head" type="button" aria-expanded={showChecks} onClick={() => setShowChecks(!showChecks)}>
             <Icon name={critical.length ? 'warn' : 'check'} />
             <b id="checks-h">{critical.length ? `${critical.length} problem${critical.length === 1 ? '' : 's'} to fix before this journey can be approved` : 'Journey checks pass'}</b>
             {openCover > 0 && <span className="tag warn"><Icon name="flag" /> {openCover} high-severity change{openCover === 1 ? '' : 's'} not practised</span>}

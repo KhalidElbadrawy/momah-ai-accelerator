@@ -9,20 +9,20 @@ import { useApp } from '../state.tsx';
 import { behaviours } from '../../shared/taxonomy.ts';
 
 export function FrameworkPage() { return <Ready><Framework /></Ready>; }
-function Framework() {
+export function Framework({ embedded = false }: { embedded?: boolean }) {
   const { taxonomy } = useApp();
   const domains = taxonomy.domains.filter(d => !d.retired);
   const [focus, setFocus] = useState<number | null>(null);
   return (
-    <div className="wrap page framework">
+    <div className={embedded ? 'framework stack' : 'wrap page framework'}>
       <div className="page-head">
         <div>
-          <h1 className="heading-xl">Capability framework</h1>
+          {!embedded && <h1 className="heading-xl">Capability framework</h1>}
           <p className="muted">{domains.length} capability domains at {taxonomy.levels.length} levels. Each cell says what a person at that level can be seen doing. A solution's capability architecture places its roles on this grid.</p>
         </div>
         <span className="tag"><Icon name="layers" /> Version {taxonomy.version}</span>
       </div>
-      <div className="alert info" role="note"><Icon name="info" /><div><b>Working definitions</b>These behaviours are proposed wording, not validated MoMAH standards. They are edited in <Link to="/settings">Settings</Link>; each change makes a new version, and designs built on the earlier one are marked for review.</div></div>
+      {!embedded && <div className="alert info" role="note"><Icon name="info" /><div><b>Working definitions</b>These behaviours are proposed wording, not validated MoMAH standards. They are edited in <Link to="/settings">Settings</Link>; each change makes a new version, and designs built on the earlier one are marked for review.</div></div>}
 
       <div className="fw-levels" role="group" aria-label="Highlight a level">
         {taxonomy.levels.map((l, i) => (

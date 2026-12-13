@@ -1,6 +1,7 @@
 // Adoption needs: the persona mix of each cohort, as the change team found it, and the rule the
 // learning platform will follow to place each learner. Kept apart from capability: nothing here
 // changes a capability target, and the studio never places a named person.
+import { RefButton } from '../components/Reference.tsx';
 import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon.tsx';
 import { Select, Text } from '../components/Form.tsx';
@@ -24,7 +25,7 @@ export function AdoptionStep({ ctx }: { ctx: Ctx }) {
     <>
       <Records<AdoptionCohort> ctx={ctx} kind="cohort" list="cohorts" noun="adoption cohort" icon="people" above={<ChangeStudio ctx={ctx} />} tools={init.roles.length > 0 && <><ImportButton ctx={ctx} kind="cohorts" /><ExportButton ctx={ctx} kind="cohorts" /></>}
         blocked={init.roles.length > 0 ? undefined : 'Add a role in “Affected roles” first.'}
-        intro={<div className="alert info" role="note"><Icon name="info" /><div><b>Adoption needs are kept apart from capability</b>A persona describes the support people need to adopt the solution. The mix of personas in a cohort comes from the change team's evidence, never from a job title, and it never changes a capability target. Not assessed is a valid answer. <Link to="/personas">Meet the four personas</Link>.</div></div>}
+        intro={<div className="alert info" role="note"><Icon name="info" /><div><b>Adoption needs are kept apart from capability</b>A persona describes the support people need to adopt the solution. The mix of personas in a cohort comes from the change team's evidence, never from a job title, and it never changes a capability target. Not assessed is a valid answer. <RefButton kind="personas">Meet the four personas</RefButton></div></div>}
         empty="Record one adoption cohort for each role. If the cohort has not been assessed yet, leave the mix empty."
         make={() => ({ id: newId('co'), roleId: init.roles[0].id, name: '', segment: 'unassessed', evidence: '', confidence: null, supportNeed: '' })}
         card={c => ({

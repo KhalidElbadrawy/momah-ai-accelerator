@@ -363,7 +363,7 @@ export function RafeeqRobot() {
                     </ul>
                   </>
                 ) : (
-                  <div className="rafeeq-idle"><p>Open an initiative and I will point out what needs attention, and why. In the journey builder I can draft a journey, write narration, and make its pictures and clips.</p><Link className="btn btn-outline btn-sm" to="/initiatives" onClick={() => setOpen(false)}>Open initiatives</Link></div>
+                  <div className="rafeeq-idle"><p>Open an initiative and I will point out what needs attention, and why. In the journey builder I can draft a journey, write narration, and make its pictures and clips.</p><Link className="btn btn-outline btn-sm" to="/solutions" onClick={() => setOpen(false)}>Open an initiative</Link></div>
                 )}
               </div>
               <footer><span>Hold Shift and press an arrow key on the robot to move it.</span>{(pos.x !== 0 || pos.y !== 0) && <button type="button" className="linkish" onClick={() => place({ x: 0, y: 0 })}>Put it back</button>}</footer>

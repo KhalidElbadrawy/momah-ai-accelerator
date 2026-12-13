@@ -51,6 +51,8 @@ export interface Origin {
 // points for a role: the role's own tasks decide, and every default is confirmed by a person.
 export interface UserType {
   id: Id;
+  // The ministry-wide user type this one stands for. Its name and description come from there.
+  standardId?: Id;
   name: string;
   description: string;
   defaults: Record<Id, LevelId | 'excluded'>;

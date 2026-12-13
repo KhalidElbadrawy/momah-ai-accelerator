@@ -1,7 +1,7 @@
 // Support tracks: what each adoption persona gets beside the core journey. A track only adds
 // support. The path, the mandatory items and the assessments are the same for every learner.
+import { RefButton } from './Reference.tsx';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { Icon } from './Icon.tsx';
 import { ConfirmDelete, Drawer, Select, Text } from './Form.tsx';
 import { personaImage } from './Adoption.tsx';
@@ -15,7 +15,7 @@ export function Tracks({ init, journey, model, share, change }: {
   change: (fn: (j: Journey) => void) => void;
 }) {
   const [open, setOpen] = useState<SegmentId | null>(null);
-  const [show, setShow] = useState(true);
+  const [show, setShow] = useState(false);
   const cur = open ? trackOf(journey, open) : undefined;
   const edit = (s: SegmentId, fn: (t: SupportTrack) => void) => change(j => {
     j.tracks ??= [];
@@ -66,7 +66,7 @@ export function Tracks({ init, journey, model, share, change }: {
       <Drawer open={!!open} kicker="Support track" title={open ? model.personas[open].name : ''} onClose={() => setOpen(null)}>
         {open && (
           <>
-            <div className="alert info" role="note"><Icon name="info" /><div><b>Support only</b>Everything here is added beside the journey for learners in this persona. It cannot remove a mandatory item or change an assessment. <Link to="/personas">About {model.personas[open].name}</Link>.</div></div>
+            <div className="alert info" role="note"><Icon name="info" /><div><b>Support only</b>Everything here is added beside the journey for learners in this persona. It cannot remove a mandatory item or change an assessment. <RefButton kind="personas" persona={open}>About {model.personas[open].name}</RefButton></div></div>
             <Text label="Focus of this track" multiline rows={2} value={cur?.focus ?? ''} onChange={v => edit(open, t => { t.focus = v; })} hint={`What helps: ${model.personas[open].helps.slice(0, 2).join('; ')}.`} />
             {(cur?.supports ?? []).map((x, i) => (
               <fieldset className="field track-support" key={x.id}>

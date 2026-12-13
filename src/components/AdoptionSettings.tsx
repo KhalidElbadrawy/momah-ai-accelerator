@@ -42,7 +42,7 @@ export function AdoptionSettings() {
       <div className="row between">
         <div>
           <h2 className="heading-sm" id="as-h">Adoption personas and pulse survey</h2>
-          <p className="body-sm muted">The wording of the four personas, the survey statements and the cut-offs that turn answers into a persona. Shown on the <Link to="/personas">Personas</Link> page and written into every handoff package.</p>
+          <p className="body-sm muted">The wording of the four personas, the survey statements and the cut-offs that turn answers into a persona. Shown on the <Link to="/foundations/personas">Adoption personas</Link> page in Foundations and written into every handoff package.</p>
         </div>
         <span className="tag"><Icon name="layers" /> Version {adoption.version}</span>
       </div>

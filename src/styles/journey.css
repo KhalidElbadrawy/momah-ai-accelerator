@@ -592,3 +592,13 @@ label.btn.disabled { opacity: .6; cursor: progress; }
   .flow-summary { align-self: start; }
 }
 @media (prefers-reduced-motion: reduce) { .flow-fill i { transition: none; } .groups li { animation: none; } }
+
+/* Foundations in a side panel. */
+.drawer.wide { width: min(1080px, 100vw); }
+.ref-item { border: 1px solid var(--border); border-radius: 12px; padding: var(--s-4); display: flex; flex-direction: column; gap: var(--s-2); }
+.ref-two { display: grid; gap: var(--s-4); grid-template-columns: 1fr 1fr; font-size: 14px; line-height: 20px; }
+.ref-two ul { padding-inline-start: var(--s-4); margin: var(--s-1) 0 0; color: var(--text-secondary); }
+.ref-levels { display: grid; gap: var(--s-1); margin: 0; font-size: 14px; line-height: 20px; }
+.ref-levels div { display: flex; justify-content: space-between; gap: var(--s-4); border-block-end: 1px dashed var(--border); padding-block: 2px; }
+.ref-levels dt { color: var(--text-secondary); } .ref-levels dd { margin: 0; font-weight: 500; }
+@media (max-width: 520px) { .ref-two { grid-template-columns: 1fr; } }

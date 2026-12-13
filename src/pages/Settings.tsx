@@ -7,6 +7,7 @@ import { Icon } from '../components/Icon.tsx';
 import { Ready } from '../components/Layout.tsx';
 import { Text } from '../components/Form.tsx';
 import { AdoptionSettings } from '../components/AdoptionSettings.tsx';
+import { UserTypeSettings } from '../components/UserTypeSettings.tsx';
 import { useApp } from '../state.tsx';
 import { formatDate } from '../view.ts';
 import { LEVEL_IDS, type DomainDef, type Indicators, type LevelDef, type LevelId } from '../../shared/model.ts';
@@ -115,7 +116,7 @@ function Settings() {
         <div className="row between">
           <div><h2 className="heading-sm" id="fw-h">Capability framework: behaviours</h2>
             <p className="body-sm muted">What a person at each level can be seen doing, for each domain. Two or three short sentences, one on each line. They feed targets, objectives, rubrics and readiness evidence.</p></div>
-          <Link className="btn btn-outline btn-sm" to="/framework"><Icon name="eye" /> Read the whole framework</Link>
+          <Link className="btn btn-outline btn-sm" to="/foundations/framework"><Icon name="eye" /> Read the whole framework</Link>
         </div>
         <div className="role-chips" role="group" aria-label="Domain to edit">
           {domains.filter(d => !d.retired).map(d => <button key={d.id} type="button" className={fwDomain === d.id ? 'pick on' : 'pick'} aria-pressed={fwDomain === d.id} onClick={() => setFwDomain(d.id)}>{d.name || 'Unnamed domain'}</button>)}
@@ -190,6 +191,7 @@ function Settings() {
           </section>
         </div>
       </div>
+      <UserTypeSettings />
       <AdoptionSettings />
     </div>
   );

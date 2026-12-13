@@ -9,15 +9,11 @@ import { useApp } from '../state.tsx';
 import { RafeeqRobot } from './Rafeeq.tsx';
 
 const NAV = [
-  { to: '/home', label: 'Home' },
-  { to: '/dashboard', label: 'Dashboard' },
-  { to: '/solutions', label: 'Solutions' },
-  { to: '/initiatives', label: 'Initiatives' },
-  { to: '/framework', label: 'Framework' },
-  { to: '/personas', label: 'Personas' },
-  { to: '/packages', label: 'Packages' },
-  { to: '/settings', label: 'Settings' },
-  { to: '/help', label: 'Help' }
+  { to: '/home', label: 'Home', also: [] as string[] },
+  { to: '/dashboard', label: 'Dashboard', also: [] as string[] },
+  { to: '/solutions', label: 'Solutions', also: ['/i/'] },
+  { to: '/packages', label: 'Design packages', also: [] as string[] },
+  { to: '/foundations', label: 'Foundations', also: [] as string[] }
 ];
 
 function SaveStatus() {
@@ -35,6 +31,8 @@ export function Layout() {
   useEffect(() => { setOpen(false); window.scrollTo(0, 0); }, [pathname]);
   const main = useRef<HTMLElement>(null);
   useReveal(main);
+  const starting = pathname === '/initiatives/new';
+  const on = (n: { to: string; also: string[] }) => !starting && (pathname.startsWith(n.to) || n.also.some(a => pathname.startsWith(a)));
 
   return (
     <>
@@ -53,7 +51,9 @@ export function Layout() {
             <span className="brand-name">AI Capability &amp; Adoption Accelerator<small>Design studio</small></span>
           </Link>
           <nav className={open ? 'main-nav open' : 'main-nav'} id="main-nav" aria-label="Main">
-            {NAV.map(n => <NavLink key={n.to} to={n.to}>{n.label}</NavLink>)}
+            {NAV.map(n => <Link key={n.to} to={n.to} aria-current={on(n) ? 'page' : undefined}>{n.label}</Link>)}
+            <NavLink className="nav-end" to="/settings">Settings</NavLink>
+            <Link className="btn btn-primary btn-sm nav-start" to="/initiatives/new" aria-current={starting ? 'page' : undefined}><Icon name="plus" /> Start an initiative</Link>
           </nav>
           <SaveStatus />
           <button className="btn btn-ghost btn-sm menu-btn" type="button" aria-label="Menu" aria-expanded={open} aria-controls="main-nav" onClick={() => setOpen(o => !o)}>

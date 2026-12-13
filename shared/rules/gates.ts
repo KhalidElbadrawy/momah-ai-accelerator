@@ -21,6 +21,7 @@ function gate(n: number, i: Initiative, solution: Solution | undefined, domainId
       return { started: !!solution, missing: miss };
     case 2:
       need(i.tasks.length > 0, 'Add at least one task the AI solution changes.');
+      need(i.tasks.every(t => text(t.name)), 'Every task needs a name.');
       need(i.tasks.every(t => text(t.provenance.source) || t.provenance.validation === 'provisional'), 'Every task needs a source, or to be marked provisional.');
       return { started: i.tasks.length > 0, missing: miss };
     case 3:

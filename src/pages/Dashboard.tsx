@@ -52,49 +52,68 @@ export function Dashboard() {
         <div className="page-head">
           <div>
             <h1 className="heading-xl">Dashboard</h1>
-            <p className="muted">Every initiative, where it stands and what it needs next.</p>
+            <p className="muted">Progress across every solution and initiative: where each stands and what it needs next.</p>
           </div>
-          <Link className="btn btn-primary" to="/initiatives/new"><Icon name="plus" /> Start a new initiative</Link>
+          <Link className="btn btn-primary" to="/initiatives/new"><Icon name="plus" /> Start an initiative</Link>
         </div>
 
         {views.length === 0 ? (
           <div className="state">
             <Icon name="route" />
             <h2 className="heading-sm">No initiatives yet</h2>
-            <p>An initiative takes one AI solution from the tasks it changes to a learning and adoption design.{solutions.length === 0 && ' The solutions library is empty, so the first thing to do is add the AI solution.'}</p>
+            <p>An initiative takes one AI solution from the tasks it changes to a learning and adoption design.{solutions.length === 0 && ' No AI solution has been added, so the first thing to do is add the AI solution.'}</p>
             {solutions.length === 0
               ? <Link className="btn btn-primary" to="/solutions?add=1"><Icon name="plus" /> Add an AI solution</Link>
-              : <Link className="btn btn-primary" to="/initiatives/new">Start a new initiative</Link>}
+              : <Link className="btn btn-primary" to="/initiatives/new">Start an initiative</Link>}
           </div>
         ) : (
           <div className="stack">
             <NextCard v={views[0]} />
             <section aria-labelledby="all-h">
-              <h2 className="heading-md" id="all-h" style={{ marginBlockEnd: 16 }}>Active initiatives ({views.length})</h2>
-              <div className="table-scroll" tabIndex={0} role="region" aria-label="Initiatives table">
-                <table className="list">
-                  <thead><tr><th>Initiative</th><th>Progress</th><th>Next action</th><th>Blockers</th></tr></thead>
-                  <tbody>
-                    {views.map(v => (
-                      <tr key={v.row.id}>
-                        <td><Link className="title" to={`/i/${v.row.id}`}>{v.row.data.name}</Link><div className="faint">{v.solution?.name}</div></td>
-                        <td data-label="Progress"><StageBar view={v} /></td>
-                        <td data-label="Next action">
-                          {v.progress.current
-                            ? <Link to={nextLink(v)}>{v.progress.current.step.title}</Link>
-                            : 'Design complete'}
-                          <div className="faint">{v.progress.nextAction}</div>
-                        </td>
-                        <td data-label="Blockers">
-                          {v.progress.blockers.length
-                            ? <span className="tag warn"><Icon name="warn" /> {v.progress.blockers.length} to resolve</span>
-                            : <span className="tag neutral">None</span>}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <h2 className="heading-md" id="all-h" style={{ marginBlockEnd: 16 }}>By solution</h2>
+              {[...solutions.map(s => ({ id: s.id, name: s.data.name, mine: views.filter(v => v.row.data.solutionId === s.id) })),
+                { id: 'none', name: 'Solution no longer in the list', mine: views.filter(v => !v.solution) }]
+                .filter(g => g.id !== 'none' || g.mine.length)
+                .map(g => {
+                  const done = g.mine.reduce((n, v) => n + v.progress.completeCount, 0);
+                  const open = g.mine.reduce((n, v) => n + v.progress.blockers.length, 0);
+                  return (
+                    <div key={g.id}>
+                      <div className="dash-sol">
+                        <h3 className="heading-sm">{g.name}</h3>
+                        <span className="body-sm muted">{g.mine.length} initiative{g.mine.length === 1 ? '' : 's'}{g.mine.length > 0 && ` · ${done} of ${g.mine.length * 15} steps complete · ${open} blocker${open === 1 ? '' : 's'}`}</span>
+                      </div>
+                      {g.mine.length === 0 ? (
+                        <p className="body-sm muted">No initiative has been started for this solution. <Link to={`/initiatives/new?solution=${g.id}`}>Start one</Link>.</p>
+                      ) : (
+                        <div className="table-scroll" tabIndex={0} role="region" aria-label={`Initiatives for ${g.name}`}>
+                          <table className="list">
+                            <thead><tr><th>Initiative</th><th>Progress</th><th>Next action</th><th>Blockers</th></tr></thead>
+                            <tbody>
+                              {g.mine.map(v => (
+                        <tr key={v.row.id}>
+                          <td><Link className="title" to={`/i/${v.row.id}`}>{v.row.data.name}</Link></td>
+                          <td data-label="Progress"><StageBar view={v} /></td>
+                          <td data-label="Next action">
+                            {v.progress.current
+                              ? <Link to={nextLink(v)}>{v.progress.current.step.title}</Link>
+                              : 'Design complete'}
+                            <div className="faint">{v.progress.nextAction}</div>
+                          </td>
+                          <td data-label="Blockers">
+                            {v.progress.blockers.length
+                              ? <span className="tag warn"><Icon name="warn" /> {v.progress.blockers.length} to resolve</span>
+                              : <span className="tag neutral">None</span>}
+                          </td>
+                        </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
             </section>
           </div>
         )}

@@ -18,7 +18,7 @@ export interface ImportDef { noun: string; plural: string; columns: Column[]; ex
 
 export const IMPORTS: Record<ImportKind, ImportDef> = {
   tasks: {
-    noun: 'process step', plural: 'process steps',
+    noun: 'task', plural: 'tasks',
     columns: [
       { key: 'process', label: 'Process', hint: 'The business process the step belongs to.' },
       { key: 'name', label: 'Task', required: true, hint: 'The step or task, as people name it.', aliases: ['step', 'task name', 'process step'] },

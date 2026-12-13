@@ -1,17 +1,19 @@
 // The editors for the guided steps. Every step edits the same initiative record; an item that was
 // confirmed against earlier decisions is marked "Needs review" when those decisions change, and its
 // values are kept until a person confirms or edits it.
+import { RefButton } from '../components/Reference.tsx';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AdoptionStep } from './AdoptionStep.tsx';
 import { ArchitectureStep, Looks } from './ArchitectureStep.tsx';
 import { ArchStrip } from '../components/Architecture.tsx';
-import { STARTER_USER_TYPES, applyUserType, draftObjective } from '../../shared/rules/architecture.ts';
+import { applyUserType, draftObjective } from '../../shared/rules/architecture.ts';
+import { fromStandard, standardOf } from '../../shared/userTypes.ts';
 import { ScenarioTool } from '../components/Assist.tsx';
 import { ChangeStudio, ExportButton, ImportButton, OriginTag, SolutionImport } from '../components/Import.tsx';
 import { originLabel } from '../../shared/import.ts';
 import { Icon, type IconName } from '../components/Icon.tsx';
-import { Check, ConfirmDelete, Drawer, Multi, Num, Select, Text } from '../components/Form.tsx';
+import { Check, ConfirmDelete, Drawer, More, Multi, Num, Select, Text } from '../components/Form.tsx';
 import { useApp, useTaxonomy } from '../state.tsx';
 import { newId, type InitiativeView } from '../view.ts';
 import {
@@ -161,7 +163,7 @@ const provTag = (p: Provenance) => p.validation === 'validated'
 // ---- Step 1 ----
 const SOL_STATUS: Opt[] = [['unknown', 'Status unknown'], ['planned', 'Planned'], ['pilot', 'In pilot'], ['live', 'Live']];
 export function SolutionForm({ start, version, onSaved }: { start: Solution; version: number | null; onSaved?: (s: Solution) => void }) {
-  const { saveSolution, taxonomy } = useApp();
+  const { saveSolution, taxonomy, userTypes: standard } = useApp();
   const [s, setS] = useState(start);
   const types = s.userTypes ?? [], roles = s.roles ?? [];
   const domains = taxonomy.domains.filter(d => !d.retired);
@@ -174,7 +176,7 @@ export function SolutionForm({ start, version, onSaved }: { start: Solution; ver
   const set = <K extends keyof Solution>(k: K, v: Solution[K]) => setS(x => ({ ...x, [k]: v }));
   const save = async () => {
     const data = { ...s, expectedUsers: users.split(',').map(x => x.trim()).filter(Boolean),
-      userTypes: types.filter(u => u.name.trim()).map(u => ({ ...u, name: u.name.trim(), milestones: u.milestones.map(m => m.trim()).filter(Boolean) })),
+      userTypes: types.filter(u => u.name.trim()).map(u => { const st = standardOf(u, standard); return { ...u, ...(st ? { standardId: st.id, name: st.name, description: st.description } : { name: u.name.trim() }), milestones: u.milestones.map(m => m.trim()).filter(Boolean) }; }),
       roles: roles.filter(r => r.name.trim()).map(r => ({ ...r, name: r.name.trim() })) };
     if (await saveSolution(data, version)) onSaved?.(data);
   };
@@ -182,37 +184,51 @@ export function SolutionForm({ start, version, onSaved }: { start: Solution; ver
     <form className="stack-sm" onSubmit={e => { e.preventDefault(); if (valid) save(); }}>
       <SolutionImport current={s} onFill={patch => { setS(x => ({ ...x, ...patch })); if (patch.expectedUsers) setUsers(patch.expectedUsers.join(', ')); }} />
       <Text label="Solution name" required value={s.name} onChange={v => set('name', v)} />
-      <div className="grid-2">
-        <Text label="Sector" required value={s.sector} onChange={v => set('sector', v)} />
-        <Text label="Owner" value={s.owner} onChange={v => set('owner', v)} />
-      </div>
+      <Text label="Sector" required value={s.sector} onChange={v => set('sector', v)} />
       <Text label="Purpose" required multiline value={s.purpose} onChange={v => set('purpose', v)} />
       <Check label="The purpose wording is confirmed" hint="Until it is, the wording is shown as to be confirmed." checked={s.purposeConfirmed} onChange={v => set('purposeConfirmed', v)} />
-      <div className="grid-2">
-        <Select label="Status" value={s.status} options={SOL_STATUS} onChange={v => set('status', v as Solution['status'])} />
-        <Text label="Rollout date" type="date" value={s.rolloutDate} onChange={v => set('rolloutDate', v)} />
-      </div>
-      <Text label="Expected primary users" hint="Separate with commas. These are proposals for “Affected roles”, not confirmed roles." value={users} onChange={setUsers} />
-      <Text label="Planning note" hint="A planning assumption only. It never fills in adoption data." multiline value={s.planningNote} onChange={v => set('planningNote', v)} />
+      <More note="owner, status, rollout date, expected users, planning note" open={!!(start.owner || start.rolloutDate || start.planningNote || start.expectedUsers.length || start.status !== 'unknown')}>
+        <Text label="Owner" value={s.owner} onChange={v => set('owner', v)} />
+        <div className="grid-2">
+          <Select label="Status" value={s.status} options={SOL_STATUS} onChange={v => set('status', v as Solution['status'])} />
+          <Text label="Rollout date" type="date" value={s.rolloutDate} onChange={v => set('rolloutDate', v)} />
+        </div>
+        <Text label="Expected primary users" hint="Separate with commas. These are proposals for “Affected roles”, not confirmed roles." value={users} onChange={setUsers} />
+        <Text label="Planning note" hint="A planning assumption only. It never fills in adoption data." multiline value={s.planningNote} onChange={v => set('planningNote', v)} />
+      </More>
       <fieldset className="editor-section sol-part">
         <legend className="label">User types</legend>
-        <p className="body-sm muted">The ways people use this solution, such as operating it or reviewing its output. A role is given a type in “Affected roles” and starts from the type's default levels and journey outline; its own tasks still decide. Optional for a small solution.</p>
-        {types.length === 0 && <button className="btn btn-outline btn-sm" type="button" onClick={() => setS(x => ({ ...x, userTypes: STARTER_USER_TYPES.map(u => ({ ...structuredClone(u), id: newId('ut') })) }))}><Icon name="sparkle" /> Start from the five usual types</button>}
-        {types.map(u => (
-          <details className="ut" key={u.id}>
-            <summary><b>{u.name || 'Unnamed type'}</b><small>{domains.filter(d => u.defaults[d.id]).length} of {domains.length} default levels · {roles.filter(r => r.userTypeId === u.id).length} role{roles.filter(r => r.userTypeId === u.id).length === 1 ? '' : 's'}</small></summary>
-            <div className="stack-sm">
-              <Text label="Type name" required value={u.name} onChange={v => setType(u.id, x => { x.name = v; })} />
-              <Text label="How this type uses the solution" multiline rows={2} value={u.description} onChange={v => setType(u.id, x => { x.description = v; })} />
-              <div className="ut-levels">
-                {domains.map(d => <Select key={d.id} label={d.name} value={u.defaults[d.id] ?? ''} options={levelOpts} onChange={v => setType(u.id, x => { if (v) x.defaults[d.id] = v as UserType['defaults'][string]; else delete x.defaults[d.id]; })} />)}
-              </div>
-              <Text label="Journey outline" hint="One milestone on each line. A new journey for a role of this type starts with these." multiline rows={3} value={u.milestones.join('\n')} onChange={v => setType(u.id, x => { x.milestones = v.split('\n').map(m => m.trimStart()).slice(0, 12); })} />
-              <div><button className="btn btn-outline btn-sm" type="button" onClick={() => setS(x => ({ ...x, userTypes: (x.userTypes ?? []).filter(t => t.id !== u.id), roles: (x.roles ?? []).map(r => r.userTypeId === u.id ? { ...r, userTypeId: null } : r) }))}><Icon name="trash" /> Remove this type</button></div>
+        <p className="body-sm muted">The ways people use this solution. The list is the same for every solution and is kept in <Link to="/settings#user-types">Settings</Link>. Tick the types that apply here, then set the level each one needs on this solution. A role is given a type in “Affected roles” and starts from these levels; its own tasks still decide.</p>
+        {standard.map(st => {
+          const u = types.find(t => standardOf(t, standard)?.id === st.id);
+          const n = u ? roles.filter(r => r.userTypeId === u.id).length : 0;
+          return (
+            <div className={u ? 'ut-pick on' : 'ut-pick'} key={st.id}>
+              <Check label={st.name} hint={st.description} checked={!!u}
+                onChange={v => setS(x => v
+                  ? { ...x, userTypes: [...(x.userTypes ?? []), fromStandard(st, newId('ut'))] }
+                  : { ...x, userTypes: (x.userTypes ?? []).filter(t => t.id !== u?.id), roles: (x.roles ?? []).map(r => r.userTypeId === u?.id ? { ...r, userTypeId: null } : r) })} />
+              {u && (
+                <details className="ut">
+                  <summary><b>Levels and journey outline for {st.name}</b><small>{domains.filter(d => u.defaults[d.id]).length} of {domains.length} levels set · {n} role{n === 1 ? '' : 's'}</small></summary>
+                  <div className="stack-sm">
+                    <div className="ut-levels">
+                      {domains.map(d => <Select key={d.id} label={d.name} value={u.defaults[d.id] ?? ''} options={levelOpts} onChange={v => setType(u.id, x => { if (v) x.defaults[d.id] = v as UserType['defaults'][string]; else delete x.defaults[d.id]; })} />)}
+                    </div>
+                    <Text label="Journey outline" hint="One milestone on each line. A new journey for a role of this type starts with these." multiline rows={3} value={u.milestones.join('\n')} onChange={v => setType(u.id, x => { x.milestones = v.split('\n').map(m => m.trimStart()).slice(0, 12); })} />
+                  </div>
+                </details>
+              )}
             </div>
-          </details>
+          );
+        })}
+        {types.filter(u => !standardOf(u, standard)).map(u => (
+          <div className="ut-pick on" key={u.id}>
+            <p className="body-sm"><b>{u.name || 'Unnamed type'}</b> <span className="tag warn"><Icon name="warn" /> Not in the ministry list</span></p>
+            <p className="body-sm muted">This type exists only on this solution. Add it to the list in Settings to keep it, or remove it here; its roles would then have no user type.</p>
+            <div><button className="btn btn-outline btn-sm" type="button" onClick={() => setS(x => ({ ...x, userTypes: (x.userTypes ?? []).filter(t => t.id !== u.id), roles: (x.roles ?? []).map(r => r.userTypeId === u.id ? { ...r, userTypeId: null } : r) }))}><Icon name="trash" /> Remove {u.name || 'this type'}</button></div>
+          </div>
         ))}
-        <div><button className="btn btn-outline btn-sm" type="button" onClick={() => setS(x => ({ ...x, userTypes: [...(x.userTypes ?? []), { id: newId('ut'), name: '', description: '', defaults: {}, milestones: [] }] }))}><Icon name="plus" /> Add a user type</button></div>
       </fieldset>
       <fieldset className="editor-section sol-part">
         <legend className="label">Roles that use this solution</legend>
@@ -242,7 +258,7 @@ function SolutionStep({ ctx }: { ctx: Ctx }) {
   return (
     <div className="stack">
       <section className="card stack-sm">
-        <Select label="AI solution for this initiative" hint={others ? 'Changing the solution keeps everything already recorded.' : 'More solutions can be added in the Solutions library.'}
+        <Select label="AI solution for this initiative" hint={others ? 'Changing the solution keeps everything already recorded.' : 'More solutions can be added on the Solutions page.'}
           value={ctx.init.solutionId} options={[...(row ? [] : [NONE]), ...solutions.map(s => [s.id, s.data.name] as Opt)]}
           onChange={v => ctx.update(d => { d.solutionId = v; })} />
         <Text label="Initiative owner" value={ctx.init.owner} onChange={v => ctx.update(d => { d.owner = v; })} />
@@ -293,14 +309,16 @@ export function StepEditor({ n, init, view, update }: { n: number; init: Initiat
         card={t => ({ title: or(t.name, 'Unnamed task'), sub: [t.process, t.aiTouchpoint && `AI: ${short(t.aiTouchpoint, 60)}`].filter(Boolean).join(' · '), tags: provTag(t.provenance) })}
         form={(t, set) => <>
           <Text label="Task name" required value={t.name} onChange={v => set(x => { x.name = v; })} />
-          <Text label="Business process" value={t.process} onChange={v => set(x => { x.process = v; })} />
           <Text label="How it is done today" multiline value={t.currentState} onChange={v => set(x => { x.currentState = v; })} />
           <Text label="How it will be done" multiline value={t.futureState} onChange={v => set(x => { x.futureState = v; })} />
           <Text label="Where the AI acts" multiline rows={2} value={t.aiTouchpoint} onChange={v => set(x => { x.aiTouchpoint = v; })} />
           <Text label="Human checkpoint" hint="What a person must check or decide." multiline rows={2} value={t.humanCheckpoint} onChange={v => set(x => { x.humanCheckpoint = v; })} />
-          <Text label="Exceptions" hint="When the AI output must not be relied on." multiline rows={2} value={t.exception} onChange={v => set(x => { x.exception = v; })} />
-          <Text label="Expected outcome" multiline rows={2} value={t.expectedOutcome} onChange={v => set(x => { x.expectedOutcome = v; })} />
-          <ProvenanceFields value={t.provenance} set={ch => set(x => ch(x.provenance))} />
+          <More key={t.id} note="process, exceptions, outcome and source" open={!!(t.process || t.exception || t.expectedOutcome || t.provenance.source)}>
+            <Text label="Business process" value={t.process} onChange={v => set(x => { x.process = v; })} />
+            <Text label="Exceptions" hint="When the AI output must not be relied on." multiline rows={2} value={t.exception} onChange={v => set(x => { x.exception = v; })} />
+            <Text label="Expected outcome" multiline rows={2} value={t.expectedOutcome} onChange={v => set(x => { x.expectedOutcome = v; })} />
+            <ProvenanceFields value={t.provenance} set={ch => set(x => ch(x.provenance))} />
+          </More>
         </>} />
     );
 
@@ -342,7 +360,7 @@ export function StepEditor({ n, init, view, update }: { n: number; init: Initiat
             <p className="sr-only" role="status">{said}</p>
             {types.length > 0 && (
               <section className="ut-strip" aria-label="User types of this solution">
-                <span className="kicker">User types on {view.solution?.name}</span>
+                <span className="kicker">User types on {view.solution?.name}</span> <RefButton kind="userTypes" solution={view.solution}>What each type means and its levels</RefButton>
                 <ul>{types.map(u => { const n = init.roles.filter(r => r.userTypeId === u.id).length; return <li key={u.id}><b>{u.name}</b><span className="body-sm muted">{u.description}</span><small>{n} role{n === 1 ? '' : 's'} here</small></li>; })}</ul>
               </section>
             )}

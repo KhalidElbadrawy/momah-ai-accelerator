@@ -1,6 +1,7 @@
 // The capability architecture screen ("Capability architecture" and "Current capability").
 // The matrix is the editor: every role on every domain. It can be read as levels or as a gap
 // heat-map, and each role's shape is drawn as a pentagon beside the words that say the same.
+import { RefButton } from '../components/Reference.tsx';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon.tsx';
@@ -234,7 +235,7 @@ export function Looks({ taxonomy, domainId, level }: { taxonomy: Ctx['taxonomy']
       <h3 className="label">At {levelName(taxonomy, level)}, a person</h3>
       <p className="body-sm muted">{taxonomy.levels.find(l => l.id === level)?.definition}</p>
       {list.length ? <ul>{list.map(b => <li key={b}><Icon name="check" /><span>{b}</span></li>)}</ul> : <p className="body-sm faint">No behaviours are written for this level yet. They are added in Settings.</p>}
-      <Link className="body-sm" to="/framework">See the whole capability framework</Link>
+      <RefButton kind="framework">See the whole capability framework</RefButton>
     </div>
   );
 }

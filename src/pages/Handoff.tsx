@@ -133,7 +133,7 @@ export function PackagesPage() {
   return (
     <Ready>
       <div className="wrap page">
-        <div className="page-head"><div><h1 className="heading-xl">Packages</h1><p className="muted">Every handoff package that has been generated, newest first.</p></div></div>
+        <div className="page-head"><div><h1 className="heading-xl">Design packages</h1><p className="muted">Every handoff package that has been generated, newest first.</p></div></div>
         {rows.length === 0 ? (
           <div className="state"><Icon name="file" /><h2 className="heading-sm">No package has been generated</h2><p>A package is generated from an initiative's Handoff tab, once its design has been reviewed.</p>
             {initiatives[0] && <Link className="btn btn-primary" to={`/i/${initiatives[0].id}/handoff`}>Open the handoff for {initiatives[0].data.name}</Link>}</div>

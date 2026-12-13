@@ -65,7 +65,7 @@ export function Home() {
             <Headline />
             <p className="lede body-lg">A design studio for learning designers and change practitioners. Start from the tasks an AI solution changes, and end with what each role needs to learn, how they will practise, what support they need, and what evidence would show they are ready.</p>
             <div className="row hero-actions">
-              <Link className="btn btn-primary btn-lg" to="/initiatives/new">Start a new initiative <Icon name="arrow" flip /></Link>
+              <Link className="btn btn-primary btn-lg" to="/initiatives/new">Start an initiative <Icon name="arrow" flip /></Link>
               {latest
                 ? <Link className="btn btn-outline btn-lg" to={`/i/${latest.id}`}>Continue: {latest.data.name}</Link>
                 : <Link className="btn btn-outline btn-lg" to="/dashboard">Open the dashboard</Link>}
@@ -167,7 +167,7 @@ export function Home() {
               <h2 className="heading-xl">Start from the work the AI solution changes</h2>
               <p>Choose a solution, name the tasks it changes, and the studio walks you through the rest. A sample initiative for the Permit &amp; Licensing Agent is ready to explore.</p>
             </div>
-            <Link className="btn btn-light btn-lg" to="/initiatives/new">Start a new initiative <Icon name="arrow" flip /></Link>
+            <Link className="btn btn-light btn-lg" to="/initiatives/new">Start an initiative <Icon name="arrow" flip /></Link>
           </div>
         </div>
       </section>

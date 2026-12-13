@@ -6,6 +6,9 @@ const BASE = process.env.BASE || 'http://localhost:3000';
 let n = 0;
 const ok = (cond, label) => { if (!cond) throw new Error(`FAILED: ${label}`); console.log(`ok ${++n} ${label}`); };
 
+// Opens a folded panel by its header button; leaves an open one alone.
+const unfold = async (page, sel) => { const b = page.locator(sel).first(); await b.waitFor(); if (await b.getAttribute('aria-expanded') === 'false') await b.click(); };
+
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
@@ -15,7 +18,7 @@ const ok = (cond, label) => { if (!cond) throw new Error(`FAILED: ${label}`); co
   try {
     await page.goto(`${BASE}/`, { waitUntil: 'networkidle' });
     ok(page.url().endsWith('/home'), 'the site opens on Home');
-    ok(await page.getByRole('link', { name: /Start a new initiative/ }).first().isVisible(), 'Start is visible on Home');
+    ok(await page.getByRole('link', { name: /Start an initiative/ }).first().isVisible(), 'Start is visible on Home');
     ok(await page.getByRole('link', { name: /^Continue:/ }).isVisible(), 'Continue is visible on Home');
     ok(await page.getByText('Demonstration build.').isVisible(), 'the synthetic-data notice is shown');
 
@@ -96,6 +99,41 @@ const ok = (cond, label) => { if (!cond) throw new Error(`FAILED: ${label}`); co
     await page.goto(`${BASE}/solutions`, { waitUntil: 'networkidle' });
     await page.getByRole('button', { name: /^Edit/ }).first().click();
     ok(await page.getByRole('group', { name: 'User types' }).getByText('Supervisor').first().isVisible() && await page.getByLabel('Role 1 name').inputValue() === 'Licensing Officer', 'user types and roles are defined once on the solution');
+    await page.keyboard.press('Escape');
+
+    // The top menu, the Solutions page with its initiatives, and Foundations.
+    const menu = page.getByRole('navigation', { name: 'Main' });
+    ok((await menu.getByRole('link').allInnerTexts()).map(t => t.trim()).join('|') === 'Home|Dashboard|Solutions|Design packages|Foundations|Settings|Start an initiative', 'the top menu has the agreed items');
+    ok(await page.getByRole('region', { name: 'Initiatives for Permit & Licensing Agent' }).getByRole('link', { name: /capability and adoption design/ }).first().isVisible(), 'a solution lists its initiatives underneath');
+    await page.getByRole('button', { name: /^Edit/ }).first().click();
+    const utg = page.getByRole('group', { name: 'User types' });
+    ok(await utg.getByLabel('Operator').isChecked() && !(await utg.getByLabel('Reviewer').isChecked()), 'a solution ticks user types from the ministry list');
+    await page.keyboard.press('Escape');
+    await menu.getByRole('link', { name: 'Foundations' }).click();
+    await page.getByRole('heading', { name: 'Foundations', exact: true }).waitFor();
+    await page.getByRole('navigation', { name: 'Foundations' }).getByRole('link', { name: 'User types' }).click();
+    await page.getByRole('heading', { name: 'Decision-maker' }).waitFor();
+    ok(await page.getByRole('heading', { name: 'Decision-maker' }).isVisible() && await page.getByRole('region', { name: 'Levels for Operator' }).getByText('Permit & Licensing Agent').isVisible(), 'Foundations shows each user type with the levels set on each solution');
+    await page.goto(`${BASE}/settings`, { waitUntil: 'networkidle' });
+    const uts = page.locator('#user-types');
+    await uts.locator('summary', { hasText: 'Supervisor' }).click();
+    await uts.getByLabel('Type 3 name').fill('Team lead');
+    await uts.getByRole('button', { name: 'Save user types' }).click();
+    await uts.getByText(/User types saved/).waitFor();
+    await page.goto(`${BASE}/solutions`, { waitUntil: 'networkidle' });
+    await page.locator('.sol-more summary').first().click();
+    ok(await page.locator('.sol-facts').first().getByText('Operator, Team lead').isVisible(), 'renaming a user type in Settings renames it on the solutions that use it');
+    await page.goto(`${BASE}/settings`, { waitUntil: 'networkidle' });
+    await uts.locator('summary', { hasText: 'Team lead' }).click();
+    ok(await uts.getByRole('button', { name: 'Remove Team lead' }).isDisabled(), 'a user type in use cannot be removed');
+    await uts.getByLabel('Type 3 name').fill('Supervisor');
+    await uts.getByRole('button', { name: 'Save user types' }).click();
+    await uts.getByText(/User types saved/).waitFor();
+    await page.goto(`${BASE}/help`, { waitUntil: 'networkidle' });
+    ok(page.url().endsWith('/foundations/studio') && await page.getByRole('heading', { name: 'How the studio works' }).isVisible(), 'the old Help address opens inside Foundations');
+    await page.goto(`${BASE}/i/demo-permit-licensing/steps/7`, { waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: 'Meet the four personas' }).click();
+    ok(await page.getByRole('dialog').getByRole('heading', { name: 'Adoption personas' }).isVisible() && /\/steps\/7$/.test(page.url()), 'the personas open in a side panel without leaving the step');
     await page.keyboard.press('Escape');
 
     await page.goto(`${BASE}/initiatives`, { waitUntil: 'networkidle' });
@@ -324,6 +362,7 @@ const ok = (cond, label) => { if (!cond) throw new Error(`FAILED: ${label}`); co
 
     await page.goto(`${BASE}/i/demo-permit-licensing/journeys/j-officer`, { waitUntil: 'networkidle' });
     const itemsBefore = await page.locator('.node').count();
+    await unfold(page, '.tracks-head');
     await page.getByRole('button', { name: /Start from the usual support for Skeptics/ }).click();
     ok(await page.locator('.track.p-skeptics li').count() === 3, 'a support track starts from the usual support for the persona');
     ok(await page.locator('.node').count() === itemsBefore, 'adding a support track leaves the core path as it was');
@@ -361,7 +400,7 @@ const ok = (cond, label) => { if (!cond) throw new Error(`FAILED: ${label}`); co
     const give = async (name, text, mimeType = 'text/csv') => { await drawer.locator('input[type=file]').setInputFiles({ name, mimeType, buffer: Buffer.from(text) }); await page.waitForTimeout(400); };
     await page.goto(D + '2', { waitUntil: 'networkidle' });
     ok(await page.getByText('Entered in this studio').first().isVisible(), 'an item typed in says it was entered in this studio');
-    await page.getByRole('button', { name: 'Import process steps' }).click();
+    await page.getByRole('button', { name: 'Import tasks' }).click();
     ok(await drawer.getByText('Spreadsheets are read on this device.').isVisible(), 'the import panel says spreadsheets are read on the device');
     ok(await drawer.getByText('Documents cannot be read right now.').isVisible(), 'with AI off the panel says why documents cannot be read');
     const [tpl] = await Promise.all([page.waitForEvent('download'), drawer.getByRole('button', { name: 'Download the template' }).click()]);
@@ -370,22 +409,22 @@ const ok = (cond, label) => { if (!cond) throw new Error(`FAILED: ${label}`); co
     await page.getByRole('button', { name: /Edit task: Review a permit application/ }).click();
     const futureNow = JSON.stringify(await page.getByRole('dialog').getByLabel("How it will be done").inputValue()).replace(/\\"/g, '""');
     await page.keyboard.press('Escape');
-    await page.getByRole('button', { name: 'Import process steps' }).click();
+    await page.getByRole('button', { name: 'Import tasks' }).click();
     await give('steps.csv', 'Task,Future state\nFile the decision record,The agent files it\nReview a permit application,' + futureNow + '\n,nameless\n');
     await drawer.getByText('1 item can be added and 2 rows do not fit.').waitFor();
     ok(await drawer.getByText('Already recorded and unchanged.').isVisible(), 'a row that changes nothing is listed with the reason');
     ok(await drawer.getByText('Source: row 2').isVisible(), 'each proposal shows the row it came from');
     await drawer.getByRole('button', { name: /^Dismiss/ }).click();
-    ok(await drawer.getByRole('button', { name: /^Add 0 process steps/ }).isDisabled(), 'a dismissed proposal is not added');
+    ok(await drawer.getByRole('button', { name: /^Add 0 tasks/ }).isDisabled(), 'a dismissed proposal is not added');
     await drawer.getByRole('button', { name: /^Accept/ }).click();
     await drawer.getByRole('button', { name: 'Fix this row' }).last().click();
     await drawer.getByLabel('Task (required)').fill('Notify the applicant');
     await drawer.getByText('2 items can be added and 1 row does not fit.').waitFor();
     ok(true, 'a row that did not fit can be fixed in the panel and is placed by the same rules');
-    await drawer.getByRole('button', { name: /^Add 2 process steps/ }).click();
-    await page.getByText('2 process steps added from steps.csv.').waitFor();
+    await drawer.getByRole('button', { name: /^Add 2 tasks/ }).click();
+    await page.getByText('2 tasks added from steps.csv.').waitFor();
     ok(await page.getByText('Imported from steps.csv').first().isVisible(), 'an imported item shows the file it came from');
-    await page.getByRole('button', { name: 'Import process steps' }).click();
+    await page.getByRole('button', { name: 'Import tasks' }).click();
     await give('scan.pdf', '%PDF-1.7 /Type /Page', 'application/pdf');
     ok(await drawer.getByText(/Rafeeq cannot read documents: no AI key has been set/).isVisible(), 'a document dropped with AI off is refused with the reason');
     await give('notes.rtf', 'hello', 'application/rtf');
@@ -398,19 +437,19 @@ const ok = (cond, label) => { if (!cond) throw new Error(`FAILED: ${label}`); co
     ok(bare === 403, 'the document endpoint refuses a request that does not come from the site');
 
     // Export, edit in a spreadsheet, import back: only the edited item is offered, as an update.
-    const [exp] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export process steps' }).click()]);
+    const [exp] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export tasks' }).click()]);
     ok(/-tasks\.csv$/.test(exp.suggestedFilename()), 'a list exports as a spreadsheet');
     const sheet = require('fs').readFileSync(await exp.path(), 'utf8');
     ok(sheet.includes('Review a permit application') && sheet.includes('File the decision record'), 'the export holds the items on the page');
     const lines = sheet.split('\r\n'); const head = lines[0].replace('\uFEFF', '').split(',');
     const fi = head.indexOf('Future state');
     const edited = lines.map((l, i) => { if (!l.includes('File the decision record')) return l; const c = l.split(','); c[fi] = 'The agent files it and a person signs'; return c.join(','); }).join('\r\n');
-    await page.getByRole('button', { name: 'Import process steps' }).click();
+    await page.getByRole('button', { name: 'Import tasks' }).click();
     await give('edited.csv', edited);
     await drawer.getByText(/1 item can be updated and \d+ rows? do(es)? not fit\./).waitFor();
     ok(await drawer.getByText('Updates an item').count() === 1 && await drawer.getByText(/Changes: future state/i).isVisible(), 'an exported list imported back offers only what was edited, as an update');
-    await drawer.getByRole('button', { name: /^Update 1 process step/ }).click();
-    await page.getByText('1 process step updated from edited.csv.').waitFor();
+    await drawer.getByRole('button', { name: /^Update 1 task/ }).click();
+    await page.getByText('1 task updated from edited.csv.').waitFor();
     ok(true, 'the update is applied and said');
 
     await page.goto(D + '6', { waitUntil: 'networkidle' });
@@ -549,6 +588,7 @@ const ok = (cond, label) => { if (!cond) throw new Error(`FAILED: ${label}`); co
     ok(await page.locator('h1 [lang=ar]').getByText('رحلة موظف التراخيص').isVisible(), 'the learner preview can show the confirmed Arabic');
 
     await page.goto(`${G}/journeys/j-officer`, { waitUntil: 'networkidle' });
+    await unfold(page, '.tracks-head');
     if (!(await page.getByRole('button', { name: /Edit track/ }).count())) await page.getByRole('button', { name: /Start from the usual support/ }).first().click();
     await page.getByRole('button', { name: /Edit track/ }).first().click();
     const td = page.getByRole('dialog');
@@ -588,6 +628,7 @@ const ok = (cond, label) => { if (!cond) throw new Error(`FAILED: ${label}`); co
     for (const n of taken) n.kind = 'activity';
     ok((await page.request.put(`${BASE}/api/initiatives/demo-permit-licensing`, { headers: { 'x-momah-request': '1' }, data: { data: hs.data, baseVersion: hs.version } })).ok(), 'a change is rated high severity');
     await page.goto(`${G}/journeys/j-manager`, { waitUntil: 'networkidle' });
+    await unfold(page, '.checks-head');
     const cc = page.locator('.cc');
     ok(await page.locator('.checks-head').getByText('1 high-severity change not practised').isVisible(), 'the journey checks count a high-severity change that is not practised');
     ok(await page.locator('.checks-head').getByText(/Journey checks pass|to fix before/).isVisible() && await cc.getByText('does not block approval').isVisible(), 'and say it does not block approval');
@@ -606,6 +647,7 @@ const ok = (cond, label) => { if (!cond) throw new Error(`FAILED: ${label}`); co
       ok(await cc.locator('.cc-item.is-practised').count() === 1 && await page.getByText('Answers a high-severity change').first().isVisible(), 'adding a hands-on activity from the catalogue answers the change, and the item says so');
     } else ok(await cc.getByText(/The catalogue has no hands-on activity on this task/).isVisible(), 'with no hands-on activity in the catalogue the panel says so and points to where to add one');
     await page.goto(`${G}/journeys/j-officer`, { waitUntil: 'networkidle' });
+    await unfold(page, '.checks-head');
     await page.locator('.cc-item').first().waitFor();
     ok(await page.locator('.cc-item.is-practised').count() >= 1 && await page.getByText('Answers a high-severity change').first().isVisible(), 'a practised change is shown as answered, and the items that answer it are tagged');
 

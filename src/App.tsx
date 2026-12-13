@@ -5,7 +5,7 @@ import { AppProvider } from './state.tsx';
 import { Home } from './pages/Home.tsx';
 import { Dashboard } from './pages/Dashboard.tsx';
 import { Solutions } from './pages/Solutions.tsx';
-import { Initiatives, NewInitiative } from './pages/Initiatives.tsx';
+import { NewInitiative } from './pages/Initiatives.tsx';
 import { InitiativeOpen, InitiativeOverview, StepPage } from './pages/Initiative.tsx';
 import { JourneyBuilderPage, JourneysPage } from './pages/Journeys.tsx';
 import { PreviewPage } from './pages/Preview.tsx';
@@ -14,9 +14,7 @@ import { DapPage } from './pages/Dap.tsx';
 import { ReviewPage } from './pages/Review.tsx';
 import { DocumentPage, HandoffPage, PackagesPage } from './pages/Handoff.tsx';
 import { SettingsPage } from './pages/Settings.tsx';
-import { HelpPage } from './pages/Help.tsx';
-import { FrameworkPage } from './pages/Framework.tsx';
-import { PersonasPage } from './pages/Personas.tsx';
+import { FoundationsPage, ToFoundations } from './pages/Foundations.tsx';
 
 function NotFound() {
   return (
@@ -41,7 +39,7 @@ export function App() {
             <Route path="/home" element={<Home />} />
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/solutions" element={<Solutions />} />
-            <Route path="/initiatives" element={<Initiatives />} />
+            <Route path="/initiatives" element={<Navigate to="/solutions" replace />} />
             <Route path="/initiatives/new" element={<NewInitiative />} />
             <Route path="/i/:id" element={<InitiativeOpen />} />
             <Route path="/i/:id/summary" element={<InitiativeOverview />} />
@@ -55,10 +53,12 @@ export function App() {
             <Route path="/i/:id/handoff" element={<HandoffPage />} />
             <Route path="/i/:id/document" element={<DocumentPage />} />
             <Route path="/packages" element={<PackagesPage />} />
-            <Route path="/framework" element={<FrameworkPage />} />
-            <Route path="/personas" element={<PersonasPage />} />
+            <Route path="/foundations" element={<FoundationsPage />} />
+            <Route path="/foundations/:tab" element={<FoundationsPage />} />
+            <Route path="/framework" element={<ToFoundations tab="framework" />} />
+            <Route path="/personas" element={<ToFoundations tab="personas" />} />
             <Route path="/settings" element={<SettingsPage />} />
-            <Route path="/help" element={<HelpPage />} />
+            <Route path="/help" element={<ToFoundations tab="studio" />} />
             <Route path="*" element={<NotFound />} />
           </Route>
         </Routes>
