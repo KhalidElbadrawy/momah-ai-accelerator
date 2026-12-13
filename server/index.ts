@@ -9,7 +9,7 @@
 //   WRITE_LIMIT    save requests per visitor per 10 minutes (default 900)
 //   SEED_DEMO      "off" to start without the synthetic demonstration data
 //   DEMO_SCENARIO  "on" to show the demonstration scenario (a complete synthetic initiative); parked otherwise
-//   ANTHROPIC_API_KEY, ELEVENLABS_API_KEY   optional; switch on Rafeeq's AI drafting, and voice and media generation (see server/rafeeq.ts, server/media.ts)
+//   ANTHROPIC_API_KEY, ELEVENLABS_API_KEY   optional; switch on Rafeeq's AI drafting, and picture and clip generation (see server/rafeeq.ts, server/media.ts)
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -21,7 +21,7 @@ import { USER_TYPES_ID, userTypesProblem } from '../shared/userTypes.ts';
 import { ADOPTION_ID, adoptionProblem, currentAdoption, startingAdoption, type AdoptionRecord } from '../shared/adoption.ts';
 import { TAXONOMY_ID, startingRecord, taxonomyAt, taxonomyProblem, type TaxonomyRecord } from '../shared/taxonomy.ts';
 import { SEGMENT_IDS, type Initiative, type Solution } from '../shared/model.ts';
-import { MAX_SPEECH_CHARS, aiError, critiqueDesign, draftBrief, draftJourney, draftMessage, draftScenario, translateArabic, rafeeqStatus, readDocument, speak, suggestScene, writeNarration } from './rafeeq.ts';
+import { aiError, critiqueDesign, draftBrief, draftJourney, draftMessage, draftScenario, translateArabic, rafeeqStatus, readDocument, suggestScene, writeNarration } from './rafeeq.ts';
 import { MAX_DOCUMENT_BYTES, MAX_PDF_PAGES, READ_BY_RAFEEQ, fileKind, pdfPages } from '../shared/files.ts';
 import type { ImportKind } from '../shared/import.ts';
 import { MAX_SCENE_CHARS, mediaStudio } from './media.ts';
@@ -166,14 +166,6 @@ export function createApp({ store, staticDir = path.resolve('dist'), writeLimit 
     let body: any;
     try { body = await readBody(req); } catch (e: any) { return sendJson(res, e.code === 'too_large' ? 413 : 400, { error: e.code || 'bad_request' }); }
     try {
-      if (action === 'voice') {
-        if (!rafeeqStatus().voice) return sendJson(res, 409, { error: 'voice_off' });
-        const text = typeof body.text === 'string' ? body.text.trim() : '';
-        if (!text || text.length > MAX_SPEECH_CHARS) return sendJson(res, 400, { error: text ? 'too_long' : 'bad_request' });
-        const id = `a${randomUUID().replace(/-/g, '')}`;
-        await store.media.put(id, 'audio/mpeg', await speak(text));
-        return sendJson(res, 200, { key: `media:${id}` });
-      }
       if (action === 'picture' || action === 'clip') {
         // The scene is the designer's own words. It fills a fixed house-style prompt on the server.
         if (!rafeeqStatus().media) return sendJson(res, 409, { error: 'media_off' });
@@ -232,7 +224,7 @@ export function createApp({ store, staticDir = path.resolve('dist'), writeLimit 
     } catch (e: any) {
       console.error('rafeeq', action, e.message);
       if (e.code === 'media_limit') return sendJson(res, 429, { error: 'media_limit' });
-      return sendJson(res, 502, { error: typeof e.code === 'string' && /^(voice|media)_/.test(e.code) ? e.code : 'unavailable' });
+      return sendJson(res, 502, { error: typeof e.code === 'string' && /^media_/.test(e.code) ? e.code : 'unavailable' });
     }
   }
 
@@ -387,7 +379,7 @@ async function start() {
   if (process.env.SEED_DEMO !== 'off' && await seedDemo(store)) console.log('Synthetic demonstration data added.');
   const port = Number(process.env.PORT) || 3000;
   createApp({ store, writeLimit: Number(process.env.WRITE_LIMIT) || 900, scenario: process.env.DEMO_SCENARIO === 'on' }).listen(port, () =>
-    console.log(`MoMAH AI Capability & Adoption Accelerator on port ${port}. Storage: ${store.kind}. Rafeeq AI: ${rafeeqStatus().ai ? 'on' : 'off'}. Rafeeq voice and media: ${rafeeqStatus().voice ? 'on' : 'off'}. Demonstration scenario: ${process.env.DEMO_SCENARIO === 'on' ? 'shown' : 'parked'}. Sign-in: off.`));
+    console.log(`MoMAH AI Capability & Adoption Accelerator on port ${port}. Storage: ${store.kind}. Rafeeq AI: ${rafeeqStatus().ai ? 'on' : 'off'}. Rafeeq pictures and clips: ${rafeeqStatus().media ? 'on' : 'off'}. Demonstration scenario: ${process.env.DEMO_SCENARIO === 'on' ? 'shown' : 'parked'}. Sign-in: off.`));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) start();

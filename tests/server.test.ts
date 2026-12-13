@@ -25,7 +25,7 @@ function suite(name: string, open: () => Promise<Store>) {
     it('reports status and sends security headers', async () => {
       const r = await fetch(`${base}/api/status`);
       expect(r.status).toBe(200);
-      expect(await r.json()).toMatchObject({ ok: true, storage: store.kind, rafeeq: { ai: false, voice: false, media: false } });
+      expect(await r.json()).toMatchObject({ ok: true, storage: store.kind, rafeeq: { ai: false, media: false } });
       expect(r.headers.get('content-security-policy')).toContain("default-src 'self'");
       expect(r.headers.get('x-content-type-options')).toBe('nosniff');
     });
@@ -78,7 +78,6 @@ function suite(name: string, open: () => Promise<Store>) {
       const n = await (await ask('narration', { initiativeId: 'demo-permit-licensing', journeyId: j.id, milestoneId: j.milestones[0].id })).json();
       expect(n.source).toBe('rules');
       expect(n.value).toContain(j.milestones[0].title);
-      expect((await ask('voice', { text: 'Hello' })).status).toBe(409);
       const sc = await (await ask('scene', { initiativeId: 'demo-permit-licensing', journeyId: j.id, milestoneId: j.milestones[0].id })).json();
       expect(sc.source).toBe('rules');
       expect(sc.value).toContain(j.milestones[0].title);

@@ -183,7 +183,6 @@ function Settings() {
               <div><dt>Storage</dt><dd>{status?.storage === 'postgres' ? 'PostgreSQL database' : 'Server memory (lost on restart)'}</dd></div>
               <div><dt>Pictures and clips</dt><dd>{status?.rafeeq.media ? 'On: made in the journey builder with ElevenLabs' : 'Off: no ElevenLabs key set on the server. Uploading still works'}</dd></div>
               <div><dt>Rafeeq AI drafting</dt><dd>{status?.rafeeq.ai ? 'On' : 'Off: no AI key set on the server'}</dd></div>
-              <div><dt>Rafeeq voice recording</dt><dd>{status?.rafeeq.voice ? 'On' : 'Off: no ElevenLabs key set on the server'}</dd></div>
               <div><dt>Sign-in</dt><dd>Off: not part of this build</dd></div>
               <div><dt>Data</dt><dd>Synthetic demonstration data only</dd></div>
             </dl>

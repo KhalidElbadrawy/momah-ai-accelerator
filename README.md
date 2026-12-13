@@ -20,7 +20,7 @@ any other tool. All content in it is synthetic demonstration data, not approved 
 | The flow: fifteen steps in six groups, each with an editor | Built |
 | Journey Builder, Learner Preview (simulated progress), journey manifest, DAP register | Built |
 | Design review with decision log, handoff package, printable design document | Built |
-| Rafeeq: observations, journey drafts, narration scripts and voice recording | Built; AI and voice are optional |
+| Rafeeq: observations, journey drafts, narration scripts | Built; AI is optional |
 | Capability framework: observable behaviours for every domain at every level, versioned with the taxonomy; read in Foundations, edited in Settings | Built, unit tested |
 | Adoption personas page with a scene per persona, compare view and a ready-made pulse survey with scoring rubric ("Try it" is a labelled simulation); wording, statements and cut-offs versioned in Settings | Built, unit tested |
 | Persona mix per cohort with evidence, source and date; support tracks per persona inside each journey (never changing the core path or an assessment); placement rule for the learning platform in the handoff package and every manifest | Built, unit tested |
@@ -51,7 +51,7 @@ nothing changes until a person accepts it. The studio works the same with Rafeeq
 | Setting | Effect when set | When not set |
 |---|---|---|
 | `ANTHROPIC_API_KEY` | Journey drafts and narration scripts are written by Claude. Rafeeq can read uploaded PDF, Word, PowerPoint and picture files; the file is sent to Claude for that request and is not stored by the studio. Scenarios, the second reading, support wording, the leadership summary and Arabic are drafted by Claude | They come from the studio's rules. Arabic is typed by hand. Documents cannot be read and the import panel says why; CSV and Excel import still works |
-| `ELEVENLABS_API_KEY` | In the journey builder a designer describes a scene and gets a cover picture or a 5-second clip in the house style, without leaving the studio. Narration scripts can be recorded as audio | Both are unavailable and say why. Uploading a picture or clip still works |
+| `ELEVENLABS_API_KEY` | In the journey builder a designer describes a scene and gets a cover picture or a 5-second clip in the house style, without leaving the studio. | Both are unavailable and say why. Uploading a picture or clip still works |
 | `MEDIA_DAILY_LIMIT` | Pictures and clips this server may start in 24 hours (they spend ElevenLabs credits) | 60 |
 
 Keys are set in the hosting environment (on Render: the service's Environment page). They are

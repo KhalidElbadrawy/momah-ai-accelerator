@@ -1,8 +1,8 @@
 // Rafeeq's two outside services. Both are optional and each has its own key, set in the host's
 // environment and never in the repository:
 //   ANTHROPIC_API_KEY     drafting journeys and narration scripts with Claude
-//   ELEVENLABS_API_KEY    recording narration, and making pictures and clips (server/media.ts), with ElevenLabs
-// Optional: RAFEEQ_MODEL, ELEVENLABS_VOICE_ID, ELEVENLABS_MODEL.
+//   ELEVENLABS_API_KEY    making pictures and clips (server/media.ts), with ElevenLabs
+// Optional: RAFEEQ_MODEL.
 // Without a key the matching feature answers from the deterministic rules, or says it is off.
 import Anthropic from '@anthropic-ai/sdk';
 import type { Initiative, Solution, Taxonomy } from '../shared/model.ts';
@@ -14,7 +14,7 @@ import type { SegmentId } from '../shared/model.ts';
 import { DRAFT_SCHEMA, journeyBrief, ruleDraft, ruleNarration, ruleScene, type JourneyDraft, type Suggestion } from '../shared/rafeeq.ts';
 
 const env = process.env;
-export const rafeeqStatus = () => ({ ai: !!env.ANTHROPIC_API_KEY, voice: !!env.ELEVENLABS_API_KEY, media: !!env.ELEVENLABS_API_KEY });
+export const rafeeqStatus = () => ({ ai: !!env.ANTHROPIC_API_KEY, media: !!env.ELEVENLABS_API_KEY });
 const MODEL = () => env.RAFEEQ_MODEL || 'claude-opus-5-5';
 
 let client: Anthropic | null = null;
@@ -227,19 +227,3 @@ export async function readDocument(kind: ImportKind, name: string, type: FileKin
   }
 }
 
-// ElevenLabs has no SDK in this project; this is its documented text-to-speech endpoint.
-export const MAX_SPEECH_CHARS = 1200;
-export async function speak(text: string): Promise<Buffer> {
-  const voice = env.ELEVENLABS_VOICE_ID || 'Rc3j8GOnxxctmITD7VzY';
-  const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice)}?output_format=mp3_44100_64`, {
-    method: 'POST',
-    headers: { 'xi-api-key': env.ELEVENLABS_API_KEY!, 'content-type': 'application/json', accept: 'audio/mpeg' },
-    body: JSON.stringify({ text, model_id: env.ELEVENLABS_MODEL || 'eleven_multilingual_v2' }),
-    signal: AbortSignal.timeout(90_000)
-  });
-  if (!res.ok) {
-    console.error('rafeeq voice:', res.status, (await res.text()).slice(0, 300));
-    throw Object.assign(new Error('voice'), { code: res.status === 401 || res.status === 403 ? 'voice_key_rejected' : res.status === 429 ? 'voice_busy' : 'voice_unavailable' });
-  }
-  return Buffer.from(await res.arrayBuffer());
-}

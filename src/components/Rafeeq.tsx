@@ -1,7 +1,7 @@
 // Rafeeq, the optional assistant. Three parts:
 //   RafeeqRobot      the movable robot on every screen, with what needs attention and why
 //   DraftJourney     drafts a journey for a role (Claude when switched on, the studio's rules when not)
-//   NarrationTools   writes a narration script and records it (ElevenLabs when switched on)
+//   NarrationTools   writes a narration script
 //   MediaMaker       makes a cover picture or short clip from a described scene, inside the builder
 // Rafeeq only proposes. Every suggestion shows where it came from and what it assumed, and
 // nothing changes until the person accepts it. The studio works the same with Rafeeq off.
@@ -129,16 +129,15 @@ export function DraftJourney({ init, update, startRole, onClose }: { init: Initi
   );
 }
 
-// ---------- Narration: script and recording ----------
-export function NarrationTools({ initiativeId, journeyId, milestoneId, script, hasAudio, onScript, onAudio }: {
-  initiativeId: string; journeyId: string; milestoneId: string | null; script: string; hasAudio: boolean; onScript: (v: string) => void; onAudio: (key: string) => void;
+// ---------- Narration script ----------
+export function NarrationTools({ initiativeId, journeyId, milestoneId, script: _script, onScript }: {
+  initiativeId: string; journeyId: string; milestoneId: string | null; script: string; onScript: (v: string) => void;
 }) {
-  const { status, save } = useApp();
-  const [busy, setBusy] = useState<'' | 'script' | 'voice'>('');
+  const { save } = useApp();
+  const [busy, setBusy] = useState<'' | 'script'>('');
   const [error, setError] = useState('');
   const [s, setS] = useState<Answer<string> | null>(null);
   const [text, setText] = useState('');
-  const voice = !!status?.rafeeq.voice;
   const unsaved = save.kind === 'saving';
   const write = async () => {
     setBusy('script'); setError(''); setS(null);
@@ -146,27 +145,17 @@ export function NarrationTools({ initiativeId, journeyId, milestoneId, script, h
     catch (e) { setError(errorMessage(e)); }
     setBusy('');
   };
-  const record = async () => {
-    setBusy('voice'); setError('');
-    try { onAudio((await api.rafeeq<{ key: string }>('voice', { text: script.trim() })).key); }
-    catch (e) { setError(errorMessage(e)); }
-    setBusy('');
-  };
-  const why = !voice ? 'Voice recording is off: no ElevenLabs key is set on the server.' : !script.trim() ? 'Write a script first.' : script.length > 1200 ? 'The script is over 1,200 characters.' : undefined;
   return (
     <div className="sg narr">
       <div className="row">
         <button className="btn btn-outline btn-sm" type="button" onClick={write} disabled={!!busy || unsaved} title={unsaved ? 'Wait until the changes are saved' : undefined}><Icon name="sparkle" /> Write script with Rafeeq</button>
-        <button className="btn btn-outline btn-sm" type="button" onClick={record} disabled={!!busy || !!why} aria-describedby={why ? 'narr-why' : undefined}><Icon name="volume" /> {hasAudio ? 'Record again' : 'Record voice'}</button>
       </div>
-      {why && <p className="caption faint" id="narr-why">{why}</p>}
       {busy === 'script' && <Working label="Rafeeq is writing the script." />}
-      {busy === 'voice' && <Working label="Recording the narration. This takes a few seconds." />}
       {error && <div className="alert error" role="alert"><Icon name="error" /><div>{error}</div></div>}
       {s && (
         <div className="sg-card">
           <Provenance s={s} />
-          <Text label="Suggested script" multiline rows={5} value={text} onChange={setText} hint="Edit it here, then accept. Accepting replaces the current script and removes its recording." />
+          <Text label="Suggested script" multiline rows={5} value={text} onChange={setText} hint="Edit it here, then accept. Accepting replaces the current script." />
           <div className="row">
             <button className="btn btn-primary btn-sm" type="button" disabled={!text.trim()} onClick={() => { onScript(text.trim()); setS(null); }}><Icon name="check" /> Accept</button>
             <button className="btn btn-ghost btn-sm" type="button" onClick={() => setS(null)}>Dismiss</button>
@@ -322,7 +311,7 @@ export function RafeeqRobot() {
   const attention = obs.filter(o => o.tone !== 'ok').length;
   // The learner preview and the printable document show the design, not the designer's tools.
   if (loading || /\/preview$|\/document$/.test(pathname)) return null;
-  const ai = !!status?.rafeeq.ai, voice = !!status?.rafeeq.voice;
+  const ai = !!status?.rafeeq.ai;
   const left = pos.x < -(window.innerWidth / 2 - 48), top = pos.y < -(window.innerHeight / 2 - 48);
   const onKey = (e: React.KeyboardEvent) => {
     const d = { ArrowLeft: [-32, 0], ArrowRight: [32, 0], ArrowUp: [0, -32], ArrowDown: [0, 32] }[e.key];
@@ -346,10 +335,9 @@ export function RafeeqRobot() {
               <div className="rafeeq-body">
                 <div className="row">
                   <span className={ai ? 'tag' : 'tag neutral'}><Icon name={ai ? 'check' : 'circle'} /> AI drafting {ai ? 'on' : 'off'}</span>
-                  <span className={voice ? 'tag' : 'tag neutral'}><Icon name={voice ? 'check' : 'circle'} /> Voice {voice ? 'on' : 'off'}</span>
                   <span className={status?.rafeeq.media ? 'tag' : 'tag neutral'}><Icon name={status?.rafeeq.media ? 'check' : 'circle'} /> Pictures and clips {status?.rafeeq.media ? 'on' : 'off'}</span>
                 </div>
-                {(!ai || !voice) && <p className="caption faint">{!ai && 'With AI drafting off, my suggestions come from the studio\'s rules. '}{!voice && 'With voice off, narration scripts can be written but not recorded. '}An administrator switches these on with keys set on the server.</p>}
+                {!ai && <p className="caption faint">With AI drafting off, my suggestions come from the studio's rules. An administrator switches it on with a key set on the server.</p>}
                 {row ? (
                   <>
                     <h3>{attention ? `${attention} thing${attention === 1 ? '' : 's'} to look at` : 'All clear'} <span className="faint">· {row.data.name}</span></h3>

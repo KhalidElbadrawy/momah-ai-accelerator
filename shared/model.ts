@@ -246,8 +246,8 @@ export interface JourneyNode extends Reviewable {
 }
 export interface JourneyModule { id: Id; title: string; objectiveIds: Id[]; mandatory: boolean; nodeIds: Id[] }
 // cover: a picture from the media library, or one Rafeeq generated ("media:<id>").
-// narration: the script read to the learner when the milestone opens; audio is its recording.
-export interface Milestone { id: Id; title: string; outcome: string; modules: JourneyModule[]; cover?: string; narration?: string; audio?: string }
+// narration: the script read to the learner when the milestone opens.
+export interface Milestone { id: Id; title: string; outcome: string; modules: JourneyModule[]; cover?: string; narration?: string }
 export type EdgeCondition =
   | { type: 'completed' }
   | { type: 'passed' }
@@ -271,7 +271,6 @@ export interface Journey {
   status: JourneyStatus;
   cover?: string;
   welcome?: string;
-  welcomeAudio?: string;
   milestones: Milestone[];
   nodes: JourneyNode[];
   edges: Edge[];

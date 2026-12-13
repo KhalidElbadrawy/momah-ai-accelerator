@@ -1,4 +1,4 @@
-// The media library: pictures, narration and a short film that ship with the application.
+// The media library: pictures and a short film that ship with the application.
 // They were generated for this tool and are illustrative. A key such as "apply" names a library
 // item; "media:<id>" names something uploaded or generated and stored by the server (an id
 // starting with v is a clip).
@@ -6,7 +6,6 @@ import type { Modality } from '../shared/model.ts';
 
 const pick = (found: Record<string, unknown>) => Object.fromEntries(Object.entries(found).map(([p, url]) => [p.split('/').pop()!.replace(/\.\w+$/, ''), url as string]));
 const images = pick(import.meta.glob('./assets/media/*.webp', { eager: true, query: '?url', import: 'default' }));
-const audio = pick(import.meta.glob('./assets/media/*.mp3', { eager: true, query: '?url', import: 'default' }));
 const video = pick(import.meta.glob('./assets/media/*.mp4', { eager: true, query: '?url', import: 'default' }));
 
 export const COVERS: { key: string; label: string }[] = [
@@ -25,7 +24,6 @@ const MODALITY_COVER: Record<Modality, string> = {
 
 const stored = (key: string) => key.startsWith('media:') ? `/api/media/${key.slice(6)}` : null;
 export const imageUrl = (key: string | undefined | null): string | null => !key ? null : stored(key) ?? images[key] ?? null;
-export const audioUrl = (key: string | undefined | null): string | null => !key ? null : stored(key) ?? audio[key] ?? null;
 export const modalityCover = (m: Modality | undefined): string => images[MODALITY_COVER[m ?? 'elearning']];
 export const rafeeqImage = images['rafeeq'];
 export const pathFilm = { src: video['path'], poster: images['path-poster'] };

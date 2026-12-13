@@ -119,8 +119,6 @@ textarea.input { resize: vertical; min-height: 80px; line-height: 22px; }
 @media (hover: hover) and (pointer: fine) { .lane:hover .lane-head img { transform: scale(1.06); } }
 .lane-shade { position: absolute; inset: 0; background: linear-gradient(to top, #011a19f2 8%, #011a1999 48%, #011a1933); }
 .lane-num { position: absolute; inset-block-start: var(--s-3); inset-inline-start: var(--s-3); width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font: 700 14px/1 var(--font); background: var(--momah-green); color: var(--teal-950); box-shadow: 0 0 0 4px #ffffff33; }
-.lane-voice { position: absolute; inset-block-start: var(--s-3); inset-inline-end: var(--s-3); width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: #00000059; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
-.lane-voice .icon { width: 16px; height: 16px; }
 .lane-text { position: absolute; inset-inline: var(--s-4); bottom: var(--s-3); }
 .lane-text h2 { font: 600 20px/28px var(--font); }
 .lane-text p { font-size: 13px; line-height: 18px; color: #ffffffd9; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

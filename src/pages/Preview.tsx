@@ -7,14 +7,13 @@ import { Icon, type IconName } from '../components/Icon.tsx';
 import { Ready } from '../components/Layout.tsx';
 import { Missing, useInit } from '../components/InitFrame.tsx';
 import { Cover } from '../components/Cover.tsx';
-import { AudioPlayer } from '../components/AudioPlayer.tsx';
 import { Ring } from '../components/Motion.tsx';
 import { useApp, useTaxonomy } from '../state.tsx';
 import { personaImage } from '../components/Adoption.tsx';
 import { SEGMENT_IDS, type Journey, type SegmentId } from '../../shared/model.ts';
 import { timingName, trackOf, type AdoptionModel } from '../../shared/adoption.ts';
 import { arabicCount, confirmedArabic } from '../../shared/assist.ts';
-import { audioUrl, modalityCover, pathFilm } from '../media.ts';
+import { modalityCover, pathFilm } from '../media.ts';
 import { KIND_ICON } from './Journeys.tsx';
 import { emptySim, simulate, type NodeStatus, type SimState } from '../../shared/rules/preview.ts';
 import { journeyDuration } from '../../shared/rules/graph.ts';
@@ -146,9 +145,8 @@ function Preview() {
                   </dl>
                   {journey.welcome && (
                     <div className="lp-narration">
-                      {audioUrl(journey.welcomeAudio) ? <AudioPlayer dark src={audioUrl(journey.welcomeAudio)!} label="Welcome, read aloud" /> : <span className="tag neutral"><Icon name="volume" /> Narration script, not yet recorded</span>}
+                      <span className="tag neutral"><Icon name="volume" /> Narration script</span>
                       <p>{tx('welcome', journey.welcome)}</p>
-                      <span className="caption">Narration is an illustrative, computer-generated voice.</span>
                     </div>
                   )}
                   <div className="lp-milestones">
@@ -173,7 +171,7 @@ function Preview() {
                     <div className="lp-body">
                       {ms.narration && (
                         <div className="lp-narration">
-                          {audioUrl(ms.audio) ? <AudioPlayer dark src={audioUrl(ms.audio)!} label={`${ms.title}, read aloud`} /> : <span className="tag neutral"><Icon name="volume" /> Narration script, not yet recorded</span>}
+                          <span className="tag neutral"><Icon name="volume" /> Narration script</span>
                           <p>{tx(`m:${ms.id}:narration`, ms.narration)}</p>
                         </div>
                       )}

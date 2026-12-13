@@ -12,7 +12,7 @@ export const CHANGE_KIND_NAMES: Record<ChangeKind, string> = { ...KIND_NAMES, jo
 
 interface Line { label: string; fp: string; facts: string }
 // A journey's own shape, without its items (they are listed one by one).
-const journeyShape = (j: Journey) => ({ title: j.title, audience: j.audience, outcomes: j.outcomes, welcome: j.welcome, milestones: j.milestones.map(m => ({ ...m, audio: undefined })), edges: j.edges, tracks: j.tracks, arabic: j.arabic });
+const journeyShape = (j: Journey) => ({ title: j.title, audience: j.audience, outcomes: j.outcomes, welcome: j.welcome, milestones: j.milestones, edges: j.edges, tracks: j.tracks, arabic: j.arabic });
 
 function lines(init: Initiative, tax: Taxonomy): Map<string, Line> {
   const role = (id: string) => init.roles.find(r => r.id === id)?.name || 'A role';

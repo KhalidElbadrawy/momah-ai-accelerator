@@ -18,10 +18,9 @@ import { Crumbs, FlowFoot, InitTabs, Missing, useInit } from '../components/Init
 import { Check, ConfirmDelete, Drawer, Multi, Num, Select, Text } from '../components/Form.tsx';
 import { useApp, useTaxonomy } from '../state.tsx';
 import { newId } from '../view.ts';
-import { COVERS, audioUrl, imageUrl, isClip, modalityCover } from '../media.ts';
+import { COVERS, imageUrl, isClip, modalityCover } from '../media.ts';
 import { Cover } from '../components/Cover.tsx';
 import { api, errorMessage } from '../api.ts';
-import { AudioPlayer } from '../components/AudioPlayer.tsx';
 import type { Activity, Edge, Initiative, Journey, JourneyNode, LevelId, Milestone, NodeKind, Taxonomy } from '../../shared/model.ts';
 import { DAP_MODALITIES } from '../../shared/model.ts';
 import { dapBlocked, journeyDuration, journeyNodeOrder, validateJourney, type GraphFinding } from '../../shared/rules/graph.ts';
@@ -271,7 +270,6 @@ function Builder() {
               {imageUrl(ms.cover) ? <Cover k={ms.cover} lazy /> : <div className="lane-nocover" />}
               <div className="lane-shade" />
               <span className="lane-num" aria-hidden="true">{mi + 1}</span>
-              {ms.narration && <span className="lane-voice" title="Has narration"><Icon name="volume" /><span className="sr-only">Has narration</span></span>}
               <div className="lane-text"><h2>{ms.title}</h2><p>{ms.outcome || 'No outcome written yet.'}</p></div>
               <button className="lane-edit" type="button" onClick={() => setSel({ type: 'milestone', id: ms.id })}><Icon name="edit" /> <span>Edit milestone</span></button>
             </header>
@@ -326,10 +324,9 @@ function Builder() {
         <Text label="Language" value={journey.language} onChange={v => change(j => { j.language = v; })} />
         <Select label="Status" value={journey.status === 'approved' ? 'inReview' : journey.status} onChange={v => change(j => { j.status = v; })} options={[['draft', 'Draft'], ['inReview', 'In review']]} hint="Approval is given in the design review, not here." />
         <CoverPicker label="Cover picture" value={journey.cover} onChange={v => change(j => { j.cover = v; })} initiativeId={init.id} journeyId={journey.id} milestoneId={null} />
-        <Text label="Welcome narration" multiline rows={5} value={journey.welcome ?? ''} onChange={v => change(j => { j.welcome = v; if (j.welcomeAudio) j.welcomeAudio = undefined; })} hint="Read to the learner when the journey opens. Changing the script removes its recording." />
-        {audioUrl(journey.welcomeAudio) && <AudioPlayer src={audioUrl(journey.welcomeAudio)!} label="Welcome narration recording" />}
-        <NarrationTools initiativeId={init.id} journeyId={journey.id} milestoneId={null} script={journey.welcome ?? ''} hasAudio={!!journey.welcomeAudio}
-          onScript={v => change(j => { j.welcome = v; j.welcomeAudio = undefined; })} onAudio={k => change(j => { j.welcomeAudio = k; })} />
+        <Text label="Welcome narration" multiline rows={5} value={journey.welcome ?? ''} onChange={v => change(j => { j.welcome = v; })} hint="Read to the learner when the journey opens. Changing the script removes its recording." />
+        <NarrationTools initiativeId={init.id} journeyId={journey.id} milestoneId={null} script={journey.welcome ?? ''}
+          onScript={v => change(j => { j.welcome = v; })} />
         <ConfirmDelete label="Delete journey" what="The journey and its links are removed. Activities stay in the catalogue."
           onConfirm={() => update(dr => { dr.journeys = dr.journeys.filter(x => x.id !== journey.id); })} />
       </Drawer>
@@ -452,10 +449,9 @@ function MilestoneEditor({ ms, journey, initiativeId, change, onDelete }: { ms: 
         <button className="btn btn-outline btn-sm" type="button" disabled={i === journey.milestones.length - 1} onClick={() => shift(1)}>Move later <Icon name="arrow" flip /></button>
       </div>
       <CoverPicker label="Cover picture" value={ms.cover} onChange={v => set(m => { m.cover = v; })} initiativeId={initiativeId} journeyId={journey.id} milestoneId={ms.id} />
-      <Text label="Narration script" multiline rows={4} value={ms.narration ?? ''} onChange={v => set(m => { m.narration = v; m.audio = undefined; })} hint="Read to the learner when the milestone opens. Changing the script removes its recording; Rafeeq can record it again." />
-      {audioUrl(ms.audio) && <AudioPlayer src={audioUrl(ms.audio)!} label="Narration recording" />}
-      <NarrationTools initiativeId={initiativeId} journeyId={journey.id} milestoneId={ms.id} script={ms.narration ?? ''} hasAudio={!!ms.audio}
-        onScript={v => set(m => { m.narration = v; m.audio = undefined; })} onAudio={k => set(m => { m.audio = k; })} />
+      <Text label="Narration script" multiline rows={4} value={ms.narration ?? ''} onChange={v => set(m => { m.narration = v; })} hint="Read to the learner when the milestone opens. Changing the script removes its recording; Rafeeq can record it again." />
+      <NarrationTools initiativeId={initiativeId} journeyId={journey.id} milestoneId={ms.id} script={ms.narration ?? ''}
+        onScript={v => set(m => { m.narration = v; })} />
       <ConfirmDelete label="Delete milestone" what={count ? `This also removes its ${count} item${count === 1 ? '' : 's'} from the journey. The activities stay in the catalogue.` : 'The milestone has no items.'} onConfirm={onDelete} />
     </>
   );

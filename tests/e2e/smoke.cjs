@@ -302,8 +302,7 @@ const unfold = async (page, sel) => { const b = page.locator(sel).first(); await
     ok(/\/journeys\/j/.test(page.url()), 'accepting a draft opens it in the builder');
     ok(await page.getByText('Journey checks pass').isVisible() || await page.getByText(/rubric|threshold/i).first().isVisible(), 'the accepted draft is checked like any journey');
     await page.getByRole('button', { name: /Journey settings/ }).click();
-    ok(await page.getByRole('button', { name: /Record voice|Record again/ }).isDisabled(), 'voice recording is unavailable without a key');
-    ok(await page.getByText(/Voice recording is off/).isVisible(), 'and says why');
+    ok(await page.getByRole('button', { name: /Record voice|Record again/ }).count() === 0, 'voice recording is not offered');
     // Pictures and clips are made here in the builder. Without a key the buttons say why they are off.
     ok(await page.getByRole('button', { name: 'Make picture' }).isDisabled() && await page.getByRole('button', { name: 'Make 5-second clip' }).isDisabled(), 'making a picture or clip is unavailable without a key');
     ok(await page.getByText(/Making pictures and clips is off/).isVisible(), 'and says why, and that uploading still works');
