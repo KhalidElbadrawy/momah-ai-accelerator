@@ -89,7 +89,7 @@ function JourneyList() {
                   </dl>
                   <div className="row">
                     {crit ? <span className="tag warn"><Icon name="warn" /> {crit} problem{crit === 1 ? '' : 's'} to fix</span> : <span className="tag"><Icon name="check" /> Checks pass</span>}
-                    {blocked > 0 && <span className="tag warn"><Icon name="lock" /> {blocked} DAP-blocked</span>}
+                    {blocked > 0 && <span className="tag warn"><Icon name="lock" /> {blocked} blocked by guidance</span>}
                   </div>
                   <div className="row jc-actions">
                     <Link className="btn btn-primary" to={`/i/${init.id}/journeys/${j.id}`}>Open builder <Icon name="arrow" flip /></Link>
@@ -466,7 +466,7 @@ function Builder() {
               <Icon name={critical.length ? 'warn' : 'check'} />
               <span className="jb-seg-text">
                 <b id="checks-h">{critical.length ? `${critical.length} problem${critical.length === 1 ? '' : 's'} to fix before approval` : 'Journey checks pass'}</b>
-                <small>{critical.length ? 'Open to see each one.' : short.length ? 'Structure and links only. Coverage is short.' : 'No loops or broken links, every item reachable, every assessment has a rubric.'}</small>
+                <small>{critical.length ? 'Open to see each one.' : short.length ? 'Structure and links only. Coverage is short.' : 'No loops or broken links, every item reachable, no mandatory item waits on an optional one, every assessment has a rubric.'}</small>
                 {openCover > 0 && <span className="tag warn"><Icon name="flag" /> {openCover} high-severity change{openCover === 1 ? '' : 's'} not practised</span>}
               </span>
               <Icon name="chevron" />
@@ -502,7 +502,7 @@ function Builder() {
           <section className={`checks ${critical.length ? 'bad' : 'good'}`} id="jb-panel-checks" aria-labelledby="checks-h">
             {findings.length > 0
               ? <ul>{findings.map((f, i) => <li key={i}><Finding f={f} onOpen={id => setSel({ type: 'node', id })} /></li>)}</ul>
-              : <p className="body-sm muted checks-none"><Icon name="check" /> No loops, no broken links, every mandatory item can be reached, every assessment has a rubric. These checks look at structure, not at capability coverage.</p>}
+              : <p className="body-sm muted checks-none"><Icon name="check" /> No loops, no broken links, every mandatory item can be reached, no mandatory item waits on an optional one, every assessment has a rubric. These checks look at structure, not at capability coverage.</p>}
             <ChangeCover init={init} journey={journey} cover={cover} change={fn => change(j => fn(j))} onOpen={id => setSel({ type: 'node', id })} onAdd={addPractice} />
           </section>
         )}
@@ -691,7 +691,7 @@ function NodeCard({ node, init, journey, compact, flagged, selected, rel, dropBe
             {compact ? (
               (blocked || branch || node.assessment || (flagged && !blocked) || answers.length > 0) && (
                 <span className="node-marks">
-                  {blocked && <span className="mark warn" title={`Blocked by DAP. ${blocked.reason} ${fallback ? `Alternative: ${fallback.title}.` : 'No alternative set.'}`}><Icon name="lock" /> Blocked</span>}
+                  {blocked && <span className="mark warn" title={`Blocked: on-screen guidance is not ready. ${blocked.reason} ${fallback ? `Alternative: ${fallback.title}.` : 'No alternative set.'}`}><Icon name="lock" /> Blocked</span>}
                   {flagged && !blocked && <span className="mark warn"><Icon name="warn" /> Fix</span>}
                   {node.assessment && <span className="mark" title="Has a rubric"><Icon name="target" /><span className="sr-only">Rubric</span></span>}
                   {branch && <span className="mark" title="Fast track"><Icon name="branch" /><span className="sr-only">Fast track</span></span>}
@@ -708,7 +708,7 @@ function NodeCard({ node, init, journey, compact, flagged, selected, rel, dropBe
                   {answers.length > 0 && <span className="tag neutral" title={answers.map(x => x.description).join(' · ')}><Icon name="flag" /> Answers a high-severity change</span>}
                 </span>
                 {blocked && (
-                  <span className="node-blocked"><Icon name="lock" /><span><b>Blocked by DAP.</b> {blocked.reason} {fallback ? <>Alternative: <b>{fallback.title}</b>.</> : <b>No alternative set.</b>}</span></span>
+                  <span className="node-blocked"><Icon name="lock" /><span><b>Blocked: on-screen guidance is not ready.</b> {blocked.reason} {fallback ? <>Alternative: <b>{fallback.title}</b>.</> : <b>No alternative set.</b>}</span></span>
                 )}
                 {after.length > 0 && <span className="node-after">Opens after: {after.join(', ')}</span>}
               </>
@@ -864,7 +864,7 @@ function NodeEditor({ node, journey, init, change, onDelete, taxonomy }: { node:
           <Select label="Add a link from" value={from} onChange={setFrom} options={[['', 'Choose an item'], ...others.map(n => [n.id, n.title] as const)]} />
           <Select label="Condition" value={cond} onChange={setCond} options={[['completed', 'After it is completed'], ['passed', 'After it is passed'], ['fast', 'Fast track (branch)']]} />
         </div>
-        {cond === 'fast' && <Select label="Fast track when prior proficiency meets the target in" value={domain} onChange={setDomain} options={taxonomy.domains.filter(x => !x.retired).map(x => [x.id, x.name] as const)} hint="A fast track opens this item early. Optional items in between become skippable; mandatory items and assessments are always kept." />}
+        {cond === 'fast' && <Select label="Fast track when prior proficiency meets the target in" value={domain} onChange={setDomain} options={taxonomy.domains.filter(x => !x.retired).map(x => [x.id, x.name] as const)} hint="A fast track opens this item early. Optional items between here and the start of the branch can be skipped; mandatory items and assessments are always kept, and a mandatory item must not wait on an optional one." />}
         <button className="btn btn-outline btn-sm" type="button" disabled={!from} onClick={addLink} style={{ justifySelf: 'start' }}><Icon name="plus" /> Add link</button>
       </section>
 
@@ -882,13 +882,13 @@ function NodeEditor({ node, journey, init, change, onDelete, taxonomy }: { node:
 
       {(node.dapCoverageId || (a && DAP_MODALITIES.includes(a.type))) && (
       <section className="editor-section">
-        <h3 className="label">On-screen guidance (DAP)</h3>
-        <Select label="Needs a DAP overlay on" value={node.dapCoverageId ?? ''} onChange={v => set(n => { n.dapCoverageId = v || null; if (!v) n.fallbackNodeId = null; })}
+        <h3 className="label">On-screen guidance</h3>
+        <Select label="Needs on-screen guidance on" value={node.dapCoverageId ?? ''} onChange={v => set(n => { n.dapCoverageId = v || null; if (!v) n.fallbackNodeId = null; })}
           options={[['', 'No DAP dependency'], ...init.dap.map(c => [c.id, init.tasks.find(t => t.id === c.taskId)?.name ?? c.taskId] as const)]}
           hint="Guided walkthroughs and in-workflow practice depend on an overlay being validated for the exact task." />
         {node.dapCoverageId && (
           <>
-            <div className={`alert ${blocked ? 'warn' : 'ok'}`} role="status"><Icon name={blocked ? 'lock' : 'check'} /><div><b>{blocked ? 'Not delivery-ready' : 'Delivery-ready'}</b>{blocked ? blocked.reason : 'The overlay is validated for this task, with launch address and access approved.'} <Link to={`/i/${init.id}/dap`}>Open the DAP register</Link></div></div>
+            <div className={`alert ${blocked ? 'warn' : 'ok'}`} role="status"><Icon name={blocked ? 'lock' : 'check'} /><div><b>{blocked ? 'Not delivery-ready' : 'Delivery-ready'}</b>{blocked ? blocked.reason : 'The overlay is validated for this task, with launch address and access approved.'} <Link to={`/i/${init.id}/dap`}>Open the guidance register</Link></div></div>
             <Select label="Alternative shown to the learner while blocked" value={node.fallbackNodeId ?? ''} onChange={v => set(n => { n.fallbackNodeId = v || null; })} options={[['', 'No alternative'], ...others.filter(n => !n.dapCoverageId).map(n => [n.id, n.title] as const)]}
               error={blocked && !node.fallbackNodeId ? 'A blocked item needs an alternative.' : undefined} />
           </>

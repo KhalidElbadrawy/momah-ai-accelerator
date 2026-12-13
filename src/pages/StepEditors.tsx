@@ -639,7 +639,7 @@ export function StepEditor({ n, init, view, update, status }: { n: number; init:
         card={x => {
           const dapMode = DAP_MODALITIES.includes(x.modality), r = dapMode ? dapReadiness(init.dap.find(d => d.id === x.dapCoverageId)) : null;
           return { title: `${MODALITY_NAMES[x.modality]}${x.fallbackModality ? `, with ${MODALITY_NAMES[x.fallbackModality]} as the alternative` : ''}`, sub: name(objOpts, x.objectiveId),
-            tags: <>{r && (r.deliveryReady ? <span className="tag"><Icon name="check" /> DAP delivery-ready</span> : <span className="tag warn"><Icon name="lock" /> DAP not ready</span>)}{dapMode && !x.fallbackModality && <span className="tag warn"><Icon name="warn" /> No alternative</span>}{!x.assessment.trim() && <span className="tag neutral">No assessment</span>}</> };
+            tags: <>{r && (r.deliveryReady ? <span className="tag"><Icon name="check" /> Guidance delivery-ready</span> : <span className="tag warn"><Icon name="lock" /> Guidance not ready</span>)}{dapMode && !x.fallbackModality && <span className="tag warn"><Icon name="warn" /> No alternative</span>}{!x.assessment.trim() && <span className="tag neutral">No assessment</span>}</> };
         }}
         form={(x, set) => {
           const obj = init.objectives.find(o => o.id === x.objectiveId);
@@ -655,11 +655,11 @@ export function StepEditor({ n, init, view, update, status }: { n: number; init:
             })} />
             {dapMode && (
               <div className="editor-section">
-                <h3 className="label">DAP dependency</h3>
+                <h3 className="label">On-screen guidance</h3>
                 <p className="body-sm muted">This mode runs inside the live workflow, so it needs a Digital Adoption Platform overlay validated for the exact task: {name(taskOpts, obj?.taskId ?? null)}.</p>
                 {records.length === 0
-                  ? <div className="alert warn" role="status"><Icon name="warn" /><div><b>No DAP coverage record for this task</b>Add one in the <Link to={`/i/${init.id}/dap`}>DAP register</Link>. Until then this mode is a proposal only.</div></div>
-                  : <Select label="DAP coverage record" value={x.dapCoverageId ?? ''} options={[NONE, ...records.map(d => [d.id, `${name(taskOpts, d.taskId)}${d.product ? ` · ${d.product}` : ''}`] as Opt)]} onChange={v => set(i => { i.dapCoverageId = v || null; })} />}
+                  ? <div className="alert warn" role="status"><Icon name="warn" /><div><b>No guidance record for this task</b>Add one in the <Link to={`/i/${init.id}/dap`}>on-screen guidance register</Link>. Until then this mode is a proposal only.</div></div>
+                  : <Select label="Guidance record" value={x.dapCoverageId ?? ''} options={[NONE, ...records.map(d => [d.id, `${name(taskOpts, d.taskId)}${d.product ? ` · ${d.product}` : ''}`] as Opt)]} onChange={v => set(i => { i.dapCoverageId = v || null; })} />}
                 {x.dapCoverageId && <div className={`alert ${r.deliveryReady ? 'ok' : 'warn'}`} role="status"><Icon name={r.deliveryReady ? 'check' : 'lock'} /><div><b>{r.deliveryReady ? 'Delivery-ready' : 'Not delivery-ready'}</b>{r.reason}</div></div>}
                 <Select label="Alternative while it is not ready" hint="Required. Learners get this instead until the overlay is validated." value={x.fallbackModality ?? ''} options={[NONE, ...modalityOpts.filter(m => !DAP_MODALITIES.includes(m[0] as Modality))]} onChange={v => set(i => { i.fallbackModality = (v || null) as Modality | null; })} error={x.fallbackModality ? undefined : 'Choose an alternative.'} />
               </div>

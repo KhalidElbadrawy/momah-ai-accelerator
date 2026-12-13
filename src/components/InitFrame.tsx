@@ -49,7 +49,7 @@ function TaxonomyNotice({ view }: { view: InitiativeView }) {
     <div className="alert warn tax-notice" role="status">
       <Icon name="warn" />
       <div>
-        <b>Needs review: the capability taxonomy changed</b>
+        <b>Needs review: the capability framework changed</b>
         This initiative was built with version {init.taxonomyVersion}. Version {taxonomy.version} is current. Nothing here has changed; decide whether to move it.
         {changes.length > 0 && <details><summary>What changed ({changes.length})</summary><ul>{changes.map((c, i) => <li key={i}>{c}</li>)}</ul></details>}
         <div className="row">

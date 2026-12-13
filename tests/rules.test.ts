@@ -339,7 +339,7 @@ describe('handoff package', () => {
     const c = packageCaveats(init, TWO_ROLE_SOLUTION);
     expect(c.some(x => x.startsWith('Synthetic'))).toBe(true);
     expect(c.some(x => x.startsWith('Draft'))).toBe(true);
-    expect(c.some(x => x.includes('DAP overlay'))).toBe(true);
+    expect(c.some(x => x.includes('on-screen guidance'))).toBe(true);
   });
   it('drops the draft caveat once the design is approved', () => {
     const init = twoRoleDesign();

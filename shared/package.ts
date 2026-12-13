@@ -32,7 +32,7 @@ export function packageCaveats(init: Initiative, solution: Solution | undefined,
   const review = needsReview(init).length;
   if (review) out.push(`${review} item${review === 1 ? ' needs' : 's need'} review after an earlier decision changed.`);
   const blocked = init.journeys.flatMap(j => j.nodes.filter(n => dapBlocked(n, init.dap)));
-  if (blocked.length) out.push(`${blocked.length} journey item${blocked.length === 1 ? ' depends' : 's depend'} on a DAP overlay that is not delivery-ready; the alternative is delivered instead.`);
+  if (blocked.length) out.push(`${blocked.length} journey item${blocked.length === 1 ? ' depends' : 's depend'} on on-screen guidance that is not delivery-ready; the alternative is delivered instead.`);
   for (const d of init.decisions.filter(x => x.kind === 'exception')) out.push(`Recorded exception: ${d.note}`);
   return out;
 }
