@@ -7,5 +7,5 @@ export default defineConfig({
   server: { proxy: { '/api': 'http://localhost:3000' } },
   // No file is inlined as a data address, so the content security policy can allow this site only.
   build: { outDir: 'dist', sourcemap: false, assetsInlineLimit: 0 },
-  test: { include: ['tests/**/*.test.ts'], environment: 'node', fileParallelism: false }
+  test: { include: ['tests/**/*.test.ts'], setupFiles: ['tests/setup.ts'], environment: 'node', fileParallelism: false }
 });
