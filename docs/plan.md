@@ -361,3 +361,26 @@ The panel has no box for typing a question. "Ask about this design" would be a n
 ## Left alone
 
 "Suggests, never decides" and "Why I say this" on every point, the AI on or off tag and working with AI off, hiding Rafeeq in the learner preview and the design document, and the draggable robot with its keyboard alternative and "Put it back".
+
+# Initiative summary
+
+The right content, but it repeats itself and almost nothing on it can be clicked.
+
+## Remaining
+
+| # | Change | Why |
+|---|--------|-----|
+| U1 | Remove the repeated progress | Progress appears three times: the group bar, six large group cards that say the same thing, and the "Where this stands" bar. Drop the six cards, or keep them and drop the other two. |
+| U2 | Make everything that names a place a link | The page has only six controls. The five number tiles, the group cards, the blockers and the "Needs review" item are plain text. |
+| U3 | Move "Summary for leadership" up and format it | The most useful thing to show a sponsor is at the bottom, below a full screen of progress. It is seven plain paragraphs whose lead words ("Purpose.", "What changes.") are not bold. |
+| U4 | Say when the leadership summary is out of date | It says "If the design has changed, draft it again", but the studio knows whether the design changed after the summary was drafted. Show it when it has. |
+| U5 | Sort the side column properly | "Blockers" lists an item needing review, repeated in the "Needs review" card below. The two things that block completion (the unaddressed barriers and the missing readiness evidence) sit under "Next action" instead. |
+| U6 | Show the facts about the initiative, and explain "Version 22" | There is no owner, start date or last-changed date. "Version 22" is the number of saves, which reads as 22 designs. Show "Last changed: today, 14:05" and keep the version in a tooltip. |
+
+## Order
+
+U2 first: small, and it makes the page useful straight away. U1 and U3 together change how the page looks.
+
+## Left alone
+
+"Continue: …" as the main button, "Start a new design from this one", the "Confirmed by a person" tag and the line saying how the summary was drafted, Edit, Draft it again, Download and Remove on the summary, and the closing sentence that the design does not report that anyone is ready.
