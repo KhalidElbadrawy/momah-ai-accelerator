@@ -1,8 +1,9 @@
 // Delivery standards on screen: one standard shown read-only, and the editor used in Settings.
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from './Icon.tsx';
 import { Check, Text } from './Form.tsx';
+import { SaveBar } from './GuideParts.tsx';
 import { useApp } from '../state.tsx';
 import { MODALITIES, SEGMENT_IDS } from '../../shared/model.ts';
 import { MODALITY_NAMES } from '../../shared/names.ts';
@@ -29,7 +30,7 @@ export function StandardsStatus({ rec }: { rec: Pick<StandardsRecord, 'version' 
 
 const tidy = (s: Standard): Standard => Object.fromEntries(STANDARD_PARTS.map(p => [p, s[p].map(l => l.trim()).filter(Boolean)])) as Standard;
 
-export function StandardsSettings() {
+export function StandardsSettings({ onPending }: { onPending?: (n: number) => void }) {
   const { standards, saveStandards, adoption } = useApp();
   const [modes, setModes] = useState(standards.modes);
   const [tracks, setTracks] = useState(standards.tracks);
@@ -40,7 +41,16 @@ export function StandardsSettings() {
     tracks: Object.fromEntries(SEGMENT_IDS.map(s => [s, tidy(tracks[s])])) as StandardsRecord['tracks'],
     confirmed
   }), [modes, tracks, confirmed]);
-  const dirty = JSON.stringify(next) !== JSON.stringify({ modes: standards.modes, tracks: standards.tracks, confirmed: standards.confirmed });
+  const changes = useMemo(() => {
+    const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+    return [
+      ...MODALITIES.filter(m => !same(next.modes[m], standards.modes[m])).map(m => `The standard for ${MODALITY_NAMES[m]} changed.`),
+      ...SEGMENT_IDS.filter(s => !same(next.tracks[s], standards.tracks[s])).map(s => `The standard for ${adoption.personas[s].name} support changed.`),
+      ...(next.confirmed !== standards.confirmed ? [next.confirmed ? 'Marked as confirmed by the ministry.' : 'No longer marked as confirmed by the ministry.'] : [])
+    ];
+  }, [next, standards, adoption]);
+  const dirty = changes.length > 0;
+  useEffect(() => { onPending?.(changes.length); }, [changes.length, onPending]);
   const problem = dirty ? standardsProblem({ ...standards, ...next }) : null;
   const save = async () => { if (await saveStandards(next)) { setModes(next.modes); setTracks(next.tracks); setSaid(`Delivery standards saved as version ${standards.version + 1}.`); } };
   const discard = () => { setModes(standards.modes); setTracks(standards.tracks); setConfirmed(standards.confirmed); setSaid('Changes discarded.'); };
@@ -54,10 +64,11 @@ export function StandardsSettings() {
     </details>
   );
   return (
-    <section className="card stack" aria-labelledby="std-h" id="standards">
+    <div id="standards" className="settings-tab">
+    <section className="card stack" aria-labelledby="std-h">
       <div>
         <h2 className="heading-sm" id="std-h">Delivery standards</h2>
-        <p className="body-sm muted">How each learning mode and each persona's support must be developed, implemented and accepted. One set for the whole ministry. A handoff package carries the standards for the modes and support tracks its design uses, with this version number. Shown on the <Link to="/foundations/standards">Foundations</Link> page.</p>
+        <p className="body-sm muted">How each learning mode and each persona's support must be developed, implemented and accepted. One set for the whole ministry. A handoff package carries the standards for the modes and support tracks its design uses, with this version number. Read by everyone in <Link to="/foundations/standards">Guides</Link>.</p>
       </div>
       <div className="row"><StandardsStatus rec={standards} /></div>
       <h3 className="label">Learning modes</h3>
@@ -65,13 +76,10 @@ export function StandardsSettings() {
       <h3 className="label">Support tracks</h3>
       {SEGMENT_IDS.map(s => editor(adoption.personas[s].name, tracks[s], v => setTracks(x => ({ ...x, [s]: v }))))}
       <Check label="The ministry has confirmed these standards" hint="Until this is ticked, every package says the standards are a starter set and not ministry policy." checked={confirmed} onChange={v => { setSaid(''); setConfirmed(v); }} />
-      {problem && <div className="alert warn" role="alert"><Icon name="warn" /><div><b>Not ready to save</b>{problem}</div></div>}
-      <div className="row">
-        <button className="btn btn-primary" type="button" disabled={!dirty || !!problem} onClick={save}><Icon name="check" /> Save delivery standards</button>
-        {dirty && <button className="btn btn-outline" type="button" onClick={discard}>Discard changes to standards</button>}
-        {!dirty && !said && <span className="body-sm faint">No unsaved changes.</span>}
-        {said && <span className="body-sm" role="status">{said}</span>}
-      </div>
     </section>
+    <SaveBar changes={changes} problem={problem} said={said} saveLabel={`Save as version ${standards.version + 1}`} onSave={save} onDiscard={discard}
+      idle="Edit a standard above, or tick the box once the ministry has confirmed the set."
+      footnote={`Saving makes version ${standards.version + 1} of the delivery standards. Packages built from then on carry that number. No note is kept, and the earlier wording is not kept.`} />
+    </div>
   );
 }

@@ -1,0 +1,121 @@
+/* Guides and Settings: scrolling tab bars, the status line, "on this page", and the save bar. */
+
+/* A tab row that shows when tabs are cut off: the edge fades and an arrow scrolls the row. */
+.tabs-scroll { position: relative; --tabs-bg: var(--bg); }
+.tabs-scroll > nav { scrollbar-width: none; }
+.tabs-scroll > nav::-webkit-scrollbar { display: none; }
+.tabs-more { position: absolute; inset-block: 0; width: 56px; display: grid; align-items: center; padding: 0; border: 0; color: var(--text-primary); cursor: pointer; z-index: 1; }
+.tabs-more .icon { width: 28px; height: 28px; padding: 5px; border-radius: 50%; background: var(--surface); border: 1px solid var(--border-input); box-shadow: var(--shadow-sm); }
+.tabs-more.end { inset-inline-end: 0; justify-items: end; background: linear-gradient(to right, transparent, var(--tabs-bg) 55%); }
+.tabs-more.start { inset-inline-start: 0; justify-items: start; background: linear-gradient(to left, transparent, var(--tabs-bg) 55%); }
+.tabs-more.start .icon { transform: scaleX(-1); }
+[dir="rtl"] .tabs-more.end { background: linear-gradient(to left, transparent, var(--tabs-bg) 55%); }
+[dir="rtl"] .tabs-more.start { background: linear-gradient(to right, transparent, var(--tabs-bg) 55%); }
+[dir="rtl"] .tabs-more.end .icon { transform: scaleX(-1); } [dir="rtl"] .tabs-more.start .icon { transform: none; }
+@media (hover: hover) and (pointer: fine) { .tabs-more:hover .icon { border-color: var(--text-tertiary); } }
+.fd-bar .tabs-scroll { --tabs-bg: #fff; }
+.settings .tabs-scroll { margin-block-end: var(--s-8); }
+.settings .tabs-scroll > .tabs { margin-block-end: 0; }
+
+/* Guide headings: title, status line, one way to edit. */
+.guide-head { align-items: start; }
+.guide-status { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-3); align-items: center; margin-block-start: var(--s-3); }
+.page-head .guide-status { max-width: none; }
+.guide-target { scroll-margin-top: 96px; }
+.guide-target:focus { outline: none; }
+.guide-target:focus-visible { outline: 2px solid var(--primary-600); outline-offset: 4px; border-radius: var(--r-sm); }
+.card.is-target { border-color: var(--primary-600); box-shadow: 0 0 0 4px #1b835418, var(--shadow-md); }
+
+/* Overview: three ideas, then two more guides. Chips open that item on its tab. */
+.fd-cards.three, .fd-cards.two { grid-template-columns: 1fr; }
+@media (min-width: 700px) { .fd-cards.two { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1000px) { .fd-cards.three { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.fd-chips li { padding: 0; border: 0; background: none; }
+.fd-chips a { display: inline-flex; align-items: center; min-height: 32px; font: 500 13px/18px var(--font); padding: var(--s-1) var(--s-3); border-radius: var(--r-full); background: var(--primary-50); border: 1px solid var(--primary-200); color: var(--primary-900); text-decoration: none; transition: background-color .15s ease-out, border-color .15s ease-out; }
+.fd-chips a::after { content: "›"; margin-inline-start: var(--s-2); color: var(--primary-700); }
+.fd-chips a:hover { background: var(--primary-100); border-color: var(--primary-600); }
+@media (pointer: coarse) { .fd-chips a { min-height: 40px; } }
+
+/* On this page. */
+.otp { font-size: 14px; line-height: 20px; }
+.otp-title { display: block; font: 600 12px/18px var(--font); letter-spacing: .06em; text-transform: uppercase; color: var(--text-tertiary); margin-block-end: var(--s-2); }
+.otp ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.otp a { display: inline-flex; align-items: center; min-height: 32px; padding: var(--s-1) var(--s-3); border-radius: var(--r-full); border: 1px solid var(--border-input); background: var(--surface); color: var(--text-primary); text-decoration: none; transition: background-color .15s ease-out, border-color .15s ease-out; }
+.otp a:hover { border-color: var(--text-tertiary); background: var(--primary-50); }
+.otp a[aria-current="location"] { border-color: var(--primary-600); background: var(--primary-50); color: var(--primary-900); font-weight: 600; }
+.otp li.sub { display: none; }
+@media (pointer: coarse) { .otp a { min-height: 40px; } }
+.otp.dark .otp-title { color: #ffffffb3; }
+.otp.dark a { background: #ffffff14; border-color: #ffffff40; color: #fff; }
+.otp.dark a:hover { background: #ffffff29; border-color: #ffffff80; }
+.otp.dark a[aria-current="location"] { background: #fff; border-color: #fff; color: var(--teal-950); }
+
+.guide-cols { display: grid; gap: var(--s-8); }
+.guide-main { min-width: 0; }
+.otp.side { padding: var(--s-4); border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); }
+@media (min-width: 1100px) {
+  .guide-cols { grid-template-columns: 232px minmax(0, 1fr); align-items: start; }
+  .otp.side { position: sticky; top: 96px; max-height: calc(100vh - 120px); overflow: auto; padding: var(--s-4) var(--s-3); }
+  .otp.side ol { flex-direction: column; flex-wrap: nowrap; gap: 2px; }
+  .otp.side li.sub { display: block; }
+  .otp.side a { display: flex; min-height: 32px; border: 0; border-radius: var(--r-sm); background: none; padding: 6px var(--s-3); border-inline-start: 2px solid transparent; }
+  .otp.side li.sub a { padding-inline-start: var(--s-6); font-size: 13px; line-height: 18px; min-height: 28px; padding-block: 5px; color: var(--text-secondary); }
+  .otp.side a:hover { background: var(--primary-50); }
+  .otp.side a[aria-current="location"] { background: var(--primary-50); border-inline-start-color: var(--primary-600); border-radius: 0 var(--r-sm) var(--r-sm) 0; color: var(--primary-900); }
+  .guide-cols .help-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .guide-cols .help-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 1280px) { .guide-cols .help-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* Adoption personas: the title matches the tab. */
+.pz-hero p.pz-sub { font: 500 clamp(20px, 2.4vw, 28px)/1.25 var(--font); color: #d9f0b0; margin-block-start: calc(-1 * var(--s-2)); }
+.pz-hero p.guide-status { font-size: 12px; line-height: 18px; margin: 0; max-width: none; }
+.pz-hero .guide-status .caption { color: #ffffffb3; }
+.pz-hero .btn-outline { background: #ffffff14; color: #fff; border-color: #ffffff59; box-shadow: none; }
+.pz-hero .btn-outline:hover { background: #ffffff29; border-color: #fff; }
+.pz-rail-tools { display: flex; align-items: center; gap: var(--s-3); }
+.pz-jump { display: inline-flex; align-items: center; gap: var(--s-1); min-height: 36px; padding: var(--s-1) var(--s-3); border-radius: var(--r-full); border: 1px solid var(--border-input); background: var(--surface); font: 500 14px/20px var(--font); color: var(--text-primary); text-decoration: none; white-space: nowrap; }
+.pz-jump .icon { width: 16px; height: 16px; }
+.pz-jump:hover { border-color: var(--text-tertiary); background: var(--primary-50); }
+.pz-rubric { scroll-margin-top: 130px; }
+.pz-foot { scroll-margin-top: 130px; }
+@media (max-width: 900px) { .pz-rail .pz-rail-tools { justify-self: start; margin-block-end: var(--s-1); } .pz-rail .pz-rail-tools .seg { margin-block-end: 0; } }
+
+/* Settings: every tab ends with the same save bar. With changes it stays at the bottom of the window. */
+.settings-tab { display: grid; gap: var(--s-6); }
+.settings-tab > * { min-width: 0; }
+.settings .save-bar { margin-block-end: 0; gap: var(--s-3); }
+.settings .save-bar.pending { position: sticky; bottom: var(--s-3); z-index: 5; padding: var(--s-4) var(--s-5); box-shadow: 0 0 0 4px #1b835418, var(--shadow-xl); }
+.save-idle { display: flex; flex-wrap: wrap; gap: var(--s-3) var(--s-6); align-items: center; justify-content: space-between; }
+.settings .save-idle h2 + p { margin-block: var(--s-1) 0; }
+.save-said { display: inline-flex; align-items: center; gap: var(--s-2); color: var(--primary-700); font-weight: 500; }
+.save-said .icon { width: 18px; height: 18px; }
+.save-what { display: grid; gap: var(--s-2); }
+.save-what .change-list { max-height: 72px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+.save-what .change-list li { display: flex; gap: var(--s-2); align-items: flex-start; padding: 0; border: 0; }
+.save-do { display: flex; flex-wrap: wrap; gap: var(--s-3) var(--s-4); align-items: end; justify-content: flex-end; }
+.save-do .field { flex: 1 1 220px; }
+.settings .save-bar.pending > .caption { padding-inline-end: 56px; }
+.save-do .field .hint { font-size: 12px; line-height: 18px; }
+.save-do > .row { flex: none; }
+.save-do:has(.hint) > .row { margin-block-end: 22px; }
+@media (min-width: 1000px) {
+  .settings .save-bar.pending { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: var(--s-3) var(--s-6); align-items: start; padding-inline-end: 72px; }
+  .settings .save-bar.pending > .alert, .settings .save-bar.pending > .caption { grid-column: 1 / -1; }
+  .save-what .change-list { max-height: 96px; }
+}
+@media (max-width: 700px) {
+  .settings .save-bar.pending { bottom: var(--s-2); padding: var(--s-3) var(--s-4); }
+  .save-what .change-list { max-height: 44px; }
+  .save-do:has(.hint) > .row { margin-block-end: 0; }
+  .save-do .field .hint { display: none; }
+}
+
+/* The question asked before unsaved changes are left behind. */
+dialog.leave { width: min(92vw, 460px); border: 1px solid var(--border); border-radius: var(--r-lg); padding: var(--s-6); box-shadow: var(--shadow-xl); color: var(--text-primary); background: var(--surface); }
+dialog.leave[open] { display: grid; gap: var(--s-3); }
+dialog.leave::backdrop { background: #012b2a66; }
+dialog.leave .row { margin-block-start: var(--s-2); }
+dialog.leave .danger-text { color: var(--error-700); }
+
+@media print { .otp, .tabs-more, .pz-jump { display: none; } .settings .save-bar.pending { position: static; } }

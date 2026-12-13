@@ -20,6 +20,7 @@ import './styles/builder.css';
 import './styles/steps.css';
 import './styles/handoff.css';
 import './styles/preview.css';
+import './styles/guides.css';
 import { App } from './App.tsx';
 
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);

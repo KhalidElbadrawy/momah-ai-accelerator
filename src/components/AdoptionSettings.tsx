@@ -1,10 +1,11 @@
 // Settings for the adoption personas and the pulse survey. Each save adds a version; earlier
 // versions are kept. The cut-offs are starting values, so a warning shows when a persona cannot
 // be reached with them.
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from './Icon.tsx';
 import { Select, Text } from './Form.tsx';
+import { SaveBar } from './GuideParts.tsx';
 import { useApp } from '../state.tsx';
 import { formatDate, newId } from '../view.ts';
 import { SEGMENT_IDS, type SegmentId } from '../../shared/model.ts';
@@ -15,7 +16,7 @@ const clean = (xs: string[]) => xs.map(x => x.trim()).filter(Boolean);
 const dayText = (d: PersonaDef['day']) => d.map(x => `${x.time} | ${x.text}`).join('\n');
 const dayOf = (s: string): PersonaDef['day'] => lines(s).map(l => { const i = l.indexOf('|'); return i < 0 ? { time: '', text: l } : { time: l.slice(0, i).trim(), text: l.slice(i + 1).replace(/^ /, '') }; });
 
-export function AdoptionSettings() {
+export function AdoptionSettings({ onPending }: { onPending?: (n: number) => void }) {
   const { adoption, adoptionRecord, saveAdoption } = useApp();
   const [personas, setPersonas] = useState(adoption.personas);
   const [survey, setSurvey] = useState<PulseSurvey>(adoption.survey);
@@ -30,6 +31,7 @@ export function AdoptionSettings() {
   const changes = useMemo(() => adoptionChanges(adoption, { ...draft, version: adoption.version + 1 }), [adoption, draft]);
   const problem = useMemo(() => changes.length ? adoptionProblem({ ...adoptionRecord, versions: [...adoptionRecord.versions, { ...draft, version: adoptionRecord.versions.length + 1 }] }) : null, [changes, adoptionRecord, draft]);
   const unreachable = useMemo(() => unreachablePersonas(survey), [survey]);
+  useEffect(() => { onPending?.(changes.length); }, [changes.length, onPending]);
   const p = personas[who];
   const setP = (patch: Partial<PersonaDef>) => setPersonas(ps => ({ ...ps, [who]: { ...ps[who], ...patch } }));
   const setQ = (i: number, patch: Partial<PulseSurvey['questions'][number]>) => setSurvey(s => ({ ...s, questions: s.questions.map((q, k) => k === i ? { ...q, ...patch } : q) }));
@@ -38,11 +40,12 @@ export function AdoptionSettings() {
   const list = (label: string, key: 'says' | 'signals' | 'helps' | 'backfires') => <Text label={label} hint="One per line, up to eight." multiline rows={4} value={p[key].join('\n')} onChange={v => setP({ [key]: lines(v) })} />;
 
   return (
-    <section className="card stack adopt-set" aria-labelledby="as-h" id="adoption">
+    <div id="adoption" className="settings-tab adopt-set">
+    <section className="card stack" aria-labelledby="as-h">
       <div className="row between">
         <div>
           <h2 className="heading-sm" id="as-h">Adoption personas and pulse survey</h2>
-          <p className="body-sm muted">The wording of the four personas, the survey statements and the cut-offs that turn answers into a persona. Shown on the <Link to="/foundations/personas">Adoption personas</Link> page in Foundations and written into every handoff package.</p>
+          <p className="body-sm muted">The wording of the four personas, the survey statements and the cut-offs that turn answers into a persona. Read by everyone in <Link to="/foundations/personas">Guides</Link> and written into every handoff package.</p>
         </div>
         <span className="tag"><Icon name="layers" /> Version {adoption.version}</span>
       </div>
@@ -96,16 +99,6 @@ export function AdoptionSettings() {
       </div>
 
       <div className="stack-sm">
-        {changes.length > 0 && <ul className="change-list" aria-label="Changes not yet saved">{changes.map((c, i) => <li key={i}>{c}</li>)}</ul>}
-        {problem && <div className="alert error" role="alert"><Icon name="error" /><div>{problem}</div></div>}
-        <Text label="Note for this version" hint="Optional. Why the change was made." value={note} onChange={setNote} />
-        <div className="row">
-          <button className="btn btn-primary" type="button" disabled={changes.length === 0 || !!problem} onClick={save}><Icon name="check" /> Save personas as version {adoption.version + 1}</button>
-          <button className="btn btn-ghost" type="button" disabled={changes.length === 0} onClick={discard}>Discard persona and survey changes</button>
-          {changes.length === 0 && <span className="body-sm faint">Nothing has been changed.</span>}
-        </div>
-        <p className="sr-only" role="status" aria-live="polite">{said}</p>
-        {said && <p className="body-sm" aria-hidden="true"><Icon name="check" /> {said}</p>}
         <details>
           <summary>{adoptionRecord.versions.length} version{adoptionRecord.versions.length === 1 ? '' : 's'}</summary>
           <ol className="log">
@@ -120,5 +113,9 @@ export function AdoptionSettings() {
         </details>
       </div>
     </section>
+    <SaveBar changes={changes} problem={problem} said={said} saveLabel={`Save as version ${adoption.version + 1}`} onSave={save} onDiscard={discard}
+      idle="Edit a persona, a survey statement or a cut-off above. Each save makes a new version and earlier versions are kept."
+      note={{ value: note, onChange: setNote, hint: `Kept with version ${adoption.version + 1} of the personas and survey.` }} />
+    </div>
   );
 }
