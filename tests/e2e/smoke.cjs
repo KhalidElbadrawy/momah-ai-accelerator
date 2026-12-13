@@ -132,6 +132,25 @@ const unfold = async (page, sel) => { const b = page.locator(sel).first(); await
     await page.getByRole('link', { name: 'Open the concept and work plan' }).click();
     await page.getByRole('heading', { name: 'Authoring engine', level: 1 }).waitFor();
     ok(await page.getByText('Conceptual, not functional', { exact: true }).isVisible() && await page.locator('.ae-agent').count() === 6, 'the authoring engine page says it is conceptual and shows a team of six agents');
+    // The live floor: a simulated day, driven by the work plan, that can be paused and replayed.
+    const floor = page.locator('.floor-wrap');
+    await floor.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(400);
+    if (await floor.getByRole('button', { name: 'Pause' }).isVisible()) await floor.getByRole('button', { name: 'Pause' }).click();
+    ok(await floor.getByText('Simulation.', { exact: true }).isVisible() && await floor.locator('.tok').count() === 6, 'the floor says it is a simulation and shows the six agents');
+    const stepRange = floor.locator('.floor-range input').first();
+    await stepRange.fill(await stepRange.getAttribute('max'));
+    ok(await floor.getByText('The simulated day stalled').isVisible() && await floor.getByText(/ran out of credits with work still waiting/).isVisible() && await floor.locator('.tok.is-break.no-credits').count() > 0, 'with too few credits the day stalls, says who ran out, and that agent is in the break area');
+    ok(/Out of credits/.test(await floor.locator('.floor-roster').innerText()), 'the roster says in words what each agent is doing');
+    await floor.getByRole('button', { name: /Give each agent 60 credits and play again/ }).click();
+    await floor.getByRole('button', { name: 'Pause' }).click();
+    await stepRange.fill(await stepRange.getAttribute('max'));
+    ok(await floor.getByText('The simulated day is done').isVisible() && /24\s*of 24/.test(await floor.locator('.floor-tray').innerText()), 'with enough credits every asset reaches sign-off');
+    await floor.getByRole('button', { name: /^Sara, Assessment designer/ }).click();
+    await page.getByRole('dialog', { name: /At Sara/ }).waitFor();
+    await page.keyboard.press('Escape');
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+    ok(true, 'selecting someone on the floor opens a conversation with them');
     // The team sits at desks; each can be asked what it would do, and answers from the rules with AI off.
     const desks = page.locator('.ae-agent.desk');
     const pics = await desks.locator('.desk-photo img').evaluateAll(els => els.filter(e => e.complete && e.naturalWidth > 0 && e.alt).length);
@@ -146,7 +165,7 @@ const unfold = async (page, sel) => { const b = page.locator(sel).first(); await
     ok(await talk.getByLabel('Your question for Faisal').isDisabled() && await talk.getByText(/needs Rafeeq’s AI, which is off/).isVisible(), 'typing a question is unavailable with AI off and says why');
     await talk.getByRole('button', { name: /^Sara,/ }).click();
     await page.getByRole('dialog', { name: /At Sara/ }).waitFor();
-    await page.getByRole('button', { name: /^Faisal,/ }).click();
+    await page.getByRole('dialog').getByRole('button', { name: /^Faisal,/ }).click();
     ok(/I would build/.test(await page.locator('.talk-log').innerText()), 'walking to another desk and back keeps the conversation');
     await page.keyboard.press('Escape');
     await page.getByRole('dialog').waitFor({ state: 'detached' });

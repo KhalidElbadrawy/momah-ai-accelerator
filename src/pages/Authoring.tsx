@@ -10,6 +10,7 @@ import { Crumbs, Missing, useInit } from '../components/InitFrame.tsx';
 import { useApp } from '../state.tsx';
 import { api, ApiError } from '../api.ts';
 import { teamImage } from '../media.ts';
+import { LiveFloor } from '../components/LiveFloor.tsx';
 import { download } from './Manifest.tsx';
 import { minutes } from '../../shared/names.ts';
 import { AGENTS, AGENT_IDS, AGENT_TOPICS, CONCEPT_NOTE, ENGINE_FLOW, HUMAN_CHECKS, MAX_AGENT_QUESTION, PERSON, TOPIC_QUESTIONS, productionBrief, workPlan, type AgentId, type AgentTopic, type WorkPlan } from '../../shared/authoring.ts';
@@ -56,6 +57,11 @@ function Authoring() {
       <section className="stack" aria-labelledby="ae-flow">
         <h2 className="heading-md" id="ae-flow">How it would work</h2>
         <ol className="ae-flow">{ENGINE_FLOW.map((s, i) => <li key={s.title} data-reveal style={{ '--i': i } as React.CSSProperties}><span className="ae-n" aria-hidden="true">{i + 1}</span><b>{s.title}</b><span>{s.text}</span></li>)}</ol>
+      </section>
+
+      <section className="stack" aria-labelledby="ae-day">
+        <div><h2 className="heading-md" id="ae-day">A simulated day on the floor</h2><p className="muted body-sm">Watch how the team would move through this design’s work plan: who works on what, who hands over to whom, and who ends up in the break area because the work or the credits ran out. Select anyone to talk to them.</p></div>
+        <LiveFloor plan={plan} onTalk={setDesk} />
       </section>
 
       <section className="stack" aria-labelledby="ae-team">

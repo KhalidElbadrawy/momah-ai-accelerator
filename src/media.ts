@@ -30,3 +30,4 @@ export const pathFilm = { src: video['path'], poster: images['path-poster'] };
 export const isClip = (key: string | undefined | null): boolean => !!key && key.startsWith('media:v');
 // The authoring engine team: one illustrated character per agent, each at a desk.
 export const teamImage = (agent: string): string => images[`team-${agent}`];
+export const teamFloor: string = images['team-floor'];
