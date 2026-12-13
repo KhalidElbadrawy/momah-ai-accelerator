@@ -229,3 +229,25 @@ I3 first: it is the only place where the page says something is wrong without he
 ## Left alone
 
 The six-group bar with progress and the step tabs under it, the capability architecture grid and the gap summary repeated on later steps, the Back/Next buttons that name their step, the tags on each item, and opening an initiative at its first unfinished step.
+
+# Journey builder
+
+## Remaining
+
+| # | Change | Why |
+|---|--------|-----|
+| J1 | Add a compact view, and show that more milestones lie to the right | The demo journey has five milestones. The fourth is cut off at the screen edge and the fifth is out of sight, with nothing saying so. Fifteen items take two screens, so the journey is never seen as a whole. |
+| J2 | Give the canvas the screen | The title, four buttons and three full-width bars (checks, coverage, support tracks) come first. The canvas starts more than halfway down. Fold the three bars into one status row. |
+| J3 | Fix the mixed message between "checks pass" and coverage | A green bar says "Journey checks pass", and the plain bar under it says only 3 of 5 required domains reach their target. The gap should name the missing domains without a click. |
+| J4 | Draw the links between items | A prerequisite is only the text "Opens after: …", and the fast-track branch is only a tag. Selecting an item draws lines to what it opens after and what it unlocks. |
+| J5 | Allow dragging between modules and milestones, and add undo | Dragging works inside one module only; moving further means pressing the arrows repeatedly. There is no undo in the toolbar. |
+| J6 | Tidy the item cards and show time per milestone | In the narrow columns the "Answers a high-severity change" tag and the "Opens after" line are clipped at the card edge. Time is shown only as a journey total. |
+| J7 | Stop the Rafeeq button covering the canvas | It sits on top of the fourth column and hides the tags of the first item there. Reserve space for it or dock it in the toolbar. It affects other pages too, but is worst here. |
+
+## Order
+
+J1 and J2 first: the landing page promises an interactive journey canvas, and the builder shows about a third of it at a time.
+
+## Left alone
+
+The milestone pictures and numbered headers, the colour bar plus type label on each item, the "Blocked by DAP" card that names its alternative, the up and down arrows (the keyboard route for reordering), and "Preview as learner" as the main button.
