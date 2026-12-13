@@ -84,3 +84,25 @@ The Dashboard and the Solutions page both list initiatives grouped by solution. 
 ## Left alone
 
 The layout of the "continue" card, the progress ring and the stage bar.
+
+# Solutions page
+
+## Remaining
+
+| # | Change | Why |
+|---|--------|-----|
+| S1 | Give each initiative row a proper set of actions | The only action on a row is "Delete". Show "Open" plus a small menu holding Copy, Export and Delete. |
+| S2 | Show the solution's key facts without a click | Owner, rollout date and expected users are hidden inside "Solution profile". Add a one-line summary under the name; the full profile stays expandable. |
+| S3 | Make the warning tags lead somewhere | "Status unknown" and "Wording to be confirmed" are not clickable. Each should open the edit form at the field that needs attention. |
+| S4 | Allow a solution to be archived | A solution can be added and edited but not retired. Archiving hides it from the list and from "Start an initiative" and keeps its initiatives. Check first whether a way to remove a solution already exists elsewhere. |
+| S5 | Shorten the dates and add the time | "Sunday, 13 December 2026" is wide, and two rows changed on the same day look identical. Use "Today, 14:05" or "13 Dec, 14:05". |
+| S6 | Move the sign-in sentence out of the page description | The sentence about no sign-in is a warning buried in the subtitle. Put it in a small notice. |
+
+## Folded into the above
+
+- Sorting by "last changed", once S5 is in. The search box only appears with more than one solution or more than three initiatives.
+- "Recently deleted" collapsed by default.
+
+## Left alone
+
+The card layout, the progress bars and the "Start an initiative" button on each solution.
