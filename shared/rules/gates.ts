@@ -156,7 +156,7 @@ export function progress(i: Initiative, solution: Solution | undefined, domainId
   for (const j of i.journeys) {
     const blocked = j.nodes.filter(n => dapBlocked(n, i.dap));
     const withFallback = blocked.filter(n => n.fallbackNodeId).length;
-    if (blocked.length) blockers.push({ kind: 'dap', step: 11, message: `${j.title}: ${blocked.length} activit${blocked.length === 1 ? 'y is' : 'ies are'} blocked by a DAP dependency (${withFallback} with an alternative in place).` });
+    if (blocked.length) blockers.push({ kind: 'dap', step: 11, message: `${j.title}: ${blocked.length} activit${blocked.length === 1 ? 'y is' : 'ies are'} blocked by on-screen guidance that is not validated (${withFallback} with an alternative in place).` });
     const critical = validateJourney(j, i.dap).filter(f => f.severity === 'critical' && f.code !== 'dapBlockedNoFallback');
     if (critical.length) blockers.push({ kind: 'journey', step: 11, message: `${j.title}: ${critical[0].message}` });
   }
