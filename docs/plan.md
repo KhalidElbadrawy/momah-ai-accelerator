@@ -63,3 +63,24 @@ Dashboard, Initiatives, Packages, Guides on the left. Help, Settings and "Start 
 ## Risk
 
 Renaming "Solutions" and "Foundations" changes words used in page titles, breadcrumbs and the tests. They change together with the menu.
+
+# Dashboard
+
+## Remaining
+
+| # | Change | Why |
+|---|--------|-----|
+| D1 | Add a "needs attention" row at the top | The page has no overall picture. Four counts would give it: initiatives in progress, open blockers, items needing review, designs waiting for approval. Each count filters the list below. |
+| D2 | Make blockers clickable | In the top card the blockers are plain text, and in the table "2 to resolve" goes nowhere. Each should open the step where the blocker is fixed. |
+| D3 | Stop showing the same initiative twice | The "Continue where you left off" card and the first table row repeat each other. Keep the card; drop that initiative from the table or mark it "shown above". |
+| D4 | Show when each initiative was last changed | Nothing tells a fresh design from a stale one. The "continue" card shows the first initiative in the list; check that this is the one edited most recently, and make it so. |
+| D5 | Remove the second "Start an initiative" button | The same button is in the menu bar and again in the page header. |
+| D6 | Add shortcuts on each row | Links to the initiative's journey, its virtual office and its package, next to the existing link to the next step. |
+
+## To decide with these
+
+The Dashboard and the Solutions page both list initiatives grouped by solution. With the changes above the Dashboard becomes "what needs my attention", and the Solutions page (to be renamed "Initiatives", see M1) stays the full list where initiatives are added, copied and deleted.
+
+## Left alone
+
+The layout of the "continue" card, the progress ring and the stage bar.
