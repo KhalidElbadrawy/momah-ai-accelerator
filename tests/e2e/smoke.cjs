@@ -178,10 +178,10 @@ const unfold = async (page, sel) => { const b = page.locator(sel).first(); await
     ok(await pkgs.locator('tbody').count() === 1 && await pkgs.locator('tbody tr:not(.pkg-older)').count() === 1 && await pkgRow.getByRole('link', { name: DEMO_NAME, exact: true }).getAttribute('href') === `/i/${DEMO}/handoff`, 'the demonstration has one handoff package, listed under its initiative');
     ok((await pkgs.locator('thead th').allInnerTexts()).map(x => x.trim()).slice(0, 5).join('|') === 'Initiative|Latest package|Generated|Recipient|Caveats', 'the packages table names its columns');
     ok(await pkgRow.getByText('Version 1', { exact: true }).isVisible() && await pkgRow.getByText('Approved design').isVisible() && await pkgRow.getByText('Current', { exact: true }).isVisible() && await pkgRow.getByText('Synthetic demonstration data. Not approved MoMAH content.').isVisible() && await pkgRow.getByText('+1 more').first().isVisible(), 'the package row says its version, that the design was approved, that it is current, and its caveats in words');
-    [pkgDl] = await Promise.all([page.waitForEvent('download'), pkgRow.getByRole('button', { name: /^Download the package as JSON/ }).click()]);
+    [pkgDl] = await Promise.all([page.waitForEvent('download'), pkgRow.getByRole('button', { name: /^Download JSON/ }).click()]);
     pkgJson = JSON.parse(require('fs').readFileSync(await pkgDl.path(), 'utf8'));
     ok(/\.json$/.test(pkgDl.suggestedFilename()) && JSON.stringify(pkgJson).includes('Licensing Officer') && JSON.stringify(pkgJson).length > 5000, 'a package row downloads the package as JSON');
-    ok(/\/document$/.test(await pkgRow.getByRole('link', { name: /^Open the design document/ }).getAttribute('href')), 'and links to the design document');
+    ok(/\/document$/.test(await pkgRow.getByRole('link', { name: /^Design document/ }).getAttribute('href')), 'and links to the design document');
     noPkg = page.getByRole('region', { name: /^Initiatives without a package \(2\)/ });
     ok(await noPkg.locator('li').count() === 2 && await noPkg.getByRole('link', { name: /^Open step 8: Citizen Enquiry Assistant/ }).isVisible() && await noPkg.getByRole('link', { name: /^Open step 3: Inspection Triage Model/ }).isVisible(), 'initiatives without a package are listed with the step to open next');
 
@@ -212,7 +212,7 @@ const unfold = async (page, sel) => { const b = page.locator(sel).first(); await
       if (k === 0) ok(await strip.getByRole('button', { name: 'Back', exact: true }).isDisabled() && await strip.getByRole('link', { name: s.more.label }).getAttribute('href') === s.more.to, 'the first step has no step to go back to, and offers its extra place');
       if (s.id === 'review') {
         const said = (/(\w+) things changed after the approval/.exec(s.notice) || [])[1], listed = Number(((await page.locator('#changes h3').first().innerText()).match(/\((\d+)\)/) || [])[1]);
-        bug(['Zero', 'One', 'Two', 'Three', 'Four', 'Five'][listed] === said, 'the guide counts the changes since approval as the review page lists them', `the guide says “${said} things changed after the approval”; the page lists ${listed} under “Changed (${listed})”`);
+        ok(listed >= 1 && !said, 'the review step of the guide points to the changes since approval, and the page lists them');
       }
       if (k < WALK.length - 1) await strip.getByRole('button', { name: 'Next' }).click();
     }
@@ -273,7 +273,7 @@ const unfold = async (page, sel) => { const b = page.locator(sel).first(); await
       ok(await current() === label && await tabs.getByRole('link', { name: label }).getAttribute('aria-current') === 'page' && await only(id), `the ${label} tab shows its section, and none of the other tabs' definitions`);
       if (id !== 'installation' && (await page.getByRole('heading', { name: 'This installation' }).isVisible() || await page.getByRole('button', { name: 'Reset demo data' }).isVisible())) stray.push(label);
     }
-    bug(stray.length === 0, 'the Installation cards (This installation, Demonstration data) show only on the Installation tab', `they are also visible under: ${stray.join(', ')} (the element has the hidden attribute, but the .settings-grid rule sets display: grid)`);
+    ok(stray.length === 0, 'the Installation cards (This installation, Demonstration data) show only on the Installation tab', `they are also visible under: ${stray.join(', ')} (the element has the hidden attribute, but the .settings-grid rule sets display: grid)`);
     await page.goto(`${BASE}/settings/installation`, { waitUntil: 'networkidle' });
     ok(await page.getByRole('heading', { name: 'Demonstration data' }).isVisible() && await page.getByRole('heading', { name: 'This installation' }).isVisible() && await only('installation'), 'a tab opens from its own address, and Installation holds the demonstration data');
 
@@ -379,7 +379,7 @@ const unfold = async (page, sel) => { const b = page.locator(sel).first(); await
     ok(again.ok() && counts.solutions === 5 && counts.initiatives === 3 && counts.removed === 0, 'the reset endpoint answers with what it put back, and a second reset removes nothing');
     ok((await page.request.get(`${BASE}/api/demo/reset`)).status() === 405, 'the reset endpoint accepts only POST');
     unsigned = await page.request.post(`${BASE}/api/demo/reset`, { headers: { origin: 'https://elsewhere.example' } });
-    bug(unsigned.status() === 403, 'the reset endpoint refuses a request that does not come from the site, as every other write does', `POST /api/demo/reset with no X-MoMAH-Request header and a foreign Origin answered ${unsigned.status()} and reset the demonstration`);
+    ok(unsigned.status() === 403, 'the reset endpoint refuses a request that does not come from the site, as every other write does', `POST /api/demo/reset with no X-MoMAH-Request header and a foreign Origin answered ${unsigned.status()} and reset the demonstration`);
 
     });
     await section("The unfinished design", async () => {
@@ -721,7 +721,7 @@ const unfold = async (page, sel) => { const b = page.locator(sel).first(); await
     ok(await jbStatus.locator('.checks-head').getByText('Journey checks pass').isVisible() && await jbStatus.locator('.coverage-btn').getByText(/^\d of \d required domains reach their target$/).isVisible() && await jbStatus.locator('.tracks-head').getByText('Support tracks by adoption persona').isVisible() && await page.locator('.jb-status').count() === 1, 'the builder shows the journey checks, the capability coverage and the support tracks in one status row');
     ok(await page.getByRole('toolbar', { name: 'Canvas tools' }).getByRole('link', { name: /Manifest/ }).count() === 0 && await page.locator('.page-head, .jb-head').getByRole('link', { name: /^Manifest/ }).count() === 0, 'the manifest is not a button of the builder');
     ok(await page.locator('.node.is-blocked').getByText(/Blocked: on-screen guidance is not ready\./).isVisible(), 'the builder marks the blocked item');
-    bug(!/\bDAP\b/.test(await page.locator('.node.is-blocked').innerText()), 'the reason on a blocked item is in plain words, without the abbreviation DAP', `the item reads: ${(await page.locator('.node.is-blocked').innerText()).replace(/\s+/g, ' ').match(/Blocked:.*?Alternative/)?.[0]}`);
+    ok(!/\bDAP\b/.test(await page.locator('.node.is-blocked').innerText()), 'the reason on a blocked item is in plain words, without the abbreviation DAP', `the item reads: ${(await page.locator('.node.is-blocked').innerText()).replace(/\s+/g, ' ').match(/Blocked:.*?Alternative/)?.[0]}`);
     ok(await page.locator('.node.is-blocked').getByText('Sandbox review lab').first().isVisible(), 'the builder names the alternative');
 
     order = () => page.locator('.lane').nth(1).locator('.node-text b').allTextContents();
@@ -1263,7 +1263,7 @@ const unfold = async (page, sel) => { const b = page.locator(sel).first(); await
     ok(await copyPkgs.locator('> tr:not(.pkg-older)').count() === 1 && await copyPkgs.locator('tr').first().getByText('Current', { exact: true }).isVisible() && await copyPkgs.locator('tr').first().getByText('second issue').isVisible() && await older.locator('summary').first().getByText('1 older version').isVisible() && !(await older.getByText('Replaced', { exact: true }).isVisible()), 'a newer package takes its place as the latest, with the older one folded away');
     await older.locator('summary').first().click();
     ok(await older.getByText('Replaced', { exact: true }).isVisible() && await older.getByText(/for Delivery team \(browser test\)$/).isVisible(), 'the older version opens from the fold, marked as replaced');
-    [again] = await Promise.all([page.waitForEvent('download'), copyPkgs.locator('tr').first().getByRole('button', { name: /^Download the package as JSON/ }).click()]);
+    [again] = await Promise.all([page.waitForEvent('download'), copyPkgs.locator('tr').first().getByRole('button', { name: /^Download JSON/ }).click()]);
     againJson = JSON.parse(require('fs').readFileSync(await again.path(), 'utf8'));
     ok(/-package-v\d+\.json$/.test(again.suggestedFilename()) && JSON.stringify(againJson).includes('(after the package)'), 'a package row downloads the package as JSON, with the design as it is now');
 

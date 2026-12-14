@@ -51,7 +51,7 @@ export const WALK: WalkStep[] = [
   { id: 'evidence', stage: '6 · Readiness and handoff', title: 'How readiness will be assessed', to: `${I}/steps/13`,
     notice: 'The evidence that would show each role is ready. The studio defines how readiness will be assessed. It never says readiness has been achieved.' },
   { id: 'review', stage: '6 · Readiness and handoff', title: 'Returned once, then approved', to: `${I}/review`,
-    notice: 'The decision log shows the design returned for changes, then approved at version 1. Two things changed after the approval, and the page lists them.' },
+    notice: 'The decision log shows the design returned for changes, then approved at version 1. The page lists what changed after the approval.' },
   { id: 'rerate', stage: '6 · Readiness and handoff', title: 'Change one rating, live', to: `${I}/steps/3`,
     notice: 'The only step back in the walk. Find "Directors plan staffing and service targets from figures the agent produces" and raise its rating from Medium to High.' },
   { id: 'reacts', stage: '6 · Readiness and handoff', title: 'The design reacts', to: `${I}/review`,

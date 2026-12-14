@@ -65,7 +65,7 @@ function Manifest() {
         <div><dt>{items.length}</dt><dd><b>items</b><span>in {manifest.milestones.length} milestones</span></dd></div>
         <div><dt>{manifest.links.length}</dt><dd><b>links</b><span>{manifest.links.filter(l => l.kind === 'branch').length} branch</span></dd></div>
         {items.some(x => x.dap)
-          ? <div><dt>{items.filter(x => x.dap && !x.dap.deliveryReady).length}</dt><dd><b>waiting on guidance (DAP)</b><span>{minutes(manifest.journey.duration.mandatoryMin)} mandatory</span></dd></div>
+          ? <div><dt>{items.filter(x => x.dap && !x.dap.deliveryReady).length}</dt><dd><b>waiting on on-screen guidance</b><span>{minutes(manifest.journey.duration.mandatoryMin)} mandatory</span></dd></div>
           : <div><dt>{minutes(manifest.journey.duration.mandatoryMin)}</dt><dd><b>mandatory</b><span>{minutes(manifest.journey.duration.optionalMin)} optional</span></dd></div>}
       </dl>
       {manifest.validation.ok

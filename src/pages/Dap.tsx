@@ -171,7 +171,7 @@ function Dap() {
                       <p className="body-sm"><b>This record cannot be removed yet.</b> {[nodes.length > 0 && count(nodes.length, 'journey item', 'journey items'), modes.length > 0 && count(modes.length, 'learning mode', 'learning modes')].filter(Boolean).join(' and ')} {depends === 1 ? 'depends' : 'depend'} on it. Without the record nothing would hold {depends === 1 ? 'it' : 'them'} back, and a walkthrough with no guidance behind it would look deliverable.</p>
                       <p className="body-sm">To remove it, first take the dependency off each one listed above:</p>
                       <ul className="body-sm">
-                        {nodes.length > 0 && <li>Journey item: open it in the journey builder and set its on-screen guidance to no dependency.</li>}
+                        {nodes.length > 0 && <li>Journey item: open it in the journey builder and set it to "No on-screen guidance needed".</li>}
                         {modes.length > 0 && <li>Learning mode: open <Link to={`/i/${init.id}/steps/9`}>Learning and assessment modes</Link> and clear its coverage record.</li>}
                       </ul>
                     </div>

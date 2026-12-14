@@ -254,6 +254,7 @@ export function createApp({ store, staticDir = path.resolve('dist'), writeLimit 
       // Loads the demonstration set, or puts it back as it started. Only records tagged Demo are touched.
       if (p === '/api/demo/reset') {
         if (req.method !== 'POST') return sendJson(res, 405, { error: 'method_not_allowed' });
+        if (!sameSite(req)) return sendJson(res, 403, { error: 'forbidden' });
         if (!scenario) return sendJson(res, 409, { error: 'demo_parked' });
         return sendJson(res, 200, await resetDemo(store));
       }

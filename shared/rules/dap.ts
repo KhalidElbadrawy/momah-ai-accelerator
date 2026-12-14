@@ -29,15 +29,15 @@ export function dapReadiness(c: DapCoverage | undefined): DapReadiness {
     case 'notAssessed':
       return { deliveryReady: false, display: 'proposed', reason: 'On-screen guidance for this task has not been assessed.' };
     case 'unavailable':
-      return { deliveryReady: false, display: 'blocked', reason: 'No DAP overlay is available for this task.' };
+      return { deliveryReady: false, display: 'blocked', reason: 'No on-screen guidance is available for this task.' };
     case 'planned':
-      return { deliveryReady: false, display: 'planned', reason: `A DAP overlay is planned${c.plannedDate ? ` for ${c.plannedDate}` : ''}${c.owner ? `, owned by ${c.owner}` : ''}, but not implemented.` };
+      return { deliveryReady: false, display: 'planned', reason: `On-screen guidance is planned${c.plannedDate ? ` for ${c.plannedDate}` : ''}${c.owner ? `, owned by ${c.owner}` : ''}, but not implemented.` };
     case 'unvalidated':
-      return { deliveryReady: false, display: 'blocked', reason: 'The DAP overlay is implemented but has not been validated for this task.' };
+      return { deliveryReady: false, display: 'blocked', reason: 'The on-screen guidance is implemented but has not been validated for this task.' };
     case 'validated': {
       const missing = [!c.launchUrl && 'a launch address', !c.accessApproved && 'approved access'].filter(Boolean);
-      if (missing.length) return { deliveryReady: false, display: 'blocked', reason: `The DAP overlay is validated, but ${missing.join(' and ')} ${missing.length > 1 ? 'are' : 'is'} still missing.` };
-      return { deliveryReady: true, display: 'ready', reason: 'The DAP overlay is validated for this task, with launch address and access approved.' };
+      if (missing.length) return { deliveryReady: false, display: 'blocked', reason: `The on-screen guidance is validated, but ${missing.join(' and ')} ${missing.length > 1 ? 'are' : 'is'} still missing.` };
+      return { deliveryReady: true, display: 'ready', reason: 'The on-screen guidance is validated for this task, with launch address and access approved.' };
     }
   }
 }

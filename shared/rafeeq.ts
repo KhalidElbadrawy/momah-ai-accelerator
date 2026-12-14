@@ -94,7 +94,7 @@ export function ruleDraft(init: Initiative, roleId: string): Suggestion<JourneyD
   return {
     source: 'rules',
     value: { title, audience: role?.name ?? '', outcomes: init.objectives.filter(o => o.roleId === roleId && o.priority === 'critical').map(o => o.action).join(' ') , welcome: ruleNarration(title, null, milestones.length), milestones, rationale: '', assumptions: [] },
-    rationale: 'Activities from the catalogue for this role are placed by their type: self-paced learning first, then demonstrations and job aids, hands-on practice, assessment, and reinforcement last. An item is mandatory when it serves a mandatory objective; support items and items that depend on a DAP overlay are optional.',
+    rationale: 'Activities from the catalogue for this role are placed by their type: self-paced learning first, then demonstrations and job aids, hands-on practice, assessment, and reinforcement last. An item is mandatory when it serves a mandatory objective; support items and items that depend on on-screen guidance are optional.',
     assumptions: ['The order inside a milestone follows the catalogue.', 'Every mandatory item opens after the mandatory item before it.'],
     basedOn: [`${acts.length} activit${acts.length === 1 ? 'y' : 'ies'} in the catalogue for this role`, `${mandatoryObj.size} mandatory objective${mandatoryObj.size === 1 ? '' : 's'}`]
   };
