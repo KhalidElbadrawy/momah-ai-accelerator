@@ -1,6 +1,8 @@
 # Plan
 
-Status on 13 December 2026. Nothing below is built until it is agreed.
+Status on 14 December 2026. All five rounds are built, tested and deployed. The tables below are kept as the record of what was specified.
+
+Not built, by decision or because they were listed as open: F7 (the optional Guides diagram), a typed-question box in Rafeeq, storing a note and history for user types and delivery standards, guarding the browser Back button against unsaved Settings changes, and a stored snapshot per package (a package downloaded again is rebuilt from the design as it is now). The Arabic text of the Officer journey in the demo was written for the demonstration and has not been read by a fluent reviewer.
 
 # Build order
 
