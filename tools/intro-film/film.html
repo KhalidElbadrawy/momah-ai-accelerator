@@ -299,9 +299,13 @@ window.ready = (async () => {
   await document.fonts.ready;
   await Promise.all($$('img').map(i => i.decode().catch(() => {})));
   await Promise.all(Array.from({ length: OFFICE_N }, (_, i) => new Promise(res => { const im = new Image(); im.onload = () => { OFFICE[i] = im; res(); }; im.onerror = res; im.src = `office/f${String(i + 1).padStart(3, '0')}.jpg`; })));
-  measure(); buildDot(); render(0); return END;
+  measure(); buildDot(); render(0); return OUT_END;
 })();
-window.render = render;
-if (location.hash === '#play') window.ready.then(() => { const t0 = performance.now(); (function f() { render(((performance.now() - t0) / 1000) % END); requestAnimationFrame(f); })(); });
+// The opening number holds for 2 seconds on screen, not 3.5: the first stretch plays faster and the
+// rest follows 1.5 seconds (three beats) earlier, so every later moment stays on the music's beat.
+const HOOK = 3.5, CUT = 1.5, OUT_END = END - CUT;
+const warp = o => o < HOOK - CUT ? o * HOOK / (HOOK - CUT) : o + CUT;
+window.renderOut = o => render(warp(o));
+if (location.hash === '#play') window.ready.then(() => { const t0 = performance.now(); (function f() { window.renderOut(((performance.now() - t0) / 1000) % OUT_END); requestAnimationFrame(f); })(); });
 </script>
 </body></html>
