@@ -86,7 +86,7 @@ const unfold = async (page, sel) => { const b = page.locator(sel).first(); await
     ok(await page.getByRole('link', { name: /Take the guided demo/ }).getAttribute('href') === '/demo', 'Home offers the guided demo');
 
     // The top menu: no Home item, the logo leads there.
-    ok((await menu.getByRole('link').allInnerTexts()).map(t => t.trim()).join('|') === 'Dashboard|Initiatives|Packages|Guides|Demo|Help|Settings|Start an initiative', 'the top menu has the agreed items');
+    ok((await menu.getByRole('link').allInnerTexts()).map(t => t.trim()).join('|') === 'Dashboard|Initiatives|Packages|Guides|Help|Settings|Start an initiative', 'the top menu has the agreed items');
     ok(await page.locator('header a.brand').getAttribute('href') === '/home', 'the logo leads to Home');
 
     await menu.getByRole('link', { name: 'Dashboard' }).click();
@@ -192,7 +192,7 @@ const unfold = async (page, sel) => { const b = page.locator(sel).first(); await
     // The walk is read from the source, so the run follows the steps the product ships with.
     WALK = load('../../src/demo/walk.ts').WALK;
     await page.goto(`${BASE}/demo`, { waitUntil: 'networkidle' });
-    ok(await menu.getByRole('link', { name: 'Demo' }).getAttribute('aria-current') === 'page' && await page.getByRole('heading', { level: 1 }).isVisible() && await page.getByRole('heading', { name: 'Demonstration data' }).isVisible(), 'the Demo page introduces the guided demo and holds the demonstration data');
+    ok(await menu.getByRole('link', { name: 'Demo' }).count() === 0 && await page.getByRole('heading', { level: 1 }).isVisible() && await page.getByRole('heading', { name: 'Demonstration data' }).isVisible(), 'the Demo page is not in the menu, introduces the guided demo and holds the demonstration data');
     strip = page.locator('aside.guide-strip');
     ok(await strip.count() === 0 && WALK.length >= 10, 'no guide is shown until the demo is started');
     errors.length = 0;

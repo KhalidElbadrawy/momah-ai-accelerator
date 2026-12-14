@@ -16,8 +16,7 @@ const NAV = [
   { to: '/dashboard', label: 'Dashboard', also: [] as string[] },
   { to: '/solutions', label: 'Initiatives', also: ['/i/'] },
   { to: '/packages', label: 'Packages', also: [] as string[] },
-  { to: '/foundations', label: 'Guides', also: [] as string[] },
-  { to: '/demo', label: 'Demo', also: [] as string[] }
+  { to: '/foundations', label: 'Guides', also: [] as string[] }
 ];
 
 function SaveStatus() {

@@ -72,6 +72,7 @@ export function HelpPage() {
             <div><h2 className="heading-sm guide-target" id="h-try">Start with an AI solution</h2><p className="body-sm muted">Choose a solution and start an initiative for it. The flow takes it from there.</p></div>
             <Link className="btn btn-primary" to="/solutions">Open Initiatives <Icon name="arrow" flip /></Link>
           </section>
+          <p className="body-sm muted">New to the studio? <Link to="/demo">Watch the guided demo</Link>: one finished design, walked from start to handoff in about 12 minutes, on synthetic data.</p>
         </div>
       </div>
     </div>

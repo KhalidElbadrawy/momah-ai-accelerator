@@ -126,3 +126,6 @@ body.walk-on:not(.walk-small) .drawer { inset-block-end: var(--guide-h, 112px); 
 @media (max-width: 900px) { .demo-stages { columns: 1; } }
 .stage-link em { display: flex; }
 .home-office { margin-block-end: var(--s-16); }
+
+.hero-demo-btn .icon { width: 20px; height: 20px; }
+.hero-demo-note { margin-block-start: var(--s-3); }

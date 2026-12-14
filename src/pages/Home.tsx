@@ -75,8 +75,9 @@ export function Home() {
               {latest
                 ? <Link className="btn btn-outline btn-lg" to={`/i/${latest.id}`} title={latest.data.name}>Continue your latest initiative</Link>
                 : <Link className="btn btn-outline btn-lg" to="/dashboard">Open the dashboard</Link>}
+              <Link className="btn btn-outline btn-lg hero-demo-btn" to="/demo"><Icon name="play" /> Watch the guided demo</Link>
             </div>
-            <Link className="hero-demo" to="/demo"><Icon name="play" /> Take the guided demo <span>about 12 minutes, on synthetic data</span></Link>
+            <p className="caption faint hero-demo-note">The guided demo takes about 12 minutes and runs on synthetic data.</p>
           </div>
           <div className="pathway-stage">
             <div className="pathway city" ref={tilt} role="img" aria-label="Illustration of what the studio does, set in a city district. An AI solution arrives, the roles it touches are identified, a learning journey with stops to learn, practise and get support on the job is drawn for each role, and the journeys end at a checkpoint where the evidence of readiness is defined.">
