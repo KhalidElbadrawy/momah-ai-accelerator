@@ -25,10 +25,10 @@ describe('the guided demo walk', () => {
     expect(WALK[0].stage).toBe('Before we start');
     expect(WALK.filter(s => s.answer).map(s => s.answer)).toEqual([1, 2, 3, 4]);
   });
-  it('follows the order of the tool, with one deliberate step back', () => {
+  it('follows the order of the tool and never steps back', () => {
     const steps = WALK.map(s => s.to.match(/\/steps\/(\d+)/)).filter(Boolean).map(m => +m![1]);
     const back = steps.filter((n, k) => k > 0 && n < steps[k - 1]);
-    expect(back).toEqual([3]);
+    expect(back).toEqual([]);
   });
   it('knows when the presenter is on the step, whatever the query', () => {
     expect(onStep(WALK[0], `/i/${WALK_INITIATIVE}/journeys/${WALK_JOURNEY}/preview`)).toBe(true);
