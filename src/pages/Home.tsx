@@ -94,10 +94,10 @@ export function Home() {
         <div className="wrap film-wrap">
           <div className="film-head" data-reveal>
             <span className="kicker">Watch first</span>
-            <h2 className="heading-xl" id="film-title">See the whole studio in 45 seconds</h2>
+            <h2 className="heading-xl" id="film-title">See the whole studio in under a minute</h2>
           </div>
           <video className="video-frame" src={introFilm.src} poster={introFilm.poster} controls playsInline preload="metadata" data-reveal
-            aria-label="Introduction video, 45 seconds, with music and no speech. It opens on the number 15, for the fifteen steps from an AI solution to a learning journey. Three chapters follow, each over screens of the studio: it maps impact, it designs journeys, and it runs production with six AI agents. It closes on the name of the studio." />
+            aria-label="Introduction video, about 45 seconds, with music and no speech. It opens on the number 15, for the fifteen steps from an AI solution to a learning journey. Three chapters follow, each over screens of the studio: it maps impact, it designs journeys, and it runs production with six AI agents. It closes on the name of the studio." />
         </div>
       </section>
 
