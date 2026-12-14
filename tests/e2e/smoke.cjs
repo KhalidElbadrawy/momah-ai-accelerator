@@ -83,7 +83,7 @@ const unfold = async (page, sel) => { const b = page.locator(sel).first(); await
     ok(await page.getByRole('link', { name: /Start an initiative/ }).first().isVisible(), 'Start is visible on Home');
     ok(await homeContinue.isVisible() && await homeContinue.getAttribute('href') === `/i/${DEMO}` && await homeContinue.getAttribute('title') === DEMO_NAME, 'Continue is visible on Home, and leads to the demonstration design');
     ok(await page.getByText('Demonstration build.').isVisible(), 'the synthetic-data notice is shown');
-    ok(await page.getByRole('link', { name: /Take the guided demo/ }).getAttribute('href') === '/demo', 'Home offers the guided demo');
+    ok(await page.getByRole('link', { name: /Watch the guided demo/ }).getAttribute('href') === '/demo', 'Home offers the guided demo');
 
     // The top menu: no Home item, the logo leads there.
     ok((await menu.getByRole('link').allInnerTexts()).map(t => t.trim()).join('|') === 'Dashboard|Initiatives|Packages|Guides|Help|Settings|Start an initiative', 'the top menu has the agreed items');
