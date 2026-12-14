@@ -293,7 +293,7 @@ export function PackagesPage() {
                           <span className="row"><b>Version {p.snapshotVersion}</b>{kind(p)}<span className="tag neutral"><Icon name="clock" /> Replaced</span></span>
                           <span className="body-sm muted">{shortDate(p.at)} · {p.recipient ? `for ${p.recipient}` : 'Recipient not recorded'}</span>
                           <Caveats list={p.caveats} about={`${g.name}, version ${p.snapshotVersion}`} />
-                          <button className="btn btn-outline btn-sm" type="button" onClick={() => file(p)} aria-label={`Download the package as JSON: ${g.name}, version ${p.snapshotVersion}`}><Icon name="download" /> Download JSON</button>
+                          <button className="btn btn-outline btn-sm" type="button" onClick={() => file(p)} aria-label={`Download JSON: ${g.name}, version ${p.snapshotVersion}`}><Icon name="download" /> Download JSON</button>
                         </li>))}</ul>
                     </details>
                   </td></tr>}
