@@ -97,7 +97,7 @@ export function Home() {
             <h2 className="heading-xl" id="film-title">See the whole studio in under a minute</h2>
           </div>
           <video className="video-frame" src={introFilm.src} poster={introFilm.poster} controls playsInline preload="metadata" data-reveal
-            aria-label="Introduction video, about 45 seconds, with music and no speech. It opens on the number 15, for the fifteen steps from an AI solution to a learning journey. Three chapters follow, each over screens of the studio: it maps impact, it designs journeys, and it runs production with six AI agents. It closes on the name of the studio." />
+            aria-label="Introduction video, about 55 seconds, with music and no speech. It opens on the number 15, for the fifteen steps from an AI solution to a learning journey. Four chapters follow, each over screens of the studio: it maps impact, it defines capability with a target for every role and the gaps to close, it designs journeys, and it runs production with six AI agents. It closes on the name of the studio." />
         </div>
       </section>
 

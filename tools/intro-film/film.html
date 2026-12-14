@@ -27,6 +27,8 @@
   .name .disp { font-size: 136px; line-height: 1.04; }
   .name .tag { font-size: 40px; margin-top: 40px; letter-spacing: -.01em; }
   .name .fine { font-size: 27px; margin-top: 18px; }
+  .name .cta { margin-top: 84px; font-size: 46px; font-weight: 700; letter-spacing: -.01em; opacity: 0; }
+  .name .cta .url { display: block; margin-top: 14px; font-size: 32px; font-weight: 400; opacity: .7; letter-spacing: 0; }
   /* chapters */
   .head { position: absolute; left: 90px; top: 78px; transform-origin: 0 0; }
   .head .sm { font-size: 30px; line-height: 38px; }
@@ -74,6 +76,12 @@
   <div class="cap"><div class="big"><span class="cnt" data-to="5">5</span> tasks · <span class="cnt" data-to="2">2</span> roles</div><div class="sm grey">in the demonstration design</div></div>
 </div>
 
+<div class="sc ch on-dark" id="ck">
+  <div class="head"><div class="sm grey">It defines</div><div class="kw disp">capab<span class="i">ı<span class="tt"></span></span>lity</div><div class="sub grey">A target for every role on every domain, and the gap to close</div></div>
+  <div class="card"><img src="shots/k1.png"><img src="shots/k2.png"><img src="shots/k3.png"><img src="shots/k4.png"></div>
+  <div class="cap"><div class="big"><span class="cnt" data-to="5">5</span> roles · <span class="cnt" data-to="7">7</span> domains<br><span class="cnt" data-to="14">14</span> gaps</div><div class="sm grey">in the demonstration design</div></div>
+</div>
+
 <div class="sc ch on-dark" id="c2">
   <div class="head"><div class="sm grey">It designs</div><div class="kw disp"><span class="i">ȷ<span class="tt" style="top:.085em;margin-left:-.06em"></span></span>ourneys</div><div class="sub grey">Learn, practise, support on the job</div></div>
   <div class="card"><img class="A" src="shots/b1.png"><img class="B" src="shots/b2.png"></div>
@@ -103,6 +111,7 @@
     <div class="disp">AI Capability &amp;<br>Adoption Accelerator<span class="stop" id="a-sign"></span></div>
     <div class="tag">Impact · Capability · Journeys · Evidence</div>
     <div class="fine grey">Demonstration build · synthetic sample data</div>
+    <div class="cta">Watch the guided demo<span class="url">momah-ai-accelerator.onrender.com</span></div>
   </div>
 </div>
 
@@ -114,10 +123,13 @@ const c01 = p => Math.max(0, Math.min(1, p)), seg = (t, a, b) => c01((t - a) / (
 const eo = p => 1 - Math.pow(1 - p, 3), ei = p => p * p * p, eio = p => p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
 const back = p => { const c = 1.9; return 1 + (c + 1) * Math.pow(p - 1, 3) + c * Math.pow(p - 1, 2); };
 const lerp = (a, b, p) => a + (b - a) * p;
-const END = 45;
+const END = 57;
+const TEASER = new URLSearchParams(location.search).get('cut') === 'teaser';
 // Every time below sits on the music's grid: 120 beats a minute, so a beat every half second and a four-bar phrase every 8 seconds.
-const C = [{ id: 'c1', s: 8 }, { id: 'c2', s: 16 }, { id: 'c3', s: 24 }];
-const ESC = 32, RES = 36, SIGN = 40, LOOP = 42.5;
+// A chapter runs 8 seconds unless it says otherwise (d). sw: when the card moves on to its next picture.
+const C = [{ id: 'c1', s: 8 }, { id: 'ck', s: 16, d: 12, sw: [3.6, 6.4, 9.0] }, { id: 'c2', s: 28 }, { id: 'c3', s: 36 }];
+for (const c of C) { c.d = c.d || 8; c.sw = c.sw || [4.0]; }
+const ESC = 44, RES = 48, SIGN = 52, LOOP = 54.5;
 
 /** Text that arrives sharp from a blur with a small rise, and leaves faster than it came. */
 function show(el, t, a, b, o = {}) {
@@ -164,20 +176,20 @@ function buildDot() {
   k(3.55, A.tick(14)); k(4.0, A.hello, { arc: 120, land: 1 });
   k(5.5, A.hello); k(6.0, A.name, { arc: 60, land: 1 });
   let prev = A.name, pt = 7.3;
+  // Where the dot lands on each card: [across, down, seconds into the chapter].
   const targets = {
-    c1: [[.115, .61], [.115, .76], [.10, .79], [.10, .94]],
-    c2: [[.045, .46], [.32, .46], [.30, .84], [.485, .84]],
-    c3: [[.305, .30], [.505, .30], [.305, .70], [.705, .30]],
+    c1: [[.115, .61, 2.5], [.115, .76, 3.5], [.10, .79, 5.0], [.10, .94, 6.0]],
+    ck: [[.03, .385, 2.5], [.262, .44, 4.3], [.905, .44, 5.4], [.955, .925, 7.2], [.295, .50, 9.7], [.735, .40, 10.7]],
+    c2: [[.045, .46, 2.5], [.32, .46, 3.5], [.30, .84, 5.0], [.485, .84, 6.0]],
+    c3: [[.305, .30, 2.5], [.505, .30, 3.5], [.305, .70, 5.0], [.705, .30, 6.0]],
   };
   for (const c of C) {
     const s = c.s, T = targets[c.id];
     k(pt, prev); k(s, c.big, { arc: 90, land: 1 });
     k(s + 1.0, c.big); k(s + 1.5, c.dock);
-    k(s + 2.0, c.dock); k(s + 2.5, c.at(...T[0]), { arc: 40, land: 1, ping: 1 });
-    k(s + 3.1, c.at(...T[0])); k(s + 3.5, c.at(...T[1]), { ping: 1 });
-    k(s + 4.55, c.at(...T[1])); k(s + 5.0, c.at(...T[2]), { ping: 1 });
-    k(s + 5.6, c.at(...T[2])); k(s + 6.0, c.at(...T[3]), { ping: 1 });
-    prev = c.at(...T[3]); pt = s + 7.3;
+    let last = c.dock;
+    T.forEach(([fx, fy, at], i) => { k(s + at - (i ? .42 : .5), last); last = c.at(fx, fy); k(s + at, last, i ? { ping: 1 } : { arc: 40, land: 1, ping: 1 }); });
+    prev = last; pt = s + c.d - .7;
   }
   k(pt, prev); k(ESC, { x: CELL0.x, y: CELL0.y, r: 15 }, { arc: 70, land: 1 });
   k(RES + .2, { x: CELL0.x, y: CELL0.y, r: 15 }); k(RES + 1.0, BEACON, { arc: 40, land: 1 });
@@ -254,19 +266,22 @@ function render(t) {
   show($('#hello2'), t, 5.55, 7.85);
 
   for (const c of C) {
-    const u = t - c.s, on = u > -.3 && u < 8.2;
+    const u = t - c.s, on = u > -.3 && u < c.d + .2;
     c.sc.style.opacity = on ? 1 : 0; if (!on) continue;
     const p = eio(seg(u, 1.0, 1.5)), K2 = lerp(c.K, 1, p);
-    show(c.head, t, c.s - .2, c.s + 7.85);
+    show(c.head, t, c.s - .2, c.s + c.d - .15);
     c.head.style.transform += ` translate(${(c.tx * (1 - p)).toFixed(1)}px, ${(c.ty * (1 - p)).toFixed(1)}px) scale(${K2.toFixed(4)})`;
     c.head.firstElementChild.style.transformOrigin = '0 100%';
     $('.sub', c.head).style.opacity = .55 * eo(seg(u, 1.3, 1.8));
     c.tt.style.opacity = seg(u, 2.0, 2.3);                       // a plain tittle takes over when the dot leaves
-    show(c.card, t, c.s + 1.4, c.s + 7.75, { y: 70, dur: .6 });
-    const A1 = $('.A', c.card), B1 = $('.B', c.card), z = 1 + .05 * seg(u, 1.4, 8);
-    A1.style.transform = `scale(${z})`;
-    if (B1) { const x = seg(u, 4.0, 4.5); B1.style.opacity = x; B1.style.filter = `blur(${(1 - x) * 10}px)`; A1.style.filter = `blur(${x * 10}px)`; B1.style.transform = `scale(${z})`; }
-    show(c.cap, t, c.s + 2.4, c.s + 7.7, { y: 30 });
+    show(c.card, t, c.s + 1.4, c.s + c.d - .25, { y: 70, dur: .6 });
+    const z = 1 + .05 * seg(u, 1.4, c.d);
+    // Each picture arrives through a short blur as the one before it blurs away underneath.
+    [...c.card.children].forEach((im, i, all) => {
+      const x = i ? seg(u, c.sw[i - 1], c.sw[i - 1] + .5) : 1, nx = i < all.length - 1 ? seg(u, c.sw[i], c.sw[i] + .5) : 0;
+      im.style.opacity = x; im.style.transform = `scale(${z})`; im.style.filter = `blur(${((1 - x) * 10 + nx * 10).toFixed(1)}px)`;
+    });
+    show(c.cap, t, c.s + 2.4, c.s + c.d - .3, { y: 30 });
     $$('.cnt', c.cap).forEach((e, i) => { const to = +e.dataset.to; e.textContent = Math.round(to * seg(u, 2.5 + i * .25, 3.4 + i * .25)); });
     if (c.id === 'c3') { const f = Math.min(OFFICE_N - 1, Math.max(0, Math.floor(seg(u, 1.4, 7.8) * (OFFICE_N - 1)))); if (f !== lastOffice && OFFICE[f]) { officeCtx.drawImage(OFFICE[f], 0, 0, 1150, 611); lastOffice = f; } }
   }
@@ -289,6 +304,7 @@ function render(t) {
   const sign = $('#sign'); vis(sign, t >= SIGN && t < LOOP + .6);
   const sn = $('.name', sign).children;
   show(sn[0], t, SIGN + .3, LOOP + .25); show(sn[1], t, SIGN + .6, LOOP + .25); show(sn[2], t, SIGN + .9, LOOP + .25, { max: .55 });
+  if (TEASER) show(sn[3], t, SIGN + 1.5, null); else sn[3].style.opacity = 0;
 
   dotEl.style.cssText = `width:${(d.r * 2).toFixed(1)}px;height:${(d.r * 2).toFixed(1)}px;left:${(d.x - d.r).toFixed(1)}px;top:${(d.y - d.r).toFixed(1)}px;transform:scale(${d.sx.toFixed(3)},${d.sy.toFixed(3)})`;
   const pg = d.ping > 0 && d.ping < .7 ? d.ping / .7 : 0, rr = d.r + 6 + pg * 34;
@@ -301,10 +317,19 @@ window.ready = (async () => {
   await Promise.all(Array.from({ length: OFFICE_N }, (_, i) => new Promise(res => { const im = new Image(); im.onload = () => { OFFICE[i] = im; res(); }; im.onerror = res; im.src = `office/f${String(i + 1).padStart(3, '0')}.jpg`; })));
   measure(); buildDot(); render(0); return OUT_END;
 })();
-// The opening number holds for 2 seconds on screen, not 3.5: the first stretch plays faster and the
-// rest follows 1.5 seconds (three beats) earlier, so every later moment stays on the music's beat.
-const HOOK = 3.5, CUT = 1.5, OUT_END = END - CUT;
-const warp = o => o < HOOK - CUT ? o * HOOK / (HOOK - CUT) : o + CUT;
+// The film is cut to its music. The track is quiet for 16 seconds, the full beat enters at 16.0 and
+// the last hit lands near 51. So on screen: the opening number holds for 2 seconds (one bar), the
+// hello and the first chapter fill the quiet part, the frame turns dark on the beat's entry, the
+// other chapters run as drawn, and the close plays a little faster so the fold back into the dot meets the last hit.
+// film.html?cut=teaser is the cut for sharing on its own: no fold back, it holds on the sign-off.
+const HOLD = LOOP - .1;    // the teaser stops here, on the sign-off, and holds its closing line
+const CUT = new URLSearchParams(location.search).get('cut');
+// ?cut=long plays the three dark chapters and the close slower.
+// Shared opening: the number holds 2 s, "This is" passes quickly, the name holds, impact starts at 7.
+const O0 = [0, 2, 3.4, 7, 16], F0 = [0, 3.5, 5.5, 8, 16];
+const OUT = O0.concat(TEASER ? [44, 44 + (HOLD - 44) * 9.5 / 13, 55] : CUT === 'long' ? [34, 46, 58, 75.5] : [44, 53.5]);
+const FILM = F0.concat(TEASER ? [44, HOLD, HOLD] : CUT === 'long' ? [28, 36, 44, END] : [44, END]), OUT_END = OUT[OUT.length - 1];
+const warp = o => { for (let i = 1; i < OUT.length; i++) if (o <= OUT[i]) return FILM[i - 1] + (FILM[i] - FILM[i - 1]) * (o - OUT[i - 1]) / (OUT[i] - OUT[i - 1]); return FILM[FILM.length - 1]; };
 window.renderOut = o => render(warp(o));
 if (location.hash === '#play') window.ready.then(() => { const t0 = performance.now(); (function f() { window.renderOut(((performance.now() - t0) / 1000) % OUT_END); requestAnimationFrame(f); })(); });
 </script>
