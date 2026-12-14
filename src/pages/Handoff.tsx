@@ -282,8 +282,8 @@ export function PackagesPage() {
                     <td data-label="Recipient">{g.latest.recipient || <span className="faint">Not recorded</span>}</td>
                     <td data-label="Caveats"><Caveats list={g.latest.caveats} about={`${g.name}, version ${g.latest.snapshotVersion}`} /></td>
                     <td className="pkg-act">
-                      <button className="btn btn-outline btn-sm" type="button" onClick={() => file(g.latest)} aria-label={`Download the package as JSON: ${g.name}, version ${g.latest.snapshotVersion}`}><Icon name="download" /> Download JSON</button>
-                      <Link className="btn btn-ghost btn-sm" to={`/i/${g.id}/document`} aria-label={`Open the design document: ${g.name}`}><Icon name="file" /> Design document</Link>
+                      <button className="btn btn-outline btn-sm" type="button" onClick={() => file(g.latest)} aria-label={`Download JSON: ${g.name}, version ${g.latest.snapshotVersion}`}><Icon name="download" /> Download JSON</button>
+                      <Link className="btn btn-ghost btn-sm" to={`/i/${g.id}/document`} aria-label={`Design document: ${g.name}`}><Icon name="file" /> Design document</Link>
                     </td>
                   </tr>
                   {g.older.length > 0 && <tr className="pkg-older"><td colSpan={6}>

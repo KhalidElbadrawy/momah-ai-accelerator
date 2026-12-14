@@ -75,7 +75,7 @@ function Overview() {
       <div className="two-col">
         <div className="stack">
           <ul className="sum-counts" aria-label="What the design holds">
-            {counts.map(([n, label, to]) => <li key={label}><Link to={to} aria-label={`${n} ${label.toLowerCase()}`}><b>{n}</b><span>{label} <Icon name="arrow" flip /></span></Link></li>)}
+            {counts.map(([n, label, to]) => <li key={label}><Link to={to}><b>{n}</b><span>{label} <Icon name="arrow" flip /></span></Link></li>)}
           </ul>
           <BriefCard init={i} update={update} solution={v.solution} savedAt={v.row.updatedAt} />
           <section className="stack-sm" aria-labelledby="groups-h">
