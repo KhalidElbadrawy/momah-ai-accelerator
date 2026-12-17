@@ -30,6 +30,15 @@ describe('the guided demo walk', () => {
     const back = steps.filter((n, k) => k > 0 && n < steps[k - 1]);
     expect(back).toEqual([]);
   });
+  it('keeps the presenter\'s notes off the strip: every step has a plain line for the room', () => {
+    for (const s of WALK) {
+      expect(s.show.length, s.id).toBeGreaterThan(20);
+      expect(s.show.length, s.id).toBeLessThanOrEqual(150);
+      expect(s.show).not.toBe(s.notice);
+      // Nothing addressed to the presenter, and no instruction to do something.
+      expect(s.show, s.id).not.toMatch(/\b(you|your|ask|press|open|try|keep|look|read|don't)\b/i);
+    }
+  });
   it('knows when the presenter is on the step, whatever the query', () => {
     expect(onStep(WALK[0], `/i/${WALK_INITIATIVE}/journeys/${WALK_JOURNEY}/preview`)).toBe(true);
     expect(onStep(WALK[1], `/i/${WALK_INITIATIVE}/steps/2`)).toBe(true);

@@ -16,6 +16,7 @@ import { ReviewPage } from './pages/Review.tsx';
 import { DocumentPage, HandoffPage, PackagesPage } from './pages/Handoff.tsx';
 import { SettingsPage } from './pages/Settings.tsx';
 import { DemoPage } from './pages/Demo.tsx';
+import { PresenterNotes } from './pages/PresenterNotes.tsx';
 import { FoundationsPage, ToFoundations } from './pages/Foundations.tsx';
 
 function NotFound() {
@@ -36,6 +37,7 @@ export function App() {
     <BrowserRouter>
       <AppProvider>
         <Routes>
+          <Route path="/demo/notes" element={<PresenterNotes />} />
           <Route element={<Layout />}>
             <Route path="/" element={<Navigate to="/home" replace />} />
             <Route path="/home" element={<Home />} />

@@ -1,10 +1,11 @@
 // The guide strip: a bar along the bottom of the live screen while the guided demo runs. It names
-// the stage, says what to notice, and moves the presenter to the next screen. It never covers the
+// the stage, says in one line what the screen is, and moves the presenter to the next screen. The
+// presenter's own notes are not here: the room reads this strip. It never covers the
 // work with a picture: every step is the real page underneath.
 import { useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Icon } from './Icon.tsx';
-import { ANSWER_PARTS, WALK, onStep, setWalk, useWalk } from '../demo/walk.ts';
+import { ANSWER_PARTS, WALK, onStep, openNotes, setWalk, takeRemoteStep, useWalk } from '../demo/walk.ts';
 
 export function GuideStrip() {
   const walk = useWalk();
@@ -28,6 +29,9 @@ export function GuideStrip() {
     set(); const ro = new ResizeObserver(set); ro.observe(el);
     return () => { ro.disconnect(); document.body.style.removeProperty('--guide-h'); };
   }, [walk.on, walk.small, walk.step]);
+
+  // The presenter pressed Next in the notes window: this screen goes to that step.
+  useEffect(() => { const k = takeRemoteStep(); if (k >= 0 && walk.on && WALK[k]) nav(WALK[k].to); }, [walk.step, walk.on, nav]);
 
   if (!walk.on || !step) return null;
   const go = (n: number) => { const k = Math.min(Math.max(0, n), WALK.length - 1); setWalk({ step: k }); nav(WALK[k].to); };
@@ -58,7 +62,7 @@ export function GuideStrip() {
           <p className="guide-title" ref={live}><b>{step.title}</b>
             {step.answer && <span className="guide-answer">{step.answer === 4 ? <><Icon name="check" /> The question is answered</> : <>Answer, part {step.answer} of 3: {ANSWER_PARTS[step.answer - 1].toLowerCase()}</>}</span>}
           </p>
-          <p className="guide-notice">{step.notice}</p>
+          <p className="guide-notice">{step.show}</p>
         </div>
         <ol className="guide-parts" aria-label="Parts of the answer found so far">
           {ANSWER_PARTS.map((p, k) => (
@@ -72,6 +76,7 @@ export function GuideStrip() {
           {last
             ? <button className="btn btn-sm guide-next" type="button" onClick={() => setWalk({ on: false, step: 0 })}><Icon name="check" /> Finish</button>
             : <button className="btn btn-sm guide-next" type="button" onClick={() => go(walk.step + 1)}>Next <Icon name="arrow" flip /></button>}
+          <button className="btn btn-sm guide-icon" type="button" aria-label="Open the presenter notes in a separate window" title="Presenter notes" onClick={openNotes}><Icon name="book" /></button>
           <button className="btn btn-sm guide-icon" type="button" aria-label="Minimise the guide" title="Minimise" onClick={() => setWalk({ small: true })}><Icon name="down" /></button>
           <button className="btn btn-sm guide-icon" type="button" aria-label="Leave the guided demo. You can resume it from the Demo page." title="Leave the demo" onClick={() => setWalk({ on: false })}><Icon name="x" /></button>
         </div>

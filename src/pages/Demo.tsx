@@ -9,7 +9,7 @@ import { KIND_ICON } from './Journeys.tsx';
 import { journeyDuration } from '../../shared/rules/graph.ts';
 import type { Journey } from '../../shared/model.ts';
 import { NODE_KIND_NAMES } from '../../shared/names.ts';
-import { WALK, WALK_INITIATIVE, WALK_ITEM, WALK_JOURNEY, setWalk, useWalk } from '../demo/walk.ts';
+import { WALK, WALK_INITIATIVE, WALK_ITEM, WALK_JOURNEY, openNotes, setWalk, useWalk } from '../demo/walk.ts';
 
 const hm = (min: number) => { const h = Math.floor(min / 60), m = min % 60; return h ? (m ? `${h} h ${m} min` : `${h} h`) : `${m} min`; };
 
@@ -54,9 +54,9 @@ function Demo() {
   const journey = init?.journeys.find(j => j.id === WALK_JOURNEY);
   const ready = !!init;
   const start = (k: number) => { setWalk({ on: true, small: false, step: k }); nav(WALK[k].to); };
-  const stages = WALK.reduce<{ stage: string; steps: { k: number; title: string; notice: string }[] }[]>((list, s, k) => {
+  const stages = WALK.reduce<{ stage: string; steps: { k: number; title: string; show: string }[] }[]>((list, s, k) => {
     const last = list[list.length - 1];
-    if (last && last.stage === s.stage) last.steps.push({ k, title: s.title, notice: s.notice }); else list.push({ stage: s.stage, steps: [{ k, title: s.title, notice: s.notice }] });
+    if (last && last.stage === s.stage) last.steps.push({ k, title: s.title, show: s.show }); else list.push({ stage: s.stage, steps: [{ k, title: s.title, show: s.show }] });
     return list;
   }, []);
 
@@ -91,7 +91,7 @@ function Demo() {
 
       <section aria-labelledby="demo-stages-h" className="stack-sm">
         <h2 className="heading-md" id="demo-stages-h">The stages</h2>
-        <p className="muted">The walk follows the order a designer works in. Every stop is the real screen, with a strip along the bottom that says what to notice. "Show me" starts the walk at that stop.</p>
+        <p className="muted">The walk follows the order a designer works in. Every stop is the real screen, with a strip along the bottom that says what the screen is. "Show me" starts the walk at that stop.</p>
         <ol className="demo-stages">
           {stages.map(g => (
             <li key={g.stage} className="card">
@@ -99,7 +99,7 @@ function Demo() {
               <ul>
                 {g.steps.map(s => (
                   <li key={s.k}>
-                    <div><b>{s.title}</b><span className="body-sm muted">{s.notice}</span></div>
+                    <div><b>{s.title}</b><span className="body-sm muted">{s.show}</span></div>
                     <button className="btn btn-outline btn-sm" type="button" disabled={!ready} aria-label={`Show me: ${s.title}`} onClick={() => start(s.k)}>Show me <Icon name="arrow" flip /></button>
                   </li>
                 ))}
@@ -113,6 +113,7 @@ function Demo() {
         <div className="card stack-sm">
           <h2 className="heading-sm" id="demo-before-h">Before you present</h2>
           <ul className="demo-notes">
+            <li><Icon name="book" /><span><b>Your notes stay off the shared screen.</b> The strip shows one plain line for the room. What to point at and say is in the presenter notes, which open in their own window and follow the demo. Share only the main window, or open the notes on your phone. <button className="btn btn-outline btn-sm" type="button" onClick={openNotes}>Open presenter notes</button></span></li>
             <li><Icon name={status?.rafeeq.ai ? 'check' : 'info'} /><span><b>Rafeeq's AI drafting is {status?.rafeeq.ai ? 'on' : 'off'}.</b> {status?.rafeeq.ai ? 'At stage 5 Rafeeq drafts a journey live.' : 'At stage 5 the draft comes from the studio\'s rules. An administrator switches AI on by setting the key on the server.'}</span></li>
             <li><Icon name="restore" /><span><b>Reset afterwards.</b> Stage 6 changes one rating live. "Reset demo data" puts every demo record back as it started and touches nothing else.</span></li>
             <li><Icon name="info" /><span><b>Everything is synthetic.</b> People are roles, the figures are illustrative, and progress in the learner preview is simulated and labelled.</span></li>
