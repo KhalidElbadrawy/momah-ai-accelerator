@@ -1,6 +1,6 @@
 // The guided demo points at records of the demonstration set. If a seed id changes, this fails.
 import { describe, expect, it } from 'vitest';
-import { WALK, WALK_INITIATIVE, WALK_ITEM, WALK_JOURNEY, onStep } from '../src/demo/walk.ts';
+import { FULL_WALK, WALK, WALKS, WALK_INITIATIVE, WALK_ITEM, WALK_JOURNEY, onStep } from '../src/demo/walk.ts';
 import { DEMO_INITIATIVE_ID, DEMO_THREAD, permitLicensingInitiative } from '../shared/seed/permitLicensing.ts';
 
 describe('the guided demo walk', () => {
@@ -12,8 +12,9 @@ describe('the guided demo walk', () => {
     expect(init.journeys.find(j => j.id === WALK_JOURNEY)?.nodes.some(n => n.id === WALK_ITEM)).toBe(true);
   });
   it('has unique step ids, and every address is inside the tool', () => {
-    expect(new Set(WALK.map(s => s.id)).size).toBe(WALK.length);
-    for (const s of WALK) for (const to of [s.to, s.more?.to].filter(Boolean) as string[]) {
+    const ALL = [...WALK, ...FULL_WALK];
+    expect(new Set(ALL.map(s => s.id)).size).toBe(ALL.length);
+    for (const s of ALL) for (const to of [s.to, s.more?.to].filter(Boolean) as string[]) {
       expect(to.startsWith('/')).toBe(true);
       const step = to.match(/\/steps\/(\d+)/);
       if (step) expect(+step[1]).toBeGreaterThanOrEqual(1), expect(+step[1]).toBeLessThanOrEqual(15);
@@ -31,13 +32,21 @@ describe('the guided demo walk', () => {
     expect(back).toEqual([]);
   });
   it('keeps the presenter\'s notes off the strip: every step has a plain line for the room', () => {
-    for (const s of WALK) {
+    for (const s of [...WALK, ...FULL_WALK]) {
       expect(s.show.length, s.id).toBeGreaterThan(20);
       expect(s.show.length, s.id).toBeLessThanOrEqual(150);
       expect(s.show).not.toBe(s.notice);
       // Nothing addressed to the presenter, and no instruction to do something.
       expect(s.show, s.id).not.toMatch(/\b(you|your|ask|press|open|try|keep|look|read|don't)\b/i);
     }
+  });
+  it('offers two demos, and the full one walks the fifteen steps in order from starting an initiative', () => {
+    expect(Object.keys(WALKS)).toEqual(['short', 'full']);
+    expect(FULL_WALK[0].to).toBe('/initiatives/new');
+    const steps = FULL_WALK.map(s => s.to.match(/\/steps\/(\d+)/)).filter(Boolean).map(m => +m![1]);
+    expect(steps).toEqual([...steps].sort((a, b) => a - b));
+    for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13]) expect(steps, `step ${n}`).toContain(n);
+    for (const s of FULL_WALK) for (const a of s.press ?? []) expect(a.find.length, s.id).toBeGreaterThan(5);
   });
   it('knows when the presenter is on the step, whatever the query', () => {
     expect(onStep(WALK[0], `/i/${WALK_INITIATIVE}/journeys/${WALK_JOURNEY}/preview`)).toBe(true);

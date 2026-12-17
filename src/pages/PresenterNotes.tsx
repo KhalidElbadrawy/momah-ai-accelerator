@@ -3,10 +3,11 @@
 // when the two are in the same browser, and Next and Back here move the main window too.
 import { useEffect } from 'react';
 import { Icon } from '../components/Icon.tsx';
-import { ANSWER_PARTS, WALK, setWalk, useWalk } from '../demo/walk.ts';
+import { ANSWER_PARTS, WALKS, setWalk, useWalk } from '../demo/walk.ts';
 
 export function PresenterNotes() {
   const walk = useWalk();
+  const WALK = WALKS[walk.kind].steps;
   const step = WALK[walk.step], next = WALK[walk.step + 1];
   useEffect(() => { const t = document.title; document.title = 'Presenter notes · Guided demo'; return () => { document.title = t; }; }, []);
   const go = (k: number) => setWalk({ step: Math.min(Math.max(0, k), WALK.length - 1) });
@@ -16,7 +17,7 @@ export function PresenterNotes() {
   return (
     <main className="pn" id="main">
       <header className="pn-head">
-        <h1>Presenter notes</h1>
+        <h1>Presenter notes · {WALKS[walk.kind].name}</h1>
         <p>For your eyes only. Keep this window off the shared screen.</p>
       </header>
 
@@ -26,7 +27,7 @@ export function PresenterNotes() {
         {step.answer && <p className="pn-answer"><Icon name="flag" /> {step.answer === 4 ? 'The question is answered here.' : `Answer, part ${step.answer} of 3: ${ANSWER_PARTS[step.answer - 1].toLowerCase()}.`}</p>}
         <p className="pn-say">{step.notice}</p>
         <p className="pn-room"><b>The room reads:</b> {step.show}</p>
-        {step.more && <p className="pn-room"><b>Extra button on the strip:</b> {step.more.label}</p>}
+        {(step.press || step.more) && <p className="pn-room"><b>Buttons on the strip:</b> {[...(step.press ?? []).map(a => a.label), ...(step.more ? [step.more.label] : [])].join(' · ')}</p>}
         {next && <p className="pn-next"><b>Next:</b> {next.title}</p>}
       </section>
 

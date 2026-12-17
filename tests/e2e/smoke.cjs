@@ -197,6 +197,7 @@ const unfold = async (page, sel) => { const b = page.locator(sel).first(); await
     ok(await strip.count() === 0 && WALK.length >= 10, 'no guide is shown until the demo is started');
     errors.length = 0;
     await page.getByRole('button', { name: 'Start the demo' }).click();
+    await page.getByRole('menuitem', { name: /^Short demo/ }).click();
     await strip.waitFor();
     walkPath = to => to.split('?')[0];
     for (let k = 0; k < WALK.length; k++) {
