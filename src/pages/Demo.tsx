@@ -11,6 +11,7 @@ import { journeyDuration } from '../../shared/rules/graph.ts';
 import type { Journey } from '../../shared/model.ts';
 import { NODE_KIND_NAMES } from '../../shared/names.ts';
 import { WALKS, WALK_INITIATIVE, WALK_ITEM, WALK_JOURNEY, openNotes, setWalk, useWalk } from '../demo/walk.ts';
+import { LIVE_ID, blankLive, replaceWith } from '../../shared/demoLive.ts';
 import type { WalkKind } from '../demo/walk.ts';
 
 const hm = (min: number) => { const h = Math.floor(min / 60), m = min % 60; return h ? (m ? `${h} h ${m} min` : `${h} h`) : `${m} min`; };
@@ -83,13 +84,18 @@ function StartMenu({ disabled, start }: { disabled: boolean; start: (kind: WalkK
 
 export function DemoPage() { return <Ready><Demo /></Ready>; }
 function Demo() {
-  const { initiatives, hasDemo, hideDemo, setHideDemo, status } = useApp();
+  const { initiatives, hasDemo, hideDemo, setHideDemo, status, updateInitiative } = useApp();
   const walk = useWalk();
   const nav = useNavigate();
   const init = initiatives.find(r => r.id === WALK_INITIATIVE)?.data;
   const journey = init?.journeys.find(j => j.id === WALK_JOURNEY);
   const ready = !!init;
-  const start = (k: number, kind: WalkKind = walk.kind) => { setWalk({ on: true, small: false, step: k, kind }); nav(WALKS[kind].steps[k].to); };
+  // Starting the full demo from the top empties its own initiative. If it is not there yet, the
+  // strip makes it. Resuming keeps what was filled.
+  const start = (k: number, kind: WalkKind = walk.kind) => {
+    if (kind === 'full' && k === 0 && init && initiatives.some(r => r.id === LIVE_ID)) updateInitiative(LIVE_ID, d => replaceWith(d, blankLive(init)));
+    setWalk({ on: true, small: false, step: k, kind }); nav(WALKS[kind].steps[k].to);
+  };
   // The list of stages below shows one demo at a time; it opens on the one last run.
   const [listed, setListed] = useState<WalkKind>(walk.kind);
   const stages = WALKS[listed].steps.reduce<{ stage: string; steps: { k: number; title: string; show: string }[] }[]>((list, s, k) => {
@@ -156,6 +162,7 @@ function Demo() {
           <ul className="demo-notes">
             <li><Icon name="book" /><span><b>Your notes stay off the shared screen.</b> The strip shows one plain line for the room. What to point at and say is in the presenter notes, which open in their own window and follow the demo. Share only the main window, or open the notes on your phone. <button className="btn btn-outline btn-sm" type="button" onClick={openNotes}>Open presenter notes</button></span></li>
             <li><Icon name={status?.rafeeq.ai ? 'check' : 'info'} /><span><b>Rafeeq's AI drafting is {status?.rafeeq.ai ? 'on' : 'off'}.</b> {status?.rafeeq.ai ? 'At stage 5 Rafeeq drafts a journey live.' : 'At stage 5 the draft comes from the studio\'s rules. An administrator switches AI on by setting the key on the server.'}</span></li>
+            <li><Icon name="sparkle" /><span><b>The full demo starts on empty screens.</b> It runs on its own initiative, tagged Demo. On each screen the strip can show the empty form, then "Fill in the data" loads that step. Starting it again empties it. One presenter at a time: two people running it together would fill the same record.</span></li>
             <li><Icon name="restore" /><span><b>Reset afterwards.</b> If you change anything on the way, "Reset demo data" puts every demo record back as it started and touches nothing else.</span></li>
             <li><Icon name="info" /><span><b>Everything is synthetic.</b> People are roles, the figures are illustrative, and progress in the learner preview is simulated and labelled.</span></li>
             <li><Icon name="x" /><span><b>The strip can be left at any time.</b> Close it to explore freely; this page offers to resume at the same step.</span></li>

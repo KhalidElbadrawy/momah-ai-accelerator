@@ -1,6 +1,7 @@
 // The guided demo points at records of the demonstration set. If a seed id changes, this fails.
 import { describe, expect, it } from 'vitest';
-import { FULL_WALK, WALK, WALKS, WALK_INITIATIVE, WALK_ITEM, WALK_JOURNEY, onStep } from '../src/demo/walk.ts';
+import { FULL_WALK, WALK, WALKS, WALK_INITIATIVE, WALK_ITEM, WALK_JOURNEY, needsOf, onStep } from '../src/demo/walk.ts';
+import { FILL_STEPS, LIVE_ID } from '../shared/demoLive.ts';
 import { DEMO_INITIATIVE_ID, DEMO_THREAD, permitLicensingInitiative } from '../shared/seed/permitLicensing.ts';
 
 describe('the guided demo walk', () => {
@@ -47,6 +48,18 @@ describe('the guided demo walk', () => {
     expect(steps).toEqual([...steps].sort((a, b) => a - b));
     for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13]) expect(steps, `step ${n}`).toContain(n);
     for (const s of FULL_WALK) for (const a of s.press ?? []) expect(a.find.length, s.id).toBeGreaterThan(5);
+  });
+  it('fills the empty initiative one step at a time, in order, and never points the full demo at the finished one', () => {
+    expect(FULL_WALK.filter(s => s.fill).map(s => s.fill)).toEqual(FILL_STEPS);
+    for (const s of FULL_WALK) {
+      expect(s.to.includes(WALK_INITIATIVE), s.id).toBe(false);
+      if (s.empty) expect(s.fill, s.id).toBeTruthy(), expect(s.empty.find.length, s.id).toBeGreaterThan(5);
+      if (s.to.startsWith('/i/')) expect(s.to.startsWith(`/i/${LIVE_ID}/`), s.id).toBe(true);
+    }
+    // A screen never needs more than what the screens before it could have filled.
+    let reached = 1;
+    for (const s of FULL_WALK) { expect(needsOf(s), s.id).toBeLessThanOrEqual(Math.max(reached, 1)); if (s.fill) reached = s.fill; }
+    expect(reached).toBe(15);
   });
   it('knows when the presenter is on the step, whatever the query', () => {
     expect(onStep(WALK[0], `/i/${WALK_INITIATIVE}/journeys/${WALK_JOURNEY}/preview`)).toBe(true);

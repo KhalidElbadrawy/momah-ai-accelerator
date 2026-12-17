@@ -27,7 +27,7 @@ export function PresenterNotes() {
         {step.answer && <p className="pn-answer"><Icon name="flag" /> {step.answer === 4 ? 'The question is answered here.' : `Answer, part ${step.answer} of 3: ${ANSWER_PARTS[step.answer - 1].toLowerCase()}.`}</p>}
         <p className="pn-say">{step.notice}</p>
         <p className="pn-room"><b>The room reads:</b> {step.show}</p>
-        {(step.press || step.more) && <p className="pn-room"><b>Buttons on the strip:</b> {[...(step.press ?? []).map(a => a.label), ...(step.more ? [step.more.label] : [])].join(' · ')}</p>}
+        {(step.press || step.more || step.fill) && <p className="pn-room"><b>Buttons on the strip:</b> {[...(step.empty ? [step.empty.label] : []), ...(step.fill ? ['Fill in the data'] : []), ...(step.press ?? []).map(a => a.label), ...(step.more ? [step.more.label] : [])].join(' · ')}{step.fill && step.press ? '. The last ones appear once the data is filled in.' : ''}</p>}
         {next && <p className="pn-next"><b>Next:</b> {next.title}</p>}
       </section>
 

@@ -5,7 +5,25 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Icon } from './Icon.tsx';
-import { ANSWER_PARTS, WALKS, closePanels, onStep, openNotes, pressOnPage, setWalk, takeRemoteStep, useWalk } from '../demo/walk.ts';
+import { ANSWER_PARTS, WALKS, WALK_INITIATIVE, closePanels, needsOf, onStep, openNotes, pressOnPage, setWalk, takeRemoteStep, useWalk } from '../demo/walk.ts';
+import { LIVE_ID, blankLive, fillStep, fillThrough, isFilled } from '../../shared/demoLive.ts';
+import { useApp } from '../state.tsx';
+
+// What appears on the page in the moment after "Fill in the data" is marked, so the room sees
+// what arrived. The mark is a short highlight in the stylesheet and removes itself.
+function markNew() {
+  const main = document.querySelector('main'); if (!main) return;
+  let k = 0;
+  const mark = (el: Element | null) => {
+    if (!(el instanceof HTMLElement) || el.closest('.guide-strip') || el.classList.contains('just-filled') || el.closest('.just-filled')) return;
+    el.style.setProperty('--fill-delay', `${Math.min(k++ * 45, 540)}ms`);
+    el.classList.add('just-filled');
+    window.setTimeout(() => { el.classList.remove('just-filled'); el.style.removeProperty('--fill-delay'); }, 2400);
+  };
+  const seen = new MutationObserver(list => { for (const m of list) { if (m.type === 'characterData') mark(m.target.parentElement); else m.addedNodes.forEach(n => mark(n instanceof HTMLElement ? n : n.parentElement)); } });
+  seen.observe(main, { childList: true, subtree: true, characterData: true });
+  window.setTimeout(() => seen.disconnect(), 700);
+}
 
 export function GuideStrip() {
   const walk = useWalk();
@@ -16,7 +34,9 @@ export function GuideStrip() {
   const hasAnswer = WALK.some(s => s.answer);
   // A control the strip was asked to press was not on the screen, for example after the page was changed by hand.
   const [missed, setMissed] = useState('');
-  useEffect(() => { setMissed(''); }, [walk.step, pathname]);
+  // Said to screen readers when the step's data has been filled in.
+  const [said, setSaid] = useState('');
+  useEffect(() => { setMissed(''); setSaid(''); }, [walk.step, pathname]);
   const live = useRef<HTMLParagraphElement>(null);
 
   // The page leaves room for the strip so nothing at the bottom is hidden behind it.
@@ -38,7 +58,37 @@ export function GuideStrip() {
   // The presenter pressed Next in the notes window: this screen goes to that step.
   useEffect(() => { const k = takeRemoteStep(); if (k >= 0 && walk.on && WALK[k]) { closePanels(); nav(WALK[k].to); } }, [walk.step, walk.on, nav, WALK]);
 
+  // The full demo fills an initiative of its own, step by step, from the finished design.
+  const { initiatives, loading, updateInitiative, saveInitiative } = useApp();
+  const source = initiatives.find(r => r.id === WALK_INITIATIVE)?.data;
+  const liveRow = initiatives.find(r => r.id === LIVE_ID)?.data;
+  const full = walk.on && walk.kind === 'full';
+  // If the demo's own initiative is not there (the demo data was reset, or the demo was resumed
+  // in another browser), it is made again, empty.
+  const making = useRef(false);
+  useEffect(() => {
+    if (!full || loading || !source || liveRow || making.current) return;
+    making.current = true;
+    void saveInitiative(blankLive(source), null).finally(() => { making.current = false; });
+  }, [full, loading, source, liveRow, saveInitiative]);
+  // A screen needs the steps before it. Whatever was skipped is filled quietly on arrival.
+  const need = step ? needsOf(step) : 0;
+  useEffect(() => {
+    if (!full || !source || !liveRow || need < 2) return;
+    let short = false; for (let n = 2; n <= need; n++) if (!isFilled(liveRow, n, source)) short = true;
+    if (short) updateInitiative(LIVE_ID, d => fillThrough(d, source, need));
+  }, [full, source, liveRow, need, updateInitiative]);
+
   if (!walk.on || !step) return null;
+  const canFill = full && !!step.fill && !!source && !!liveRow;
+  const filled = canFill && isFilled(liveRow, step.fill!, source);
+  const fill = () => {
+    if (!source || !step.fill) return;
+    closePanels(); setMissed(''); markNew();
+    window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    const n = step.fill; updateInitiative(LIVE_ID, d => fillStep(d, source, n));
+    setSaid(`Step ${n} is filled in.`);
+  };
   const go = (n: number) => { const k = Math.min(Math.max(0, n), WALK.length - 1); closePanels(); setWalk({ step: k }); nav(WALK[k].to); };
   // An open panel closes first; the press waits a moment so the page has settled.
   const press = (a: { label: string; find: string }) => { closePanels(); setMissed(''); window.setTimeout(() => { if (!pressOnPage(a.find)) setMissed(a.label); }, 260); };
@@ -70,6 +120,7 @@ export function GuideStrip() {
             {step.answer && <span className="guide-answer">{step.answer === 4 ? <><Icon name="check" /> The question is answered</> : <>Answer, part {step.answer} of 3: {ANSWER_PARTS[step.answer - 1].toLowerCase()}</>}</span>}
           </p>
           <p className="guide-notice">{step.show}</p>
+          {said && <p className="sr-only" role="status">{said}</p>}
           {missed && <p className="guide-notice guide-missed" role="status">“{missed}” is not on this screen as it stands. Use “Back to this step” or open it by hand.</p>}
         </div>
         {hasAnswer && <ol className="guide-parts" aria-label="Parts of the answer found so far">
@@ -79,7 +130,9 @@ export function GuideStrip() {
         </ol>}
         <div className="guide-acts">
           {!here && <Link className="btn btn-sm guide-btn" to={step.to}><Icon name="back" flip /> Back to this step</Link>}
-          {here && step.press?.map(a => <button key={a.find} className="btn btn-sm guide-btn" type="button" onClick={() => press(a)}>{a.label}</button>)}
+          {here && canFill && !filled && step.empty && <button className="btn btn-sm guide-btn" type="button" onClick={() => press(step.empty!)}>{step.empty.label}</button>}
+          {here && canFill && !filled && <button className="btn btn-sm guide-fill" type="button" onClick={fill}><Icon name="sparkle" /> Fill in the data</button>}
+          {here && (!step.fill || filled) && step.press?.map(a => <button key={a.find} className="btn btn-sm guide-btn" type="button" onClick={() => press(a)}>{a.label}</button>)}
           {here && step.more && <Link className="btn btn-sm guide-btn" to={step.more.to}>{step.more.label}</Link>}
           <button className="btn btn-sm guide-btn" type="button" disabled={walk.step === 0} onClick={() => go(walk.step - 1)}><Icon name="back" flip /> Back</button>
           {last
