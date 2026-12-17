@@ -2,9 +2,10 @@
 // the presenter's button, with that step's content from the finished demonstration design. The
 // copy keeps every id, so links between tasks, roles, objectives and journey items still hold.
 import { newInitiative } from './model.ts';
-import type { Initiative } from './model.ts';
+import type { Initiative, Solution } from './model.ts';
 
 export const LIVE_ID = 'demo-live';
+export const LIVE_SOLUTION_ID = 'sol-demo-live';
 export const LIVE_NAME = 'Permit & Licensing Agent: live demo';
 
 // What each step of the flow adds to the design. Step 1 is the solution profile, which belongs to
@@ -17,7 +18,7 @@ export const STEP_FILLS: Record<number, (keyof Initiative)[]> = {
 export const FILL_STEPS = Object.keys(STEP_FILLS).map(Number);
 
 export function blankLive(source: Initiative, now = new Date()): Initiative {
-  const i = newInitiative(LIVE_ID, LIVE_NAME, source.solutionId, source.taxonomyVersion, now);
+  const i = newInitiative(LIVE_ID, LIVE_NAME, LIVE_SOLUTION_ID, source.taxonomyVersion, now);
   i.owner = source.owner; i.demo = true;
   return i;
 }
@@ -49,4 +50,14 @@ export function replaceWith(live: Initiative, next: Initiative): void {
   const draft = live as unknown as Record<string, unknown>;
   for (const key of Object.keys(draft)) delete draft[key];
   Object.assign(draft, structuredClone(next));
+}
+
+// ---- Step 1: the solution profile. The demo's own solution starts with every field empty. ----
+export function blankSolution(): Solution {
+  return { id: LIVE_SOLUTION_ID, name: '', sector: '', owner: '', purpose: '', purposeConfirmed: false, status: 'unknown', rolloutDate: '', expectedUsers: [], planningNote: '', synthetic: true, demo: true, userTypes: [], roles: [] };
+}
+export const solutionFilled = (s: Solution): boolean => !!(s.name.trim() && s.purpose.trim());
+// The finished solution's profile, under the demo solution's own id.
+export function filledSolution(source: Solution): Solution {
+  return { ...structuredClone(source), id: LIVE_SOLUTION_ID, demo: true, synthetic: true, archived: false };
 }

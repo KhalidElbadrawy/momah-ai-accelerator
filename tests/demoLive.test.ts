@@ -1,13 +1,13 @@
 // The full demo fills an empty initiative step by step from the finished demonstration design.
 import { describe, expect, it } from 'vitest';
-import { FILL_STEPS, LIVE_ID, STEP_FILLS, blankLive, fillStep, fillThrough, isFilled, replaceWith } from '../shared/demoLive.ts';
-import { permitLicensingInitiative } from '../shared/seed/permitLicensing.ts';
+import { FILL_STEPS, LIVE_ID, LIVE_SOLUTION_ID, blankSolution, filledSolution, solutionFilled, STEP_FILLS, blankLive, fillStep, fillThrough, isFilled, replaceWith } from '../shared/demoLive.ts';
+import { PERMIT_SOLUTION, permitLicensingInitiative } from '../shared/seed/permitLicensing.ts';
 
 describe('the live demo initiative', () => {
   const source = permitLicensingInitiative();
   it('starts empty, tagged Demo, on the same solution', () => {
     const live = blankLive(source);
-    expect(live.id).toBe(LIVE_ID); expect(live.demo).toBe(true); expect(live.synthetic).toBe(true); expect(live.solutionId).toBe(source.solutionId);
+    expect(live.id).toBe(LIVE_ID); expect(live.demo).toBe(true); expect(live.synthetic).toBe(true); expect(live.solutionId).toBe(LIVE_SOLUTION_ID);
     for (const n of FILL_STEPS) expect(isFilled(live, n, source), `step ${n}`).toBe(false);
   });
   it('covers every step from 2 to 15, and the finished design has content for each', () => {
@@ -42,5 +42,13 @@ describe('the live demo initiative', () => {
     replaceWith(live, blankLive(source));
     for (const n of FILL_STEPS) expect(isFilled(live, n, source)).toBe(false);
     expect(live.brief).toBeUndefined(); expect(live.id).toBe(LIVE_ID);
+  });
+  it('has a solution of its own whose profile starts empty and fills from the finished one', () => {
+    const blank = blankSolution();
+    expect(blank.id).toBe(LIVE_SOLUTION_ID); expect(blank.demo).toBe(true); expect(solutionFilled(blank)).toBe(false);
+    const full = filledSolution(PERMIT_SOLUTION);
+    expect(full.id).toBe(LIVE_SOLUTION_ID); expect(solutionFilled(full)).toBe(true);
+    expect({ ...full, id: PERMIT_SOLUTION.id }).toEqual({ ...PERMIT_SOLUTION, demo: true, synthetic: true, archived: false });
+    expect(PERMIT_SOLUTION.id).not.toBe(LIVE_SOLUTION_ID);
   });
 });

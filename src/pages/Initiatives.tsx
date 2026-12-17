@@ -1,5 +1,6 @@
 // New initiative: choose a solution, what the design starts from, a name and an owner. The list of
 // initiatives lives on the Solutions page.
+import { LIVE_SOLUTION_ID } from '../../shared/demoLive.ts';
 import { startFromArchitecture } from '../../shared/rules/architecture.ts';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -19,7 +20,8 @@ export function NewInitiative() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   // Archived solutions cannot take a new initiative.
-  const solutions = allSolutions.filter(s => !s.data.archived);
+  // The full demo's own solution is not offered here while its profile is still empty.
+  const solutions = allSolutions.filter(s => !s.data.archived && !(s.id === LIVE_SOLUTION_ID && !s.data.name.trim()));
   const asked = params.get('solution');
   const askedArchived = !!asked && allSolutions.some(s => s.id === asked && s.data.archived);
   const [fromId, setFromId] = useState(params.get('from') ?? '');

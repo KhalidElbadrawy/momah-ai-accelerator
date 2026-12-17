@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Icon } from './Icon.tsx';
 import { ANSWER_PARTS, WALKS, WALK_INITIATIVE, closePanels, needsOf, onStep, openNotes, pressOnPage, setWalk, takeRemoteStep, useWalk } from '../demo/walk.ts';
-import { LIVE_ID, blankLive, fillStep, fillThrough, isFilled } from '../../shared/demoLive.ts';
+import { LIVE_ID, LIVE_SOLUTION_ID, blankLive, blankSolution, fillStep, fillThrough, filledSolution, isFilled, solutionFilled } from '../../shared/demoLive.ts';
 import { useApp } from '../state.tsx';
 
 // What appears on the page in the moment after "Fill in the data" is marked, so the room sees
@@ -58,35 +58,40 @@ export function GuideStrip() {
   // The presenter pressed Next in the notes window: this screen goes to that step.
   useEffect(() => { const k = takeRemoteStep(); if (k >= 0 && walk.on && WALK[k]) { closePanels(); nav(WALK[k].to); } }, [walk.step, walk.on, nav, WALK]);
 
-  // The full demo fills an initiative of its own, step by step, from the finished design.
-  const { initiatives, loading, updateInitiative, saveInitiative } = useApp();
+  // The full demo fills a solution and an initiative of its own, step by step, from the finished design.
+  const { solutions, initiatives, loading, updateInitiative, saveInitiative, saveSolution } = useApp();
   const source = initiatives.find(r => r.id === WALK_INITIATIVE)?.data;
+  const sourceSol = solutions.find(r => r.id === source?.solutionId)?.data;
   const liveRow = initiatives.find(r => r.id === LIVE_ID)?.data;
+  const liveSol = solutions.find(r => r.id === LIVE_SOLUTION_ID);
   const full = walk.on && walk.kind === 'full';
-  // If the demo's own initiative is not there (the demo data was reset, or the demo was resumed
-  // in another browser), it is made again, empty.
-  const making = useRef(false);
+  // If the demo's own records are not there (the demo data was reset, or the demo was resumed in
+  // another browser), they are made again, empty: the solution first, then the initiative on it.
+  const busy = useRef(false);
+  const once = (job: () => Promise<unknown>) => { if (busy.current) return; busy.current = true; void job().finally(() => { busy.current = false; }); };
   useEffect(() => {
-    if (!full || loading || !source || liveRow || making.current) return;
-    making.current = true;
-    void saveInitiative(blankLive(source), null).finally(() => { making.current = false; });
-  }, [full, loading, source, liveRow, saveInitiative]);
+    if (!full || loading || !source) return;
+    if (!liveSol) once(() => saveSolution(blankSolution(), null));
+    else if (!liveRow) once(() => saveInitiative(blankLive(source), null));
+  }, [full, loading, source, liveSol, liveRow, saveSolution, saveInitiative]);
   // A screen needs the steps before it. Whatever was skipped is filled quietly on arrival.
   const need = step ? needsOf(step) : 0;
   useEffect(() => {
-    if (!full || !source || !liveRow || need < 2) return;
+    if (!full || !source || !sourceSol || !liveRow || !liveSol || need < 1) return;
+    if (!solutionFilled(liveSol.data)) once(() => saveSolution(filledSolution(sourceSol), liveSol.version));
     let short = false; for (let n = 2; n <= need; n++) if (!isFilled(liveRow, n, source)) short = true;
     if (short) updateInitiative(LIVE_ID, d => fillThrough(d, source, need));
-  }, [full, source, liveRow, need, updateInitiative]);
+  }, [full, source, sourceSol, liveRow, liveSol, need, updateInitiative, saveSolution]);
 
   if (!walk.on || !step) return null;
-  const canFill = full && !!step.fill && !!source && !!liveRow;
-  const filled = canFill && isFilled(liveRow, step.fill!, source);
+  const canFill = full && !!step.fill && !!source && !!sourceSol && !!liveRow && !!liveSol;
+  const filled = canFill && (step.fill === 1 ? solutionFilled(liveSol.data) : isFilled(liveRow, step.fill!, source));
   const fill = () => {
-    if (!source || !step.fill) return;
+    if (!source || !sourceSol || !liveSol || !step.fill) return;
     closePanels(); setMissed(''); markNew();
     window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-    const n = step.fill; updateInitiative(LIVE_ID, d => fillStep(d, source, n));
+    const n = step.fill;
+    if (n === 1) once(() => saveSolution(filledSolution(sourceSol), liveSol.version)); else updateInitiative(LIVE_ID, d => fillStep(d, source, n));
     setSaid(`Step ${n} is filled in.`);
   };
   const go = (n: number) => { const k = Math.min(Math.max(0, n), WALK.length - 1); closePanels(); setWalk({ step: k }); nav(WALK[k].to); };

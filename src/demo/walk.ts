@@ -29,7 +29,7 @@ export interface WalkStep {
   // find is the start of the control's own label, so the strip presses the real control.
   press?: { label: string; find: string }[];
   // Full demo only. fill: this screen starts empty, and "Fill in the data" loads this step of the
-  // flow (2 to 15). The press buttons then appear, because they open filled records.
+  // flow (1 to 15). The press buttons then appear, because they open filled records.
   fill?: number;
   // The control that opens the blank form on the empty screen.
   empty?: { label: string; find: string };
@@ -108,11 +108,11 @@ export const WALK: WalkStep[] = [
 export const FULL_WALK: WalkStep[] = [
   { id: 'f-start', stage: 'Start', title: 'Start an initiative', to: '/initiatives/new',
     show: 'An initiative starts from one AI solution. It can begin empty, or from a design that is already approved.',
-    notice: 'This is where every design begins. Point at the list of AI solutions and at the choice to start from an approved design, which saves most of the work. Do not press Create: the demo has already made an empty initiative on the Permit & Licensing Agent, and the next screens fill it step by step.' },
-  { id: 'f-solution', stage: '1 · Solution and business', title: 'Describe the AI solution', to: `${L}/steps/1`,
+    notice: 'This is where every design begins. Point at the list of AI solutions and at the choice to start from an approved design, which saves most of the work. Do not press Create: the demo has already made an empty solution and an empty initiative of its own, and the next screens fill them step by step.' },
+  { id: 'f-solution', stage: '1 · Solution and business', title: 'Describe the AI solution', to: `${L}/steps/1`, fill: 1,
     show: 'The solution profile: what the agent does, who owns it, where it is rolled out and which roles use it.',
-    notice: 'Step 1 of 15. This screen is already filled, because the profile belongs to the solution and every initiative on it shares the profile. Open "Name and purpose" to show the fields. From the next screen on, each one starts empty.',
-    press: [{ label: 'Open name and purpose', find: 'Name and purpose' }, { label: 'Open the roles', find: 'Roles that use this solution' }] },
+    notice: 'Step 1 of 15, and every field is empty. Walk the form on the page: name, sector and purpose, then the details, the user types and the roles. Press "Fill in the data": the Permit & Licensing Agent profile appears. Open the roles to show who uses it.',
+    press: [{ label: 'Open the roles', find: 'Roles that use this solution' }] },
   { id: 'f-tasks', stage: '1 · Solution and business', title: 'The tasks that change', to: `${L}/steps/2`, fill: 2,
     show: 'The tasks the solution changes. Each task says how the work is done today and how it is done with the agent.',
     notice: 'The screen starts empty. Show the empty form and walk the fields: the task, how it is done today, how it is done with the agent. Close it, then press "Fill in the data": six tasks appear. Open one to show the same fields filled. Tasks can also be imported from a spreadsheet.',

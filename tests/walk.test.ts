@@ -50,15 +50,15 @@ describe('the guided demo walk', () => {
     for (const s of FULL_WALK) for (const a of s.press ?? []) expect(a.find.length, s.id).toBeGreaterThan(5);
   });
   it('fills the empty initiative one step at a time, in order, and never points the full demo at the finished one', () => {
-    expect(FULL_WALK.filter(s => s.fill).map(s => s.fill)).toEqual(FILL_STEPS);
+    expect(FULL_WALK.filter(s => s.fill).map(s => s.fill)).toEqual([1, ...FILL_STEPS]);
     for (const s of FULL_WALK) {
       expect(s.to.includes(WALK_INITIATIVE), s.id).toBe(false);
       if (s.empty) expect(s.fill, s.id).toBeTruthy(), expect(s.empty.find.length, s.id).toBeGreaterThan(5);
       if (s.to.startsWith('/i/')) expect(s.to.startsWith(`/i/${LIVE_ID}/`), s.id).toBe(true);
     }
     // A screen never needs more than what the screens before it could have filled.
-    let reached = 1;
-    for (const s of FULL_WALK) { expect(needsOf(s), s.id).toBeLessThanOrEqual(Math.max(reached, 1)); if (s.fill) reached = s.fill; }
+    let reached = 0;
+    for (const s of FULL_WALK) { expect(needsOf(s), s.id).toBeLessThanOrEqual(reached); if (s.fill) reached = s.fill; }
     expect(reached).toBe(15);
   });
   it('knows when the presenter is on the step, whatever the query', () => {
